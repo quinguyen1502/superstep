@@ -2831,6 +2831,8 @@
     "exportOperations": "Operations",
     "exportBackend": "Backend",
     "exportSnapshot": "Include current rows",
+    "exportRelationTargets": "Links to {{targets}}",
+    "exportRelationBackend": "Linked bindings share a backend. Select snapshots separately for each binding.",
     "exportSnapshotHint": "The archive will contain this binding's rows, up to {{max}}. Setup imports a row only when its id is not already stored and leaves existing rows unchanged.",
     "exportStandalone": "Standalone SQLite and PostgreSQL keep later changes in the database you configure. The archive contains row data only when a snapshot is included.",
     "exportDownload": "Download project",

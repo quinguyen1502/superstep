@@ -29,7 +29,7 @@ TypeScript runtimes accept the same filter tree and operators.
 
 ## Python standalone
 
-Choose the backend for each binding independently. An exported Python project can read a connected dataset and write to a standalone database in the same run.
+An exported Python project can read a connected dataset and write to a standalone database in the same run. Pick backends independently for bindings with no Relation between them.
 
 | Backend | Settings for each binding |
 | --- | --- |
@@ -41,6 +41,14 @@ Set `_BACKEND` to the chosen value. Install the requirements, export the environ
 The startup check reports `DATASET_SETUP_REQUIRED` when a database or binding has not been initialized. `DATASET_BINDING_SCHEMA_MISMATCH` identifies a binding whose stored schema differs from the export. Setup rejects incompatible changes and preserves the stored schema and rows. Standalone retries with the same operation ID and arguments return the previously stored result.
 
 Delete row takes the same writer lock as Insert row and Upsert row, removes the row and its unique keys, and stores a receipt. A row that is already gone returns `DATASET_ROW_NOT_FOUND` and stores no receipt. An Agent tool that may insert or upsert rows sends only its configured write fields, and it receives row values only when it can also Find rows. Otherwise the model gets the row id and whether the row was inserted. Each model call gets its own operation ID, so a retried graph step replays the call and a later call writes again.
+
+### Relation bindings in Python projects
+
+Python exports list a Relation dependency by `target_binding` and `display_key`. This adds a separate binding for the target even when the workflow only uses the source. Configure both with distinct destination IDs and the same backend. For Connected, use the same Superstep base URL. The adapter resolves aliases to deployment IDs at request time and sends each affected target's read token when writing or clearing links. Source reads return only row IDs.
+
+For standalone, configure both with the same resolved SQLite path or the same normalized PostgreSQL DSN. Run setup to initialize the edge table and validate the target binding. A target row must already exist before a workflow can link to it. The row, link and receipt commit together. Deleting a referenced target fails until its links are cleared. Run setup again on upgrades and use a Relation-aware runtime for any binding that shares this storage.
+
+Snapshot consent applies to each binding. Setup keeps source snapshot link IDs and resolves them against target rows already stored or restored from a separately selected snapshot in the same setup transaction. Snapshot restore preserves existing rows and their links. If a new source row references a missing target, the affected database transaction rolls back. To restore into a destination with different row IDs, map the links to existing target rows before importing.
 
 ## TypeScript standalone
 

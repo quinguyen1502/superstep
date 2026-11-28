@@ -196,6 +196,14 @@ def to_project(language: str, code: str, title: str, datasets: dict | None = Non
                 "\nFormula results are read-only. Map writes to the input columns. A connected target must match the exported "
                 "Formula definitions. Standalone setup recomputes Formula results for newly imported snapshot rows.\n"
             )
+        if any(column.get("relation") for binding in datasets["bindings"] for column in binding["columns"]):
+            files["README.md"] += (
+                "\nRelation columns list their target binding in `datasets.json`. Configure both bindings against the "
+                "same Superstep URL or with the same standalone SQLite file or PostgreSQL DSN. Connected writes require "
+                "a read token on each linked target; keep all tokens in environment variables. Snapshots are independent "
+                "selections. Restore the target rows from a selected snapshot or populate the destination with matching "
+                "row IDs before importing the source. Missing target IDs abort the import transaction.\n"
+            )
         if snapshots:
             files["dataset-snapshots.json"] = json.dumps(snapshots, ensure_ascii=False, indent=2) + "\n"
             files["README.md"] += (

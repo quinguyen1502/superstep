@@ -160,7 +160,7 @@ class WorkflowService:
         example = {"input": json.loads(case.input), "answers": json.loads(case.answers)} if case else None
         datasets = dataset_export.prepare(
             [wf, *children.values()], lambda dataset_id: self.dataset_runtime.access.datasets.get(uid, dataset_id)["columns"],
-            phase3=True,
+            phase3=True, relations=exporter.id == "python",
         ) if self.dataset_runtime is not None else None
         return exporter, w, n, wf, children, example, managed_placeholders, datasets
 
@@ -212,6 +212,13 @@ class WorkflowService:
         exporter, w, n, wf, children, example, _managed, datasets = self._export_source(wid, uid, version, language)
         out = exporter.write(wf, w.name, n, children, example, datasets=datasets)
         choices = self._binding_backends(datasets, backends)
+        if datasets is not None:
+            for name, binding in datasets.bindings.items():
+                for column in binding["columns"]:
+                    if relation := column.get("relation"):
+                        target = relation["target_binding"]
+                        if choices.get(name, "superstep") != choices.get(target, "superstep"):
+                            raise AppError("DATASET_BINDING_INVALID", setting=target)
         payload = self._snapshot_document(uid, datasets, choices, snapshots) if snapshots else None
         return {"filename": f"{slug(w.name, 'workflow').replace('_', '-')}-{exporter.id}.zip",
                 "content": project_export.to_project(exporter.id, out.code, w.name, out.dataset_bindings, choices, payload)}

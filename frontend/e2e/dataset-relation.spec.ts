@@ -303,3 +303,51 @@ test('Relation row IDs can be mapped in a Dataset node and explicitly in CSV', a
   await importer.getByRole('button', { name: 'Import CSV' }).click()
   await expect(page.getByTestId('dataset-row')).toContainText('Mapped company')
 })
+
+test('Python project keeps Relation backends together and snapshots independent', async ({ page }, testInfo) => {
+  const headers = await session(page)
+  const target = await send<Dataset>(page, headers, 'POST', '/api/datasets', {
+    name: 'Export companies', columns: [textColumn('name', 'Name')],
+  })
+  const source = await send<Dataset>(page, headers, 'POST', '/api/datasets', {
+    name: 'Export tickets', columns: [textColumn('subject', 'Subject'), relationColumn(target)],
+  })
+  const wid = await newWorkflow(page, headers, {
+    name: 'Relation project export', state: [{ name: 'result', type: 'object' }],
+    nodes: [N('s', 'start', 40), N('data', 'dataset', 290, {
+      label: 'Find tickets', dataset_id: source.id, operation: 'find_rows', fields: ['company'], output_field: 'result',
+    }), N('e', 'end', 540)],
+    edges: [{ id: 'a', source: 's', target: 'data' }, { id: 'b', source: 'data', target: 'e' }],
+  })
+  await page.goto(`/workflows/${wid}?theme=light`)
+  await page.locator('#more-btn').click()
+  await page.locator('#code-btn').click()
+  await page.locator('#code-download-project').click()
+  const dialog = page.getByRole('dialog', { name: 'Dataset bindings' })
+  const sourceBackend = dialog.locator('#dataset-export-backend-DATASET_1')
+  const targetBackend = dialog.locator('#dataset-export-backend-DATASET_2')
+  const sourceSnapshot = dialog.locator('#dataset-export-snapshot-DATASET_1')
+  const targetSnapshot = dialog.locator('#dataset-export-snapshot-DATASET_2')
+  await expect(dialog.getByText('Links to DATASET_2')).toBeVisible()
+  await expect(sourceSnapshot).toBeDisabled()
+  await expect(targetSnapshot).toBeDisabled()
+  await targetBackend.click()
+  await page.locator('#dataset-export-backend-DATASET_2-sqlite').click()
+  await expect(sourceBackend).toHaveText('SQLite')
+  await sourceSnapshot.check()
+  await expect(targetSnapshot).not.toBeChecked()
+  await capture(page, testInfo, 'relation-python-project-light')
+  const request = page.waitForRequest(request => request.url().includes('/export/python/project?'))
+  const download = page.waitForEvent('download')
+  await dialog.getByRole('button', { name: 'Download project' }).click()
+  const params = new URL((await request).url()).searchParams
+  expect(params.getAll('backend')).toEqual(['DATASET_1:sqlite', 'DATASET_2:sqlite'])
+  expect(params.getAll('snapshot')).toEqual(['DATASET_1'])
+  expect((await download).suggestedFilename()).toBe('relation-project-export-python.zip')
+  await page.goto(`/workflows/${wid}?theme=dark`)
+  await page.locator('#more-btn').click()
+  await page.locator('#code-btn').click()
+  await page.locator('#code-download-project').click()
+  await expect(dialog.getByText('Links to DATASET_2')).toBeVisible()
+  await capture(page, testInfo, 'relation-python-project-dark')
+})

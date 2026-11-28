@@ -2831,6 +2831,8 @@
     "exportOperations": "Thao tác",
     "exportBackend": "Hệ lưu trữ",
     "exportSnapshot": "Kèm các dòng hiện tại",
+    "exportRelationTargets": "Liên kết đến {{targets}}",
+    "exportRelationBackend": "Các binding liên kết dùng chung backend. Chọn ảnh chụp riêng cho từng binding.",
     "exportSnapshotHint": "Gói tải về sẽ chứa các dòng của binding này, tối đa {{max}} dòng. Lệnh setup chỉ nhập dòng chưa có cùng id và giữ nguyên dòng đã tồn tại.",
     "exportStandalone": "SQLite và PostgreSQL độc lập lưu các thay đổi sau này trong cơ sở dữ liệu bạn cấu hình. Gói tải về chỉ chứa dữ liệu dòng khi bạn chọn ảnh chụp.",
     "exportDownload": "Tải dự án",

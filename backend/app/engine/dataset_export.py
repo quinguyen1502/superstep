@@ -39,21 +39,27 @@ class DatasetExport:
         return {"format": "superstep/dataset-bindings", "version": 1, "bindings": list(self.bindings.values())}
 
 
-def prepare(graphs: Iterable[dict], schema: Callable[[str], list[dict]], *, phase3: bool = False) -> DatasetExport:
+def prepare(graphs: Iterable[dict], schema: Callable[[str], list[dict]], *, phase3: bool = False, relations: bool = False) -> DatasetExport:
     out = DatasetExport({}, {})
+
+    def bind(dataset_id: str) -> str:
+        if dataset_id not in out.aliases:
+            alias = f"DATASET_{len(out.aliases) + 1}"
+            out.aliases[dataset_id] = alias
+            columns = [{key: value for key, value in column.items() if key not in {"label", "display_format"}}
+                       for column in schema(dataset_id)]
+            if any((not relations and column["kind"] == "relation") or
+                   (not phase3 and column.get("formula")) for column in columns):
+                raise AppError("DATASET_EXPORT_COLUMN_KIND_UNSUPPORTED")
+            out.bindings[alias] = {"name": alias, "columns": columns, "operations": []}
+        return out.aliases[dataset_id]
+
     for graph in graphs:
         for binding in dataset_nodes.bindings(graph).values():
             did, operation = binding.get("dataset_id"), binding.get("operation")
             if not (dataset_nodes.valid_agent(binding) if "filter_ops" in binding else dataset_nodes.valid(binding)):
                 raise AppError("DATASET_NODE_ARGUMENTS_INVALID")
-            alias = out.aliases.get(did)
-            if alias is None:
-                alias = f"DATASET_{len(out.aliases) + 1}"
-                out.aliases[did] = alias
-                columns = [{key: value for key, value in column.items() if key not in {"label", "display_format"}} for column in schema(did)]
-                if any(column["kind"] == "relation" or (not phase3 and column.get("formula")) for column in columns):
-                    raise AppError("DATASET_EXPORT_COLUMN_KIND_UNSUPPORTED")
-                out.bindings[alias] = {"name": alias, "columns": columns, "operations": []}
+            alias = bind(did)
             contract = out.bindings[alias]
             columns = {column["key"]: column for column in contract["columns"]}
             args = binding.get("arguments") or {}
@@ -75,7 +81,8 @@ def prepare(graphs: Iterable[dict], schema: Callable[[str], list[dict]], *, phas
                 writes.update(binding["write_fields"])
             if absent := sorted((referenced | writes) - columns.keys()):
                 raise AppError("DATASET_BINDING_SCHEMA_MISMATCH", field=absent[0])
-            if readonly := sorted(field for field in writes if columns[field].get("formula") is not None):
+            if readonly := sorted(field for field in writes if columns[field].get("formula") is not None
+                                  or ("filter_ops" in binding and columns[field]["kind"] == "relation")):
                 raise AppError("DATASET_COLUMN_READ_ONLY", field=readonly[0])
             if not phase3 and any(column.get("validation_rules") for column in columns.values()):
                 raise AppError("DATASET_EXPORT_COLUMN_KIND_UNSUPPORTED")
@@ -91,4 +98,16 @@ def prepare(graphs: Iterable[dict], schema: Callable[[str], list[dict]], *, phas
             for name in used:
                 if name not in operations:
                     operations.append(name)
+    pending = list(out.bindings)
+    for alias in pending:  # Bind each dependency once, including cycles between datasets.
+        for column in out.bindings[alias]["columns"]:
+            relation = column.get("relation")
+            if column["kind"] != "relation":
+                continue
+            target_id = relation["target_dataset_id"]
+            existing = target_id in out.aliases
+            target = bind(target_id)
+            if not existing:
+                pending.append(target)
+            column["relation"] = {"target_binding": target, "display_key": relation["display_key"]}
     return out
