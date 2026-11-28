@@ -17,6 +17,8 @@ from ..models.dataset import Dataset, DatasetColumn, DatasetRelationEdge, Datase
 from ..models.dataset_access import DatasetApiToken, DatasetWorkflowGrant
 from ..models.dataset_receipt import DatasetWriteReceipt
 from ..models.run import Run
+from ..models.team import WorkflowTeamShare
+from ..models.workflow import Workflow
 from .datasets import DatasetRepository
 from .runs import StaleLease
 
@@ -53,6 +55,12 @@ class ConnectedWrite:
     @property
     def scope(self) -> str:
         return f"token:{self.token_id}"
+
+
+@dataclass(frozen=True)
+class RelationAccess:
+    workflow_id: str | None = None
+    token_hashes: dict[str, str] | None = None
 
 
 @dataclass(frozen=True)
@@ -320,9 +328,69 @@ class DatasetRowRepository:
                 raise AppError("DATASET_UNIQUE_CONFLICT") from exc
             raise
 
+    @staticmethod
+    def _set_relation_edge(session: Session, row: DatasetRow, column: DatasetColumn, target_row_id: str | None) -> bool:
+        edge = session.get(DatasetRelationEdge, (row.dataset_id, row.id, column.key))
+        if (edge.target_row_id if edge else None) == target_row_id:
+            return False
+        if target_row_id is None:
+            session.delete(edge)
+        elif edge is None:
+            session.add(DatasetRelationEdge(source_dataset_id=row.dataset_id, source_row_id=row.id, field=column.key,
+                                            target_dataset_id=column.relation_target_id, target_row_id=target_row_id))
+        else:
+            edge.target_row_id = target_row_id
+        return True
+
+    def _lock_relation_write(self, session: Session, uid: str, dataset: Dataset, columns: list[DatasetColumn],
+                             access: RelationAccess | None) -> None:
+        self.datasets.lock_relations(session, uid, dataset, columns, revision=dataset.revision)
+        if access is None:
+            raise AppError("DATASET_GRANT_DENIED")
+        targets = sorted({column.relation_target_id for column in columns})
+        if access.workflow_id is not None:
+            workflow = session.get(Workflow, access.workflow_id, with_for_update={"read": True})
+            if workflow is None or workflow.owner != uid:
+                raise AppError("DATASET_GRANT_DENIED")
+            if dataset.team_id is not None and session.get(
+                WorkflowTeamShare, (workflow.id, dataset.team_id), with_for_update={"read": True},
+            ) is None:
+                raise AppError("DATASET_GRANT_DENIED")
+            for target in targets:
+                grant = session.get(DatasetWorkflowGrant, (target, workflow.id))
+                if grant is None or grant.permission not in {"read", "read_write"}:
+                    raise AppError("DATASET_GRANT_DENIED")
+            return
+        hashes = access.token_hashes or {}
+        for target in targets:
+            token = session.scalar(select(DatasetApiToken).where(
+                DatasetApiToken.dataset_id == target, DatasetApiToken.token_hash == hashes.get(target),
+                DatasetApiToken.revoked.is_(None), DatasetApiToken.permission.in_(("read", "read_write")),
+            ))
+            if token is None:
+                raise AppError("DATASET_RELATION_TARGET_INVALID")
+            target_dataset = session.get(Dataset, target)
+            if target_dataset.owner_id is not None and target_dataset.owner_id != token.issuer_id:
+                raise AppError("DATASET_RELATION_TARGET_INVALID")
+            try:
+                self.datasets.require_relation_actor(session, token.issuer_id, target_dataset)
+            except AppError as exc:
+                raise AppError("DATASET_RELATION_TARGET_INVALID") from exc
+
+    @staticmethod
+    def _require_relation_target(session: Session, column: DatasetColumn, target_row_id: str | None) -> None:
+        if target_row_id is not None and session.get(DatasetRow, (column.relation_target_id, target_row_id)) is None:
+            raise AppError("DATASET_RELATION_TARGET_INVALID")
+
+    def validate_relation_write(self, uid: str, dataset: Dataset, relations: dict[DatasetColumn, str | None],
+                                access: RelationAccess) -> None:
+        with self.datasets.db.session() as session:
+            self._lock_relation_write(session, uid, dataset, list(relations), access)
+            for column, target_row_id in relations.items():
+                self._require_relation_target(session, column, target_row_id)
+
     def set_relation(self, uid: str, dataset: Dataset, row_id: str, column: DatasetColumn,
                      revision: int, target_row_id: str | None) -> tuple[DatasetRow, bool]:
-        target_id = column.relation_target_id
         with self.datasets.db.session() as session:
             self.datasets.lock_relations(session, uid, dataset, [column] if target_row_id else [],
                                          revision=dataset.revision)
@@ -330,18 +398,9 @@ class DatasetRowRepository:
             if row is None:
                 raise AppError("DATASET_ROW_NOT_FOUND")
             self._check_revision(row, revision)
-            if target_row_id is not None and session.get(DatasetRow, (target_id, target_row_id)) is None:
-                raise AppError("DATASET_RELATION_TARGET_INVALID")
-            edge = session.get(DatasetRelationEdge, (dataset.id, row_id, column.key))
-            if (edge.target_row_id if edge else None) == target_row_id:
+            self._require_relation_target(session, column, target_row_id)
+            if not self._set_relation_edge(session, row, column, target_row_id):
                 return row, False
-            if target_row_id is None:
-                session.delete(edge)
-            elif edge is None:
-                session.add(DatasetRelationEdge(source_dataset_id=dataset.id, source_row_id=row_id,
-                                                field=column.key, target_dataset_id=target_id, target_row_id=target_row_id))
-            else:
-                edge.target_row_id = target_row_id
             row.updated, row.revision = time(), row.revision + 1
             self._commit(session, dataset.id, changed=True)
             return row, True
@@ -350,7 +409,8 @@ class DatasetRowRepository:
              row_id: str | None = None, revision: int | None = None,
              match: tuple[str, CellValue] | None = None, workflow: WorkflowWrite | None = None,
              connected: ConnectedWrite | None = None, reveal: bool = False,
-             include_relations: bool = False) -> tuple[DatasetRow, bool, bool, bool]:
+             include_relations: bool = False, relations: dict[DatasetColumn, str | None] | None = None,
+             relation_access: RelationAccess | None = None) -> tuple[DatasetRow, bool, bool, bool]:
         """Insert or update one row under the writer lock.
 
         Returns the row, whether it was inserted, whether a receipt was replayed, and whether stored values
@@ -358,6 +418,7 @@ class DatasetRowRepository:
         token so a concurrent downgrade to write-only fails closed.
         """
         receipt = workflow or connected
+        relations = relations or {}
         options = (joinedload(DatasetRow.relation_edges),) if include_relations else ()
         with self.datasets.db.session() as session:
             if workflow and workflow.fence is not None:
@@ -367,7 +428,10 @@ class DatasetRowRepository:
                 ).values(lease_gen=Run.lease_gen))
                 if checked.rowcount != 1:
                     raise StaleLease(workflow.run_id)
-            self.datasets.lock(session, uid, dataset.id, dataset.revision)
+            if relations:
+                self._lock_relation_write(session, uid, dataset, list(relations), relation_access)
+            else:
+                self.datasets.lock(session, uid, dataset.id, dataset.revision)
             if workflow:
                 grant = session.get(DatasetWorkflowGrant, (dataset.id, workflow.workflow_id))
                 if grant is None or grant.permission not in {"write", "read_write"}:
@@ -397,6 +461,8 @@ class DatasetRowRepository:
                     if row is None:
                         row = DatasetRow(dataset_id=dataset.id, id=result["row_id"], revision=result["revision"])
                     return row, result["inserted"], True, False
+            for column, target_row_id in relations.items():
+                self._require_relation_target(session, column, target_row_id)
             if match is not None:
                 field, value = match
                 key = session.get(DatasetRowKey, (dataset.id, field, key_digest(value)))
@@ -417,18 +483,27 @@ class DatasetRowRepository:
             values, errors = materialize_formulas(dataset.compile_formulas(), values)
             if dataset_size(values) > MAX_ROW_BYTES:
                 raise AppError("DATASET_ROW_TOO_LARGE", max=MAX_ROW_BYTES)
-            changed = inserted or values != row.values or errors != row.formula_errors
+            values_changed = inserted or values != row.values or errors != row.formula_errors
             if inserted:
                 row = DatasetRow(dataset_id=dataset.id, id=uuid4().hex, values=values, formula_errors=errors,
                                  revision=1, created=now, updated=now, relation_edges=[])
                 session.add(row)
                 session.flush()
-            elif changed:
+            elif values_changed:
                 row.values, row.formula_errors = values, errors
-                row.updated, row.revision = now, row.revision + 1
                 self._clear_keys(session, dataset.id, row.id)
-            if changed:
+            relation_changed = False
+            for column, target_row_id in relations.items():
+                if self._set_relation_edge(session, row, column, target_row_id):
+                    relation_changed = True
+            changed = values_changed or relation_changed
+            if changed and not inserted:
+                row.updated, row.revision = now, row.revision + 1
+            if values_changed:
                 session.add_all(self._keys(dataset, row))
+            if relation_changed and include_relations:
+                session.flush()
+                session.refresh(row, ["relation_edges"])
             if receipt:
                 result = {"row_id": row.id, "inserted": inserted, "revision": row.revision}
                 session.add(DatasetWriteReceipt(dataset_id=dataset.id, scope=scope, operation_id=receipt.operation_id,
@@ -571,15 +646,52 @@ class DatasetRowRepository:
             for value, record in enumerate(records, first):
                 record.update(dict.fromkeys(columns, value))
 
+    @staticmethod
+    def _missing_relation_targets(session: Session, targets: dict[DatasetColumn, set[str]]) -> dict[DatasetColumn, set[str]]:
+        missing = {}
+        for column, ids in targets.items():
+            existing = set()
+            ordered = sorted(ids)
+            for offset in range(0, len(ordered), 400):
+                existing.update(session.scalars(select(DatasetRow.id).where(
+                    DatasetRow.dataset_id == column.relation_target_id, DatasetRow.id.in_(ordered[offset:offset + 400]),
+                )))
+            if absent := ids - existing:
+                missing[column] = absent
+        return missing
+
+    def missing_relation_targets(self, uid: str, dataset: Dataset,
+                                 targets: dict[DatasetColumn, set[str]]) -> dict[DatasetColumn, set[str]]:
+        with self.datasets.db.session() as session:
+            self.datasets.lock_relations(session, uid, dataset, list(targets), revision=dataset.revision)
+            return self._missing_relation_targets(session, targets)
+
     def import_rows(self, uid: str, dataset: Dataset, values: list[dict], *, create: bool) -> None:
+        relation_columns = {column.key: column for column in dataset.columns if column.kind == "relation" and not column.archived}
+        targets: dict[DatasetColumn, set[str]] = {}
+        relations: list[dict[str, str]] = []
+        if relation_columns:
+            for record in values:
+                links = {field: record[field] for field in record.keys() & relation_columns.keys() if record[field] is not None}
+                relations.append(links)
+                for field, target in links.items():
+                    targets.setdefault(relation_columns[field], set()).add(target)
+            values = [{field: value for field, value in record.items() if field not in relation_columns} for record in values]
         with self.datasets.db.session() as session:
             if create:
+                if relation_columns:
+                    raise AppError("DATASET_CSV_MAPPING_INVALID")
                 session.add(dataset)
                 try:
                     session.flush()
                 except IntegrityError as exc:
                     self.datasets.raise_integrity_error(exc)
-            self.datasets.lock(session, uid, dataset.id, dataset.revision)
+            if targets:
+                self.datasets.lock_relations(session, uid, dataset, list(targets), revision=dataset.revision)
+                if self._missing_relation_targets(session, targets):
+                    raise AppError("DATASET_RELATION_TARGET_INVALID")
+            else:
+                self.datasets.lock(session, uid, dataset.id, dataset.revision)
             count = session.scalar(select(func.count()).select_from(DatasetRow).where(DatasetRow.dataset_id == dataset.id))
             if count + len(values) > MAX_DATASET_ROWS:
                 raise AppError("DATASET_ROW_LIMIT", max=MAX_DATASET_ROWS)
@@ -597,6 +709,12 @@ class DatasetRowRepository:
             session.add_all(rows)
             session.flush()
             session.add_all(key for row in rows for key in self._keys(dataset, row))
+            if targets:
+                session.add_all(
+                    DatasetRelationEdge(source_dataset_id=dataset.id, source_row_id=row.id, field=field,
+                                        target_dataset_id=relation_columns[field].relation_target_id, target_row_id=target)
+                    for row, links in zip(rows, relations, strict=True) for field, target in links.items()
+                )
             self._commit(session, dataset.id, changed=bool(values) and not create)
 
     def export_rows(self, uid: str, dataset_id: str, *, include_relations: bool = False) -> Iterator[DatasetRow]:

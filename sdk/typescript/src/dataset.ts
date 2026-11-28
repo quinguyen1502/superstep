@@ -10,11 +10,14 @@ type WriteOperation = Extract<Operation, 'insert_row' | 'upsert_row' | 'delete_r
 // The generator marks defaulted fields as required. SDK inputs can omit them.
 type WithDefaults<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>
 
-export type DatasetColumn = WithDefaults<Omit<Schemas['DatasetConnectedColumn'], 'formula' | 'validation_rules'>,
+export type DatasetColumn = WithDefaults<Omit<Schemas['DatasetConnectedColumn'], 'formula' | 'relation' | 'validation_rules'>,
   'required' | 'unique' | 'default'> & {
+  relation?: DatasetRelationDefinition | null
   formula?: WithDefaults<Schemas['DatasetFormula'], 'version'> | null
   validation_rules?: Partial<Schemas['DatasetColumnRules']> | null
 }
+export type DatasetRelationDefinition = Schemas['DatasetRelationDefinition']
+export type DatasetRelationCredential = Schemas['DatasetRelationCredential']
 export type DatasetFilter = WithDefaults<Schemas['DatasetQueryFilter'], 'value'>
 type DatasetFilterRule = WithDefaults<Schemas['DatasetFilterRule'], 'value'>
 export type DatasetFilterGroup = Omit<Schemas['DatasetFilterGroup'], 'children'> & {
@@ -59,6 +62,8 @@ export interface DatasetMutationOptions extends RequestOptions {
 export interface DatasetWriteOptions extends DatasetMutationOptions {
   /** Empty by default for identifiers only. A nonempty list requires read access. */
   fields?: readonly string[]
+  /** A separate read token for each target Dataset written by this call. */
+  relationCredentials?: readonly DatasetRelationCredential[]
 }
 
 const RETRY_STATUS = new Set([502, 503, 504])
@@ -126,15 +131,17 @@ export class DatasetClient {
     return this.write('delete_row', fields, target, options)
   }
 
-  private async write<T>(operation: WriteOperation, fields: readonly string[], args: object, options: DatasetMutationOptions): Promise<T> {
+  private async write<T>(operation: WriteOperation, fields: readonly string[], args: object, options: DatasetWriteOptions): Promise<T> {
     checkAbort(options.signal)
     const operationId = options.operationId ?? await newOperationId()
-    return this.send(operation, fields, args, options.signal, operationId)
+    return this.send(operation, fields, args, options.signal, operationId, operation === 'delete_row' ? undefined : options.relationCredentials)
   }
 
-  private async send<T>(operation: Operation, fields: readonly string[], args: object, signal?: AbortSignal, operationId?: string): Promise<T> {
+  private async send<T>(operation: Operation, fields: readonly string[], args: object, signal?: AbortSignal, operationId?: string,
+                        relationCredentials?: readonly DatasetRelationCredential[]): Promise<T> {
     // Serialize once so a retry uses the same arguments and receipt identity.
-    const body = JSON.stringify({ version: 1, operation, columns: this.columns, fields, arguments: args, operation_id: operationId },
+    const body = JSON.stringify({ version: 1, operation, columns: this.columns, fields, arguments: args, operation_id: operationId,
+      relation_credentials: relationCredentials?.length ? relationCredentials : undefined },
       (_, value: unknown) => {
         if (typeof value === 'number' && !Number.isFinite(value)) throw new TypeError('Dataset requests require finite numbers')
         return value

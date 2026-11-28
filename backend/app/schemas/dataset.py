@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 
 from ..core.dataset_filters import MAX_FILTER_VALUES, tree_rules
 from ..core.dataset_formula import MAX_SOURCE
@@ -11,6 +11,7 @@ from ..core.dataset_types import COLUMN_KEY_PATTERN, MAX_COLUMNS, CellValue, Col
 ColumnKey = Annotated[str, Field(pattern=COLUMN_KEY_PATTERN)]
 Label = Annotated[str, Field(min_length=1, max_length=120)]
 Option = Annotated[str, Field(min_length=1, max_length=120)]
+DatasetId = Annotated[str, Field(pattern=r"^[a-f0-9]{32}$")]
 
 
 class DatasetFormula(BaseModel):
@@ -56,18 +57,20 @@ class DatasetColumnFormat(BaseModel):
 class DatasetRelationDefinition(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    target_dataset_id: Annotated[str, Field(pattern=r"^[a-f0-9]{32}$")]
+    target_dataset_id: DatasetId
     display_key: ColumnKey
 
 
 class DatasetColumnIn(DatasetFieldContract):
-    kind: ColumnKind | Literal["relation"]
+    kind: Literal[ColumnKind, "relation"]
     label: Label
     relation: DatasetRelationDefinition | None = None
     validation_rules: DatasetColumnRules | None = None
     display_format: DatasetColumnFormat | None = None
 
 class DatasetConnectedColumn(DatasetFieldContract):
+    kind: Literal[ColumnKind, "relation"]
+    relation: DatasetRelationDefinition | None = None
     validation_rules: DatasetColumnRules | None = None
 
 
@@ -287,6 +290,13 @@ class DatasetTokenInput(DatasetGrantInput):
 
 
 
+class DatasetRelationCredential(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    dataset_id: DatasetId
+    token: SecretStr = Field(min_length=1, max_length=100)
+
+
 class DatasetConnectedInput(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
@@ -296,6 +306,7 @@ class DatasetConnectedInput(BaseModel):
     fields: list[ColumnKey] = Field(max_length=100)  # empty only for Insert and Upsert: identifiers only
     arguments: dict = Field(default_factory=dict, max_length=10)
     operation_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_.:-]{1,128}$")
+    relation_credentials: list[DatasetRelationCredential] = Field(default_factory=list, max_length=100)
 
 
 class DatasetCsvInput(BaseModel):

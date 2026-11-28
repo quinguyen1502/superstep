@@ -10,7 +10,7 @@ from ..core.errors import AppError
 from ..models.dataset import DatasetColumn
 from ..repositories.dataset_rows import DatasetRowRepository
 from .dataset_rows import _has_relations, _row_values, _active_columns, _normalize
-from .dataset_service import DatasetService, _detail
+from .dataset_service import DatasetService, _detail, require_relation_enabled
 
 MAX_CSV_BYTES = 1_048_576
 MAX_CSV_RECORDS = 1_000
@@ -162,6 +162,11 @@ class DatasetCsvService:
             dataset = self.datasets.prepare_create(uid, **definition)
         columns = _active_columns(dataset)
         writable = {key: column for key, column in columns.items() if not column.read_only}
+        if mapping is not None and dataset_id is not None:
+            relations = {key: columns[key] for key in mapping if key in columns and columns[key].kind == "relation"}
+            if relations:
+                require_relation_enabled()
+                writable.update(relations)
         if mapping is None:
             mapping = _suggest_mapping(table.headers, list(writable.values())) if dataset_id or create else list(columns)
         mapped = [key for key in mapping if key is not None]
@@ -173,6 +178,7 @@ class DatasetCsvService:
         records = []
         keys = {key: {} for key, column in writable.items() if column.unique}
         key_values = {}
+        relation_lines: dict[DatasetColumn, dict[str, list[int]]] = {}
 
         def issue(line: int, error: AppError, field: str | None = None, value: object = None):
             invalid_rows.add(line)
@@ -204,6 +210,9 @@ class DatasetCsvService:
                     if digest in hashes:
                         issue(line, AppError("DATASET_UNIQUE_CONFLICT"), field, values[field])
                     hashes.setdefault(digest, []).append(line)
+            for field, column in writable.items():
+                if column.kind == "relation" and values[field] is not None:
+                    relation_lines.setdefault(column, {}).setdefault(values[field], []).append(line)
             records.append(values)
 
         if dataset_id:
@@ -211,6 +220,12 @@ class DatasetCsvService:
                 for digest in self.rows.matching_keys(dataset.id, field, set(hashes)):
                     for line in hashes[digest]:
                         issue(line, AppError("DATASET_UNIQUE_CONFLICT"), field, key_values.get((field, line)))
+        if relation_lines:
+            missing = self.rows.missing_relation_targets(uid, dataset, {column: set(ids) for column, ids in relation_lines.items()})
+            for column, ids in missing.items():
+                for target in sorted(ids):
+                    for line in relation_lines[column][target]:
+                        issue(line, AppError("DATASET_RELATION_TARGET_INVALID"), column.key, target)
         issues.sort(key=lambda item: item["row"])
         result = {
             "headers": table.headers, "columns": _detail(dataset)["columns"], "mapping": mapping,

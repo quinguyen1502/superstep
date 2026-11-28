@@ -7,7 +7,7 @@ from ..core.dataset_rules import enforce_rules
 from ..core.dataset_types import INVALID_TEXT, MAX_AGGREGATE_GROUPS, MAX_DATASET_ROWS, MAX_PAGE_BYTES, MAX_ROW_BYTES, SYSTEM_TIME_KINDS, TEXT_KINDS, dataset_timestamp, dataset_size, filter_operators, normalize_cell, summary_functions
 from ..core.errors import AppError
 from ..models.dataset import Dataset, DatasetColumn, DatasetRow
-from ..repositories.dataset_rows import ConnectedWrite, DatasetRowRepository, RowFilter, RowFilterGroup, WorkflowWrite
+from ..repositories.dataset_rows import ConnectedWrite, DatasetRowRepository, RelationAccess, RowFilter, RowFilterGroup, WorkflowWrite
 from .dataset_service import DatasetService, _compile_formulas, require_relation_enabled
 
 def _active_columns(dataset: Dataset) -> dict[str, DatasetColumn]:
@@ -356,11 +356,20 @@ class DatasetRowService:
     def save(self, uid: str, dataset_id: str, *, values: dict, schema_revision: int | None,
              row_id: str | None = None, revision: int | None = None, key: str | None = None,
              fields: list[str] | None = None, workflow: WorkflowWrite | None = None, dry_run: bool = False,
-             connected: ConnectedWrite | None = None, readable: bool = True) -> dict:
+             connected: ConnectedWrite | None = None, readable: bool = True,
+             relation_access: RelationAccess | None = None) -> dict:
         dataset = self.datasets.editable_definition(uid, dataset_id, schema_revision)
         columns = _active_columns(dataset)
         projection = _write_projection(columns, fields, readable)
-        incoming = {field: _write_value(columns, field, value) for field, value in values.items()}
+        incoming = {}
+        relations = {}
+        for field, value in values.items():
+            column = _column(columns, field)
+            if column.kind == "relation" and relation_access is not None:
+                require_relation_enabled()
+                relations[column] = _normalize(column, value)
+            else:
+                incoming[field] = _write_value(columns, field, value)
         include_relations = projection is not None and _has_relations(projection)
         match = None
         if key is not None:
@@ -381,6 +390,8 @@ class DatasetRowService:
             return result
 
         if dry_run:
+            if relations:
+                self.rows.validate_relation_write(uid, dataset, relations, relation_access)
             found = self.rows.query(dataset.id, filters=[RowFilter(columns[key], "eq", match[1])], filter_mode="and",
                                     search=None, search_columns=[], sorts=[], limit=1, offset=0,
                                     include_relations=include_relations) if match else []
@@ -396,13 +407,15 @@ class DatasetRowService:
                 preview = DatasetRow(id=current.id if current is not None else None, values=values, formula_errors=errors,
                                      created=current.created if current is not None else now, updated=now,
                                      relation_edges=current.relation_edges if current is not None and include_relations else [])
-                row = {"id": preview.id, "values": _row_values(preview, projection), **_formula_diagnostics(preview, projection)}
+                projected = _row_values(preview, projection)
+                projected.update({column.key: link for column, link in relations.items() if column.key in projection})
+                row = {"id": preview.id, "values": projected, **_formula_diagnostics(preview, projection)}
             return {"row": row, "inserted": current is None, "dry_run": True}
 
         row, inserted, replayed, changed = self.rows.save(
             uid, dataset, build, row_id=row_id, revision=revision, match=match, workflow=workflow, connected=connected,
             reveal=projection is not None and (workflow is not None or connected is not None),
-            include_relations=include_relations,
+            include_relations=include_relations, relations=relations, relation_access=relation_access,
         )
         if not replayed and changed:
             self.datasets.notify_changed(dataset.id)

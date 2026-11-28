@@ -153,3 +153,40 @@ For a Studio server rollback, freeze writes to affected datasets and back up
 the database. Active Formula definitions block downgrade to a schema without
 Formula support. Retain the definitions and results, then restore a pre-Formula
 backup or remove the Formula columns before downgrading.
+
+### Relation IDs in Connected and workflow operations
+
+A Connected Relation field carries `kind: "relation"` and a `relation`
+definition with `target_dataset_id` and `display_key`. Match the destination
+schema when configuring the client. An authorized find or get can project the
+linked row ID. Filters compare IDs with `eq` and `ne`, or use `is_null`
+and `not_null`.
+
+When an insert or upsert assigns a Relation field, pass the target row ID
+as its value and a read token for the target Dataset in
+`relation_credentials`. Each entry has `dataset_id` and `token`. Supply one
+credential per target Dataset included in the write. An explicit null clears
+the link and requires the same target authorization. Omit the field to
+preserve an existing link during upsert. Clients use the
+`relation_credentials` keyword in Python and `relationCredentials` in
+TypeScript. Keep these credentials in deployment secrets.
+
+The Connected endpoint resolves the source and target credentials on its own
+server. It validates the target definition, ownership scope and row before
+applying a write. One transaction applies scalar values, links and the write
+receipt. Missing or unusable target credentials and unknown target rows use
+`DATASET_RELATION_TARGET_INVALID`. Relation credentials and display labels are
+excluded from receipts and responses. A write-only source token still receives
+row identifiers only.
+
+A saved Dataset node uses its source grant and a separate read grant on
+each Dataset it links to. Configure the target row ID directly or map it
+from workflow state. An Agent can project and filter link identities with its
+existing read grant. Relation mappings in Agent writes remain disabled.
+
+`STUDIO_ENABLE_DATASET_RELATIONS=1` enables these write mappings. For CSV,
+explicitly map the column of destination row IDs to an existing Relation
+column. The signed-in caller needs access to both Datasets. Check rows before
+import to see invalid IDs. A failed import leaves rows and edges unchanged.
+Automatic mapping skips Relation columns, and creating a Dataset from a CSV
+uses ordinary column types.

@@ -63,6 +63,22 @@ async def test_retry_keeps_the_original_body_and_new_write_has_a_new_id(connecte
     assert first["fields"] == [] and UUID(first["operation_id"]) != UUID(second["operation_id"])
 
 
+async def test_relation_credentials_stay_with_the_write_only(connected):
+    requests = []
+    credentials = [{"dataset_id": "a" * 32, "token": "dsat_target"}]
+
+    def handle(request):
+        requests.append(json.loads(request.content))
+        return httpx.Response(200, json={"success": True, "data": {"row": {"id": "row", "revision": 1}, "inserted": True}})
+
+    client = connected(handle)
+    await resolved(client.upsert_row("subject", {"subject": "A", "company": "b" * 32},
+                                     relation_credentials=credentials, operation_id="relation"))
+    await resolved(client.find_rows(["subject"]))
+    assert requests[0]["relation_credentials"] == credentials
+    assert "relation_credentials" not in requests[1]
+
+
 async def test_transient_status_reads_and_server_error_details(connected):
     requests = []
 

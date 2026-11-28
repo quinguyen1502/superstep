@@ -12,6 +12,7 @@ from .dataset import (
     DatasetAggregateQuery,
     DatasetConnectedColumn,
     DatasetFilterQuery,
+    DatasetRelationCredential,
     DatasetSort,
     RowValues,
 )
@@ -63,6 +64,7 @@ class DatasetConnectedRead(DatasetConnectedBinding):
 class DatasetConnectedWrite(DatasetConnectedBinding):
     fields: WriteFields
     operation_id: OperationId
+    relation_credentials: list[DatasetRelationCredential] = Field(default_factory=list, max_length=100)
 
 
 class DatasetConnectedFind(DatasetConnectedRead):

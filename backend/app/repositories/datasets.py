@@ -149,13 +149,7 @@ class DatasetRepository:
                                          .values(revision=Dataset.revision))
                 if locked.rowcount != 1:
                     raise AppError("DATASET_RELATION_TARGET_INVALID")
-        role = session.scalar(select(User.role).where(User.id == uid, User.active.is_(True)).with_for_update(read=True))
-        if not P.can(role, P.RESOURCES_MANAGE):
-            raise AppError("PERMISSION_DENIED", permission=P.RESOURCES_MANAGE)
-        if source.team_id is not None and session.scalar(select(TeamMember.user_id).where(
-            TeamMember.team_id == source.team_id, TeamMember.user_id == uid,
-        ).with_for_update(read=True)) is None:
-            raise AppError("DATASET_NOT_FOUND")
+        role = self.require_relation_actor(session, uid, source)
         current = session.get(Dataset, source.id) if revision is not None else source
         if manage and not current.may_manage(uid, role):
             raise AppError("DATASET_MANAGE_DENIED")
@@ -164,6 +158,17 @@ class DatasetRepository:
             display = session.get(DatasetColumn, (column.relation_target_id, column.relation_display_key))
             if not source.same_scope(target) or display is None or display.archived or display.kind not in TEXT_KINDS:
                 raise AppError("DATASET_RELATION_TARGET_INVALID")
+
+    @staticmethod
+    def require_relation_actor(session: Session, uid: str, dataset: Dataset) -> str:
+        role = session.scalar(select(User.role).where(User.id == uid, User.active.is_(True)).with_for_update(read=True))
+        if not P.can(role, P.RESOURCES_MANAGE):
+            raise AppError("PERMISSION_DENIED", permission=P.RESOURCES_MANAGE)
+        if dataset.team_id is not None and session.scalar(select(TeamMember.user_id).where(
+            TeamMember.team_id == dataset.team_id, TeamMember.user_id == uid,
+        ).with_for_update(read=True)) is None:
+            raise AppError("DATASET_NOT_FOUND")
+        return role
 
     @staticmethod
     def _check_display_column(session: Session, dataset_id: str, key: str) -> None:

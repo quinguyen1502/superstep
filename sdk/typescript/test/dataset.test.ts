@@ -37,6 +37,17 @@ describe('DatasetClient', () => {
     expect(last.operation_id).not.toBe(first.operation_id)
   })
 
+  it('sends Relation credentials for a single write and keeps them out of subsequent reads', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>().mockImplementation(async () => ok())
+    const client = new DatasetClient({ ...options, fetch })
+    const relationCredentials = [{ dataset_id: 'a'.repeat(32), token: 'dsat_target' }]
+    await client.upsertRow('subject', { subject: 'A', company: 'b'.repeat(32) }, { relationCredentials, operationId: 'relation' })
+    await client.findRows(['subject'])
+    const [write, read] = fetch.mock.calls.map(([, request]) => JSON.parse(request?.body as string))
+    expect(write.relation_credentials).toEqual(relationCredentials)
+    expect(read).not.toHaveProperty('relation_credentials')
+  })
+
   it('generates IDs in Node without global Web Crypto', async () => {
     vi.stubGlobal('crypto', undefined)
     const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(ok())

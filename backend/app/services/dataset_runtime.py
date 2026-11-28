@@ -5,10 +5,11 @@ from ..core.dataset_filters import filter_rules
 from ..core.dataset_types import filter_operators
 from ..core.errors import AppError
 from ..engine import dataset_nodes
-from ..repositories.dataset_rows import WorkflowWrite
+from ..repositories.dataset_rows import RelationAccess, WorkflowWrite
 from ..schemas.dataset import DatasetAggregateQuery, DatasetRowIn, DatasetGroupedRowQuery, DatasetRowUpsert
 from .dataset_access import DatasetAccessService, can_read
 from .dataset_rows import DatasetRowService, _active_columns, _column
+from .dataset_service import require_relation_enabled
 
 
 class DatasetRuntimeService:
@@ -46,7 +47,10 @@ class DatasetRuntimeService:
         for field in references:
             _column(columns, field)
         for field in [*(args.get("values") or {}), *(binding.get("write_fields") or [])]:
-            if _column(columns, field).read_only:
+            column = _column(columns, field)
+            if column.kind == "relation" and not is_agent:
+                require_relation_enabled()
+            elif column.read_only:
                 raise AppError("DATASET_COLUMN_READ_ONLY", field=field, details={"field": field})
         if is_agent:
             for field, operators in binding["filter_ops"].items():
@@ -141,10 +145,12 @@ class DatasetRuntimeService:
             run_workflow_id=root_workflow_id, actor_id=actor,
         )
         readable, projection = can_read(grant.permission), fields
-        if "filter_ops" in binding:
+        is_agent = "filter_ops" in binding
+        if is_agent:
             # The model sees row values only through Find. An Agent write outcome carries identifiers
             # unless the tool can also Find and the grant can read.
             readable = readable and "find_rows" in (binding.get("operations") or [])
             projection = fields if readable else []
+        relation_access = None if is_agent else RelationAccess(workflow_id=workflow.id)
         return self.rows.save(owner, dataset.id, **args, fields=projection, workflow=receipt, dry_run=simulate,
-                              readable=readable)
+                              readable=readable, relation_access=relation_access)
