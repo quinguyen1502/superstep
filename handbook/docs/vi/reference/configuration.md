@@ -102,6 +102,19 @@ liệt kê mọi biến mà Compose truyền vào; trang này gom chúng theo nh
 | `STUDIO_WEBHOOK_BACKOFF_MAX` | `300` | Trần backoff (giây) |
 | `STUDIO_SECRET_GRACE` | `86400` | Secret cũ còn hiệu lực sau khi xoay (giây) |
 
+## Xem trước tập dữ liệu {#dataset-preview}
+
+Thiết lập các biến này cho tiến trình API và worker trong cùng một môi trường.
+Khởi động lại các tiến trình sau khi đổi cấu hình.
+
+| Biến | Mặc định | Tác dụng |
+| --- | --- | --- |
+| `STUDIO_ENABLE_DATASET_FORMULAS` | chưa đặt/`0` | `1` cho phép soạn cột Công thức |
+| `STUDIO_ENABLE_DATASET_RELATIONS` | chưa đặt/`0` | `1` cho phép soạn cột Liên kết và gán liên kết trong Studio, workflow, Connected và nhập CSV |
+
+Xem [sao lưu và nâng cấp tập dữ liệu](../guide/datasets.md#backup-upgrade-and-limits)
+trước khi bật xem trước trong môi trường dùng chung.
+
 ## Tool, email và MCP
 
 | Biến | Mặc định | Nghĩa |

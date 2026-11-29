@@ -68,6 +68,31 @@ các thao tác này ở trạng thái tắt, kèm giải thích, cho các thành
 trị viên có thể chuyển tập dữ liệu nhóm cho thành viên khác bằng **Chuyển quyền
 sở hữu** trong menu tập dữ liệu.
 
+## Công thức và Liên kết {#formula-relation}
+
+Bạn có thể tạo cột Công thức và Liên kết khi quản trị viên bật
+[cấu hình xem trước](../reference/configuration.md#dataset-preview).
+
+**Công thức** tính giá trị chỉ đọc từ các trường trong cùng một dòng. Ví dụ,
+với tập dữ liệu Phiếu hỗ trợ có hai cột số `hours` và `rate`, mở
+**Định nghĩa cột → Thêm cột → Công thức**. Chọn kiểu kết quả Số và nhập
+`[hours] * [rate]`. Dùng **Xem trước** trước khi lưu. Studio tính chi phí cho
+các dòng hiện có rồi tính lại khi bạn sửa đầu vào. Bạn có thể lọc, sắp xếp
+hoặc tính tổng kết quả trong thẻ Dòng dữ liệu. Nếu thiếu đầu vào, kết quả có
+thể trống. Khi một dòng tính bị lỗi, ô hiển thị lỗi và giá trị tính để trống.
+
+**Liên kết** nối một dòng với một dòng trong tập dữ liệu khác cùng phạm vi
+cá nhân hoặc nhóm. Trong Phiếu hỗ trợ, thêm cột Liên kết, chọn Công ty làm
+tập dữ liệu đích và Tên làm cột hiển thị. Trong thẻ Dòng dữ liệu, chọn ô rồi
+nhấn Enter hoặc nhấp đúp để tìm và chọn công ty. Lưới hiển thị tên hiện tại
+cho người có quyền đọc tập dữ liệu Công ty. Đổi tên công ty vẫn giữ liên kết.
+Hãy gỡ liên kết trước khi xoá dòng công ty đang được tham chiếu.
+
+Người có vai trò Người xem và có quyền đọc cả hai tập dữ liệu có thể xem
+kết quả tính và tên đã liên kết. CSV xuất kết quả Công thức và ID dòng đích
+của cột Liên kết. Trình chọn dòng và tên hiển thị cần quyền đọc tập dữ liệu
+đích. Liên kết chia sẻ công khai bỏ qua cột Liên kết.
+
 ## Quyền truy cập {#access}
 
 Thẻ **Quyền truy cập** cấp cho một workflow đã lưu quyền đọc hoặc ghi. Workflow
@@ -140,6 +165,9 @@ kiểm tra cột và bộ lọc hiện tại, tạo liên kết mới và thu h�
 - **Xuất CSV** cần quyền đọc. Tệp gồm mọi dòng. Giá trị mà bảng tính coi là công
   thức được thêm dấu nháy đơn ở đầu. Khi nhập, dấu nháy đó được bỏ đi, nên xuất
   rồi nhập lại cho đúng các giá trị cũ. Bản tải về tối đa 16 MiB.
+- Khi nhập CSV, cột Công thức được bỏ qua. Để nhập liên kết, hãy ánh xạ rõ
+  cột chứa ID dòng đích vào cột Liên kết đã có. Bạn cần quyền truy cập vào
+  tập dữ liệu đích. Nếu có ID không hợp lệ, toàn bộ lần nhập bị huỷ.
 
 ## Workflow và xuất dự án {#workflows-and-export}
 
@@ -155,7 +183,20 @@ của Agent không xoá được dòng. Agent ghi bằng quyền ghi của workf
 cùng một lệnh của mô hình thì không ghi hai lần. Vết chạy chỉ hiện thao tác và
 số dòng, không hiện giá trị.
 
+Node Tập dữ liệu có thể đọc và lọc theo ID dòng liên kết. Khi chèn hoặc cập nhật
+bằng Upsert, hãy ánh xạ ID dòng đích và cấp quyền đọc tập dữ liệu đích cho
+workflow bên cạnh quyền ghi tập dữ liệu nguồn. Công cụ của Agent có thể đọc
+và lọc ID liên kết theo quyền trên nguồn. Thao tác đọc trả về giá trị Công thức.
+Studio tính lại giá trị này khi đầu vào thay đổi.
+
 Nhiều node và công cụ dùng cùng một tập dữ liệu thì chung một binding khi xuất.
+
+Dự án Python và TypeScript liệt kê tập dữ liệu đích thành binding riêng trong
+`datasets.json`. Hai binding liên kết qua API phải dùng chung địa chỉ Superstep.
+Để ghi liên kết, cần token ghi cho nguồn và token đọc cho đích. Kết quả đọc
+qua API hay workflow trả về ID dòng đích. Muốn xem tên, hãy đọc dòng đích bằng
+quyền truy cập riêng. Xem [đặc tả API công khai](../reference/public-api.md)
+để biết cấu trúc yêu cầu Connected và mã lỗi.
 
 Ở tab **Mã**, **Dự án .zip** liệt kê từng binding. Chọn API Superstep, SQLite,
 hoặc PostgreSQL. Đồ thị sinh ra đọc lựa chọn đó từ biến môi trường, nên lúc
@@ -177,6 +218,11 @@ binding độc lập. Khi đó gói chứa tối đa 1.000 dòng trong
 `dataset-snapshots.json`. Setup chỉ nhập dòng ảnh chụp khi id đó chưa được lưu,
 và từ chối ảnh chụp có lược đồ không khớp binding.
 
+Với SQLite hoặc PostgreSQL độc lập, hai binding liên kết dùng ID tập dữ liệu
+khác nhau trong cùng một cơ sở dữ liệu. Chọn **Kèm các dòng hiện tại** riêng cho từng binding. Để khôi phục một dòng nguồn có liên kết, hãy giữ ID dòng đích trong
+cơ sở dữ liệu hoặc chọn kèm ảnh chụp của binding đích. Nếu thiếu dòng đích,
+lần thiết lập sẽ hoàn tác giao dịch của cơ sở dữ liệu đó.
+
 Trước khi chạy một quy trình có thể ghi dữ liệu, Studio yêu cầu xác nhận một
 lần trong phiên trình duyệt. Kiểm thử quy trình chỉ mô phỏng thao tác ghi.
 Nhật ký nút tập dữ liệu hiển thị thao tác, kết quả, số dòng và thời gian.
@@ -193,6 +239,21 @@ Sao lưu tệp SQLite độc lập bằng cách chép tệp khi không có tiế
 sao lưu PostgreSQL bằng `pg_dump`. Cơ sở Superstep giữ dòng của Studio trong
 các bảng `dataset_rows`. Hãy giữ các bảng đó khi bạn lùi một phiên bản ứng
 dụng. Thay đổi lược đồ chỉ thêm. Đừng xoá bảng để hoàn tác một lần nâng cấp.
+
+Trước khi bật xem trước cho môi trường dùng chung, hãy kiểm tra hai runtime
+có thể ghi liên kết và khôi phục ảnh chụp trong cơ sở dữ liệu thử nghiệm.
+Tạo và kiểm tra khả năng khôi phục bản sao lưu gồm tập dữ liệu nguồn, đích,
+quyền truy cập, các liên kết và thông tin Công thức.
+
+Để quay lại chế độ trước khi bật xem trước trên phiên bản hiện tại, hãy tắt
+các tuỳ chọn soạn thảo. Công thức hiện có vẫn được tính lại. Bạn vẫn đọc được
+ID liên kết và có thể gỡ liên kết trong Studio. Việc tạo cột và gán liên kết mới
+bị tắt.
+
+Trước khi hạ xuống phiên bản chưa hiểu các cột này, hãy tạm dừng ghi vào các
+tập dữ liệu liên quan rồi khôi phục bản sao lưu trước khi bật. Nếu cần giữ dữ
+liệu mới, hãy xuất ra và xoá các cột không tương thích qua Studio trước khi
+hạ phiên bản. Chỉ dùng bản ứng dụng cũ để ghi khi đã xử lý các cột này.
 
 Giới hạn được hỗ trợ:
 

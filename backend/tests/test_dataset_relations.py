@@ -128,6 +128,10 @@ def test_relation_lifecycle_projection_paging_and_cleanup(client, db, enabled, m
     assert match["total"] == 1 and match["items"][0]["values"] == {"company": alpha["id"]}
     without = call(client, "POST", f"{source_rows}/query", body={"filters": [{"field": "company", "op": "is_null"}]})
     assert [row["id"] for row in without["items"]] == [empty["id"]]
+    different = call(client, "POST", f"{source_rows}/query", body={
+        "filters": [{"field": "company", "op": "ne", "value": alpha["id"]}],
+    })
+    assert [row["id"] for row in different["items"]] == [empty["id"]]
     renamed = call(client, "PATCH", f"{source_rows}/{ticket['id']}", body={"revision": 2, "values": {"subject": "Edited"}})["row"]
     assert renamed["values"]["company"] == alpha["id"]
 
