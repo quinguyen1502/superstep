@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 from ..core import config
+from ..core.errors import AppError
 from . import agents, approval_policy, attachments, handoffs, code_languages, code_runtime, dataset_nodes, deadlines, decisions, emails, foreach, model_policy, browser_recipes
 from .issues import Issue, at_node
 from .node_policy import errors as policy_errors
@@ -57,7 +58,7 @@ def template_errors(nid: str, t: Any, d: Dict[str, Any], fields: set) -> List[st
     return list(dict.fromkeys(out))
 
 
-def validate(wf: Dict[str, Any]) -> List[str]:
+def validate(wf: Dict[str, Any], *, code_environment: code_runtime.CodeEnvironmentResolver | None = None) -> List[str]:
     errs: List[str] = browser_recipes.errors(wf)
     nodes = [n for n in wf.get("nodes", []) if isinstance(n, dict)]
     edges = [e for e in wf.get("edges", []) if isinstance(e, dict)]
@@ -97,6 +98,7 @@ def validate(wf: Dict[str, Any]) -> List[str]:
             if x in seen: continue
             seen.add(x); stack += [e["target"] for e in out.get(x, [])]
         return False
+    default_code_languages: set[str] = set()
     for n in nodes:
         t, d, nid = n.get("type"), n.get("data", {}), n["id"]
         if t not in TYPES:
@@ -122,7 +124,19 @@ def validate(wf: Dict[str, Any]) -> List[str]:
             if d.get("mode") == "http" and not d.get("url"):
                 errs.append(Issue("URL_MISSING", node=nid))
             if d.get("mode") == "code":
-                errs.extend(at_node(nid, why) for why in code_runtime.problems(d.get("code"), code_languages.language_of(d)))
+                lang = code_languages.language_of(d)
+                binding = None
+                if (version_id := d.get("environment_version_id")) is None:
+                    default_code_languages.add(lang)
+                else:
+                    try:
+                        binding = code_runtime.require_environment(code_environment, version_id, lang)
+                    except AppError as exc:
+                        errs.append(Issue(f"NODE_{exc.code}", node=nid))
+                        continue
+                    if why := code_runtime.unavailable(lang, binding):
+                        errs.append(Issue("CODE_LANGUAGE_UNAVAILABLE", language=lang, reason=why))
+                errs.extend(at_node(nid, why) for why in code_runtime.problems(d.get("code"), lang, binding))
         if t == "join":
             inc = [e for e in edges if e["target"] == nid]
             if len(inc) < 2: errs.append(Issue("JOIN_FEW_INPUTS", node=nid))
@@ -194,9 +208,7 @@ def validate(wf: Dict[str, Any]) -> List[str]:
         for n in nodes:
             if n.get("type") == "note": continue
             if n["id"] not in seen: errs.append(Issue("NODE_UNREACHABLE", node=n["id"]))
-    used = sorted({code_languages.language_of(n.get("data")) for n in nodes
-                   if n.get("type") == "tool" and (n.get("data") or {}).get("mode") == "code"})
-    for lang in used:  # per language: Docker and its image, checked at most every 30 s
+    for lang in sorted(default_code_languages):  # per language: Docker and its image, checked at most every 30 s
         why = code_runtime.unavailable(lang)
         if why == "demo": errs.append(Issue("CODE_OFF_DEMO")); break
         if why == "off": errs.append(Issue("CODE_OFF")); break

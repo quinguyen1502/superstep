@@ -90,15 +90,15 @@ def _merge_state(parent: list, child: list, nid: str, errs: List[str]) -> list:
     return out
 
 
-def validate_with(wf: Dict[str, Any], load: Loader, self_id: Optional[str] = None) -> List[str]:
+def validate_with(wf: Dict[str, Any], load: Loader, self_id: Optional[str] = None, *, code_environment=None) -> List[str]:
     """Save-time validation: reference errors, else the expanded graph's errors (child fields count as known)."""
     from .validator import validate
-    if not has_subgraphs(wf) and not tool_refs(wf): return validate(wf)
+    if not has_subgraphs(wf) and not tool_refs(wf): return validate(wf, code_environment=code_environment)
     errs = check(wf, load, self_id)
-    if errs: return validate(wf) + errs
+    if errs: return validate(wf, code_environment=code_environment) + errs
     try: x = expand(wf, load, self_id)
     except ValidationError as e: return e.errors
-    return readable(validate(x), x)
+    return readable(validate(x, code_environment=code_environment), x)
 
 
 def readable(errors: List[str], expanded: Dict[str, Any]) -> List[str]:

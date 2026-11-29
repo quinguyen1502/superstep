@@ -31,8 +31,12 @@ def code_call(nid: str, d: Dict[str, Any], state: Dict[str, Any], ports: Ports) 
     if config.code_runtime() == "subprocess" and ports.code_audit is not None and code_runtime.claim_first_unisolated_call():
         try: ports.code_audit()  # first unisolated call since this process started
         except Exception: pass
+    language = code_languages.language_of(d)
+    args = {}
+    if (version_id := d.get("environment_version_id")) is not None:
+        args["environment"] = code_runtime.require_environment(ports.code_environment, version_id, language)
     res = code_runtime.run_code(d.get("code") or "", dict(state), node=nid, timeout=d.get("timeout"), cancelled=ports.cancelled,
-                                language=code_languages.language_of(d))
+                                language=language, **args)
     try: from langgraph.config import get_stream_writer; get_stream_writer()({"node": nid, "code_output": res.trace()})
     except Exception: pass  # outside a streamed run
     return res.value

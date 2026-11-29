@@ -12,6 +12,8 @@ from ..models.database import Database
 from ..repositories import AgentThreadRepository, ChatAttachmentRepository, ChatSessionRepository, CliDeviceRepository, CredentialRepository, PersonalAccessTokenRepository, RunRepository, UserRepository, WorkflowRepository, WorkflowTokenRepository, WorkflowVersionRepository, NotificationRepository, WebhookDeliveryRepository, NodeResultRepository, ApprovalRepository, KnowledgeRepository, McpServerRepository, WorkflowShareRepository, TeamRepository, AuditRepository, SettingsRepository, UserDataRepository, TemplateRepository, AuthSecurityRepository, ScheduleRepository, ChatTriggerRepository, ChatMessageRepository, WorkflowTestRepository, CredentialRepository as _Creds
 from ..services.audit_service import AuditService
 from ..services.code_service import CodeService
+from ..services.code_environment_service import CodeEnvironmentService
+from ..repositories.code_environments import CodeEnvironmentRepository
 from ..services.inbox_service import InboxService
 from ..services.policy_service import PolicyService
 from ..repositories.dataset_access import DatasetAccessRepository
@@ -247,13 +249,17 @@ def workflow_service() -> WorkflowService:
                                           teams=TeamRepository(db), audit=audit_service(), tests=WorkflowTestRepository(db),
                                           chat_triggers=ChatTriggerRepository(db), chat_sessions=ChatSessionRepository(db),
                                           jobs=get_job_queue(), export_resources=mcp_service().check_export,
-                                          dataset_runtime=dataset_runtime_service())
+                                          dataset_runtime=dataset_runtime_service(), code_environment=code_environment_service().resolve)
 
 def template_service() -> TemplateService:
     return TemplateService(TemplateRepository(get_db()), workflow_service(), access_service(), tests=workflow_test_service)
 
+def code_environment_service() -> CodeEnvironmentService:
+    return CodeEnvironmentService(CodeEnvironmentRepository(get_db()), access_service(), audit_service())
+
+
 def code_service() -> CodeService:
-    return CodeService(access_service(), get_rate_limiter(), audit_service())
+    return CodeService(access_service(), get_rate_limiter(), audit_service(), code_environment_service().resolve)
 
 def access_service() -> AccessService:
     db = get_db(); return AccessService(UserRepository(db), WorkflowRepository(db), WorkflowShareRepository(db), TeamRepository(db))
@@ -332,7 +338,8 @@ def run_service() -> RunService:
                       knowledge=knowledge_service(), mcp=mcp_service(), access=access_service(),
                       policy=policy_service(), quota=get_counter(), audit=audit_service(), tests=workflow_test_service, chat=chat_run_service,
                       jobs=get_job_queue,browser=browser_session_service() if config.browser_runtime_enabled() else None,
-                      usage=RunUsageRepository(db), budgets=usage_budget_service(), dataset_runtime=dataset_runtime_service())
+                      usage=RunUsageRepository(db), budgets=usage_budget_service(), dataset_runtime=dataset_runtime_service(),
+                      code_environment=code_environment_service().resolve)
 
 def langsmith_service() -> LangSmithService:
     db = get_db(); return LangSmithService(SettingsRepository(db), access_service(), WorkflowTestRepository(db), WorkflowRepository(db),

@@ -94,6 +94,7 @@ services:
       # Tool nodes in Code mode: off by default. Build the image first:
       # docker build -t studio-code:1 docker/studio-code. The code runs with no network and no mounts.
       STUDIO_ENABLE_CODE_NODES: ${STUDIO_ENABLE_CODE_NODES:-0}
+      STUDIO_ENABLE_CODE_ENVIRONMENTS: ${STUDIO_ENABLE_CODE_ENVIRONMENTS:-0}
       STUDIO_CODE_IMAGE: ${STUDIO_CODE_IMAGE:-studio-code:1}
       STUDIO_CODE_MEMORY: ${STUDIO_CODE_MEMORY:-256m}
       STUDIO_CODE_CPUS: ${STUDIO_CODE_CPUS:-0.5}

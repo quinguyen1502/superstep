@@ -29,7 +29,7 @@ def new_id() -> str: return uuid.uuid4().hex[:8]
 class WorkflowService:
     def __init__(self, workflows: WorkflowRepository, runs: RunRepository, versions: WorkflowVersionRepository | None = None,
                  access=None, shares=None, users=None, teams=None, audit=None, tests=None, chat_triggers=None, chat_sessions=None,
-                 jobs=None, export_resources=None, dataset_runtime=None):
+                 jobs=None, export_resources=None, dataset_runtime=None, code_environment=None):
         self.repo, self.runs, self.versions = workflows, runs, versions
         self.access, self.shares, self.users = access, shares, users
         self.teams, self.audit = teams, audit  # TeamRepository, AuditService # AccessService etc.; None = owner-only
@@ -38,6 +38,7 @@ class WorkflowService:
         self.chat_triggers = chat_triggers  # ChatTriggerRepository (optional): so do its chat triggers
         self.jobs = jobs  # deletes LangSmith feedback when the workflow's ratings go (optional)
         self.dataset_runtime = dataset_runtime
+        self.code_environment = code_environment
         self.export_resources = export_resources  # mark runtime-only resources for explicit export placeholders
 
     # -- persistence: every write goes through here so versions stay in sync --
@@ -155,6 +156,11 @@ class WorkflowService:
                     collect(children[ref])
 
         collect(wf)
+        for graph in (wf, *children.values()):
+            for node in graph.get("nodes", []):
+                data = node.get("data") or {}
+                if node.get("type") == "tool" and data.get("mode") == "code" and data.get("environment_version_id") is not None:
+                    raise AppError("CODE_ENVIRONMENT_EXPORT_UNAVAILABLE", node=data.get("label") or node.get("id"))
         managed_placeholders = bool(self.export_resources([wf, *children.values()])) if self.export_resources is not None else False
         case = (self.tests.list_for_workflow(wid) or [None])[0] if self.tests is not None else None
         example = {"input": json.loads(case.input), "answers": json.loads(case.answers)} if case else None
@@ -281,7 +287,7 @@ class WorkflowService:
 
     def validate(self, wf: dict, uid: str, wid=None):
         """Static checks, with subgraph references resolved against this user's workflows."""
-        return subgraphs.validate_with(wf, self._loader(uid), wid or wf.get("id"))
+        return subgraphs.validate_with(wf, self._loader(uid), wid or wf.get("id"), code_environment=self.code_environment)
 
     def checked(self, wf: dict, uid: str, wid=None) -> dict:
         """The static checks as the API sends them: English `errors`, and their codes for the editor."""

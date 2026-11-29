@@ -31,6 +31,12 @@ _checked: Dict[str, tuple[float, Optional[str]]] = {}  # image -> (when, problem
 CHECK_TTL = 30.0
 
 
+@dataclass(frozen=True)
+class CodeEnvironmentBinding:
+    image: str
+    packages: tuple[str, ...]
+
+
 @dataclass
 class CodeResult:
     value: Any
@@ -49,13 +55,23 @@ class CodeFailure(AppError):
         AppError.__init__(self, code, **params); self.output = output
 
 
-def problems(source: Any, language: Optional[str] = None) -> List[str]:
+CodeEnvironmentResolver = Callable[[object, str], CodeEnvironmentBinding]
+
+
+def require_environment(resolve: CodeEnvironmentResolver | None, version_id: object, language: str) -> CodeEnvironmentBinding:
+    if resolve is None:
+        raise AppError("CODE_ENVIRONMENT_UNAVAILABLE")
+    return resolve(version_id, language)
+
+
+def problems(source: Any, language: Optional[str] = None, environment: CodeEnvironmentBinding | None = None) -> List[str]:
     """Why this source cannot run, from reading it alone (it is never executed here). Empty when it can."""
     lang = language or langs.DEFAULT
     if lang not in langs.enabled(): return [Issue("CODE_LANGUAGE_OFF", language=lang)]
     if not isinstance(source, str) or not source.strip(): return [Issue("CODE_EMPTY")]
     if len(source.encode()) > SOURCE_MAX: return [Issue("CODE_TOO_LARGE", kb=SOURCE_MAX // 1024)]
-    return langs.LANGUAGES[lang].problems(source)
+    strategy = langs.LANGUAGES[lang]
+    return strategy.problems(source, environment.packages) if environment else strategy.problems(source)
 
 
 _first = threading.Lock(); _announced = False
@@ -76,18 +92,22 @@ def warn_if_unisolated() -> None:
                                    "(STUDIO_CODE_RUNTIME=subprocess): user code can use the network and read files the server user can read. Use Docker for anything but trusted local use.")
 
 
-def unavailable(language: Optional[str] = None) -> Optional[str]:
+def unavailable(language: Optional[str] = None, environment: CodeEnvironmentBinding | None = None) -> Optional[str]:
     """Why Code nodes (of `language`, Python by default) cannot run here right now, or None."""
     if config.demo_mode(): return "demo"
     runtime = config.code_runtime()
     if runtime == "off": return "off"
     lang = language or langs.DEFAULT
     if lang not in langs.enabled(): return f"{lang} is not enabled (STUDIO_CODE_LANGUAGES)"
-    return RUNNERS[runtime].problem(langs.LANGUAGES[lang])
+    strategy = langs.LANGUAGES[lang]
+    if environment:
+        if runtime != "docker": return "managed environments require Docker"
+        return RUNNERS["docker"].problem(strategy, environment)
+    return RUNNERS[runtime].problem(strategy)
 
 
-def runtime_error(language: Optional[str] = None) -> Optional[AppError]:
-    why = unavailable(language)
+def runtime_error(language: Optional[str] = None, environment: CodeEnvironmentBinding | None = None) -> Optional[AppError]:
+    why = unavailable(language, environment) if environment else unavailable(language)
     if why is None: return None
     if why == "demo": return AppError("DEMO_CODE_DISABLED")
     return AppError("CODE_RUNTIME_OFF") if why == "off" else AppError("CODE_RUNTIME_UNAVAILABLE", reason=why)
@@ -178,24 +198,28 @@ class DockerRunner(CodeRunner):
     image are checked at most every 30 s."""
     name = "docker"
 
-    def problem(self, lang):
-        image = lang.image()
+    def problem(self, lang, environment: CodeEnvironmentBinding | None = None):
+        image = environment.image if environment else lang.image()
         hit = _checked.get(image)
         if hit and time.monotonic() - hit[0] < CHECK_TTL: return hit[1]
         try:
             r = subprocess.run([container.docker_exe(), "image", "inspect", image], stdout=subprocess.DEVNULL,
                                stderr=subprocess.PIPE, text=True, timeout=15)
             problem = None if r.returncode == 0 else (
-                f"the image {image} is missing (build it: docker build -t {image} docker/studio-code)" if "No such image" in (r.stderr or "")
+                (f"the environment image {image} is missing from this Docker daemon" if environment
+                 else f"the image {image} is missing (build it: docker build -t {image} docker/studio-code)")
+                if "No such image" in (r.stderr or "")
                 else f"Docker is not running ({(r.stderr or '').strip()[:200]})")
         except FileNotFoundError: problem = "Docker is not installed"
         except subprocess.TimeoutExpired: problem = "Docker did not answer"
         _checked[image] = (time.monotonic(), problem)
         return problem
 
-    def exchange(self, lang, payload, seconds, cancelled):
+    def exchange(self, lang, payload, seconds, cancelled, environment: CodeEnvironmentBinding | None = None):
         name = container.container_name()
-        argv = container.build_code(name=name, image=lang.image(), command=lang.command(), memory=config.code_memory(),
+        image = environment.image if environment else lang.image()
+        argv = container.build_code(name=name, image=image, command=lang.command(managed=True) if environment else lang.command(),
+                                    memory=config.code_memory(),
                                     cpus=config.code_cpus(), pids=config.code_pids(), environment=lang.container_env())
         return _exchange(argv, name, payload, seconds, cancelled)
 
@@ -240,11 +264,12 @@ RUNNERS: Dict[str, CodeRunner] = {r.name: r for r in (DockerRunner(), Subprocess
 
 
 def run_code(source: str, state: Dict[str, Any], *, node: str = "code", timeout: Optional[float] = None,
-             cancelled: Optional[Callable[[], bool]] = None, language: Optional[str] = None) -> CodeResult:
+             cancelled: Optional[Callable[[], bool]] = None, language: Optional[str] = None,
+             environment: CodeEnvironmentBinding | None = None) -> CodeResult:
     """Call main(state) of `source` once in the sandbox. Raises AppError (CodeFailure when the code itself failed)."""
     lang = langs.get(language, node)  # CODE_LANGUAGE_UNSUPPORTED before anything else
-    if (err := runtime_error(lang.id)) is not None: raise err
-    if (why := problems(source, lang.id)): raise AppError("CODE_INVALID", node=node, reason=why[0])
+    if (err := runtime_error(lang.id, environment)) is not None: raise err
+    if (why := problems(source, lang.id, environment)): raise AppError("CODE_INVALID", node=node, reason=why[0])
     data = json.dumps(state, ensure_ascii=False, default=str)
     if len(data.encode()) > STATE_MAX: raise AppError("CODE_TOO_LARGE", node=node, what="state", max_kb=STATE_MAX // 1024)
     limit = min(float(timeout), config.code_max_seconds()) if timeout else float(config.code_max_seconds())
@@ -254,7 +279,9 @@ def run_code(source: str, state: Dict[str, Any], *, node: str = "code", timeout:
     try:
         slot = _slot(); t0 = time.perf_counter()
         if not slot.acquire(timeout=limit): raise AppError("CODE_TIMEOUT", node=node, seconds=f"{limit:g}")
-        try: out, err, code, stopped = runner.exchange(lang, payload, limit, cancelled)
+        try:
+            args = {"environment": environment} if environment else {}
+            out, err, code, stopped = runner.exchange(lang, payload, limit, cancelled, **args)
         finally: slot.release()
         ms = round((time.perf_counter() - t0) * 1000, 2)
         if stopped == "timeout": raise CodeFailure("CODE_TIMEOUT", {"runtime": runtime}, node=node, seconds=f"{limit:g}")
@@ -265,7 +292,7 @@ def run_code(source: str, state: Dict[str, Any], *, node: str = "code", timeout:
         try: res = json.loads(line)
         except ValueError:
             reason = (err or out).strip().splitlines()[-1:] or [f"exit code {code}"]
-            if "Unable to find image" in err or "No such image" in err: _checked.pop(lang.image(), None)
+            if "Unable to find image" in err or "No such image" in err: _checked.pop(environment.image if environment else lang.image(), None)
             raise AppError("CODE_RUNTIME_UNAVAILABLE", reason=reason[0][:300]) from None
         output = {"stdout": res.get("stdout") or "", "runtime": runtime, "duration_ms": ms}
         if res.get("ok"): ran["status"] = "ok"; return CodeResult(res.get("value"), output["stdout"], runtime, ms)
