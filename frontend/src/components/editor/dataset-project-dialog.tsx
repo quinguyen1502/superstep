@@ -10,7 +10,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { ApiError } from '@/lib/api'
 import { projectDownloadUrl, type ExportLanguage, type ProjectBindingChoice } from '@/lib/code-export'
 
-export type DatasetBindingSummary = { name: string; operations: string[]; columns: { key: string }[] }
+export type DatasetBindingSummary = {
+  name: string
+  operations: string[]
+  columns: { key: string; relation?: { target_binding: string } }[]
+}
 
 const BACKENDS = ['superstep', 'sqlite', 'postgresql'] as const
 
@@ -27,6 +31,26 @@ export function DatasetProjectDialog({ open, onOpenChange, wid, language, bindin
   const { t } = useTranslation()
   const [choices, setChoices] = useState<Record<string, ProjectBindingChoice>>(() => Object.fromEntries(bindings.map(binding => [binding.name, { name: binding.name, backend: 'superstep', snapshot: false }])))
   const [busy, setBusy] = useState(false)
+  const relations = new Map(bindings.map(binding => [
+    binding.name,
+    [...new Set(binding.columns.flatMap(column => column.relation ? [column.relation.target_binding] : []))],
+  ]))
+  const updateBackend = (name: string, backend: ProjectBindingChoice['backend']) => {
+    const related = new Set([name])
+    for (const source of related) {
+      for (const target of relations.get(source) ?? []) related.add(target)
+      for (const [binding, targets] of relations) {
+        if (targets.includes(source)) related.add(binding)
+      }
+    }
+    setChoices(current => {
+      const next = { ...current }
+      for (const binding of related) {
+        next[binding] = { ...current[binding], backend, snapshot: backend !== 'superstep' && current[binding].snapshot }
+      }
+      return next
+    })
+  }
   const update = (name: string, patch: Partial<ProjectBindingChoice>) => setChoices(current => ({ ...current, [name]: { ...current[name], ...patch } }))
   const download = async () => {
     setBusy(true)
@@ -72,10 +96,15 @@ export function DatasetProjectDialog({ open, onOpenChange, wid, language, bindin
               const choice = choices[binding.name]
               const standalone = choice?.backend === 'sqlite' || choice?.backend === 'postgresql'
               return <TableRow key={binding.name} id={`dataset-export-${binding.name}`}>
-                <TableCell className="font-mono">{binding.name}</TableCell>
+                <TableCell>
+                  <span className="font-mono">{binding.name}</span>
+                  {!!relations.get(binding.name)?.length && <p className="text-xs text-muted-foreground">
+                    {t('codeView.exportRelationTargets', { targets: relations.get(binding.name)?.join(', ') })}
+                  </p>}
+                </TableCell>
                 <TableCell>{binding.operations.join(', ')}</TableCell>
                 <TableCell>
-                  <Select value={choice?.backend ?? 'superstep'} onValueChange={backend => update(binding.name, { backend, snapshot: backend === 'superstep' ? false : choice?.snapshot })}>
+                  <Select value={choice?.backend ?? 'superstep'} onValueChange={backend => updateBackend(binding.name, backend)}>
                     <SelectTrigger id={`dataset-export-backend-${binding.name}`} aria-label={t('codeView.exportBackend')}><SelectValue /></SelectTrigger>
                     <SelectContent>
                       {BACKENDS.map(backend => <SelectItem key={backend} value={backend} id={`dataset-export-backend-${binding.name}-${backend}`}>{t(`codeView.exportBackend${backend[0].toUpperCase()}${backend.slice(1)}`)}</SelectItem>)}
@@ -93,6 +122,8 @@ export function DatasetProjectDialog({ open, onOpenChange, wid, language, bindin
             })}
           </TableBody>
         </Table>
+        {[...relations.values()].some(targets => targets.length > 0) &&
+          <p className="text-sm text-muted-foreground">{t('codeView.exportRelationBackend')}</p>}
         <p className="text-sm text-muted-foreground" id="dataset-export-snapshot-hint">{t('codeView.exportSnapshotHint', { max: snapshotMaxRows })}</p>
       </DialogBody>
       <DialogFooter>

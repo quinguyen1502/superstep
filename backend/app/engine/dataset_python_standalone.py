@@ -32,6 +32,7 @@ import math
 import operator
 import re
 from collections.abc import Iterator, Mapping
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from hashlib import sha256
@@ -85,6 +86,18 @@ DATASET_RECEIPTS = sa.Table("superstep_dataset_receipts", DATASET_METADATA,
     sa.Column("created", sa.Float, nullable=False),
 )
 
+DATASET_EDGES = sa.Table("superstep_dataset_edges", DATASET_METADATA,
+    sa.Column("dataset_id", sa.String(100), primary_key=True),
+    sa.Column("row_id", sa.String(32), primary_key=True),
+    sa.Column("field", sa.String(63), primary_key=True),
+    sa.Column("target_dataset_id", sa.String(100), nullable=False),
+    sa.Column("target_row_id", sa.String(32), nullable=False),
+    sa.CheckConstraint("dataset_id <> target_dataset_id"),
+    sa.ForeignKeyConstraint(["dataset_id", "row_id"], [DATASET_ROWS.c.dataset_id, DATASET_ROWS.c.id]),
+    sa.ForeignKeyConstraint(["target_dataset_id", "target_row_id"], [DATASET_ROWS.c.dataset_id, DATASET_ROWS.c.id]),
+)
+sa.Index("ix_superstep_dataset_edges_target", DATASET_EDGES.c.target_dataset_id, DATASET_EDGES.c.target_row_id)
+
 
 def dataset_backend(binding: str) -> str:
     setting = f"{binding}_BACKEND"
@@ -129,6 +142,7 @@ def dataset_database(binding: str, backend: str, *, setup: bool = False):
         @sa.event.listens_for(engine, "connect")
         def register_fold(dbapi_connection, _record):
             dbapi_connection.create_function(TEXT_FOLD_FUNCTION, 1, fold_text, deterministic=True)
+            dbapi_connection.execute("PRAGMA foreign_keys = ON")
     return engine, dataset_id
 
 
@@ -137,17 +151,71 @@ def dataset_contract(binding: str) -> dict:
     return {"version": 1, "columns": {column["key"]: {**column, "options": sorted(column["options"])} for column in columns}}
 
 
-def dataset_check_schema(connection, dataset_id: str, binding: str) -> None:
+def dataset_relation_targets(binding: str) -> set[str]:
+    return {column["relation"]["target_binding"] for column in DATASET_BINDINGS[binding]["columns"]
+            if column["kind"] == "relation"}
+
+
+def dataset_dependency_closure(binding: str) -> list[str]:
+    pending = [binding]
+    for source in pending:
+        for target in sorted(dataset_relation_targets(source)):
+            if target not in pending:
+                pending.append(target)
+    return pending
+
+
+@contextmanager
+def dataset_storage_groups(bindings, *, setup: bool):
+    with ExitStack() as resources:
+        backends = {binding: dataset_backend(binding) for binding in bindings}
+        groups, locations = {}, {}
+        for binding, backend in backends.items():
+            for target in dataset_relation_targets(binding):
+                if backends.get(target) != backend:
+                    raise AppError("DATASET_BINDING_INVALID", setting=target)
+            if backend == "superstep":
+                if dataset_relation_targets(binding):
+                    dataset_connected_contract(binding)
+                continue
+            engine, dataset_id = dataset_database(binding, backend, setup=setup)
+            resources.callback(engine.dispose)
+            locations[binding] = (engine.url, dataset_id)
+            group = groups.setdefault(engine.url, (engine, {}))[1]
+            group[binding] = dataset_id
+
+        for binding, (location, dataset_id) in locations.items():
+            for target in dataset_relation_targets(binding):
+                target_location, target_id = locations[target]
+                if target_location != location or target_id == dataset_id:
+                    raise AppError("DATASET_BINDING_INVALID", setting=target)
+        yield groups.values()
+
+
+def dataset_local_contract(binding: str, ids: dict[str, str]) -> dict:
+    contract = dataset_contract(binding)
+    for column in contract["columns"].values():
+        if relation := column.get("relation"):
+            target = relation["target_binding"]
+            display = dataset_contract(target)["columns"].get(relation["display_key"])
+            if display is None or display["kind"] not in TEXT_KINDS:
+                raise AppError("DATASET_BINDING_SCHEMA_MISMATCH", binding=target)
+            column["relation"] = {"target_dataset_id": ids[target], "display_key": relation["display_key"]}
+    return contract
+
+
+def dataset_check_schema(connection, dataset_id: str, binding: str, contract: dict) -> None:
     stored = connection.scalar(sa.select(DATASET_DEFINITIONS.c.contract).where(DATASET_DEFINITIONS.c.dataset_id == dataset_id))
     if stored is None:
         raise AppError("DATASET_SETUP_REQUIRED", binding=binding)
-    if stored != dataset_contract(binding):
+    if stored != contract:
         raise AppError("DATASET_BINDING_SCHEMA_MISMATCH", binding=binding)
 
 
-def dataset_check_storage(connection, binding: str) -> None:
+def dataset_check_storage(connection, binding: str, *, relations: bool = False) -> None:
     inspector = sa.inspect(connection)
-    if (not all(inspector.has_table(table.name) for table in DATASET_METADATA.sorted_tables)
+    if (not all(inspector.has_table(table.name) for table in DATASET_METADATA.sorted_tables
+                if table is not DATASET_EDGES or relations)
             or not any(column["name"] == "created" for column in inspector.get_columns(DATASET_RECEIPTS.name))
             or not any(column["name"] == "formula_errors" for column in inspector.get_columns(DATASET_ROWS.name))):
         raise AppError("DATASET_SETUP_REQUIRED", binding=binding)
@@ -171,10 +239,10 @@ def dataset_read_only(column: dict) -> bool:
     return column.get("formula") is not None or column["kind"] in READ_ONLY_KINDS
 
 
-def dataset_restore_snapshot(connection, dataset_id: str, binding: str, formulas: dict[str, Formula]) -> None:
+def dataset_restore_snapshot(connection, dataset_id: str, binding: str, columns: dict, formulas: dict[str, Formula]) -> list:
     path = Path(__file__).with_name("dataset-snapshots.json")
     if not path.is_file():
-        return
+        return []
     try:
         document = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError):
@@ -184,7 +252,7 @@ def dataset_restore_snapshot(connection, dataset_id: str, binding: str, formulas
         raise AppError("DATASET_SNAPSHOT_INVALID", binding=binding)
     chosen = next((item for item in snapshots if isinstance(item, dict) and item.get("binding") == binding), None)
     if chosen is None:
-        return
+        return []
     contract = dataset_contract(binding)
     rows = chosen.get("rows")
     if chosen.get("contract") != contract:
@@ -193,7 +261,6 @@ def dataset_restore_snapshot(connection, dataset_id: str, binding: str, formulas
         raise AppError("DATASET_SNAPSHOT_INVALID", binding=binding)
     if len(rows) > SNAPSHOT_MAX_ROWS:
         raise AppError("DATASET_SNAPSHOT_TOO_LARGE", max=SNAPSHOT_MAX_ROWS)
-    columns = contract["columns"]
     prepared = []
     for item in rows:
         if not isinstance(item, dict) or not isinstance(item.get("id"), str) or not re.fullmatch(r"[a-f0-9]{32}", item["id"]):
@@ -204,7 +271,9 @@ def dataset_restore_snapshot(connection, dataset_id: str, binding: str, formulas
         try:
             stored = {field: dataset_normalize(column, values.get(field, column["default"]))
                       for field, column in columns.items()
-                      if field not in formulas and column["kind"] not in SYSTEM_TIME_KINDS}
+                      if field not in formulas and column["kind"] not in SYSTEM_TIME_KINDS | {"relation"}}
+            links = {field: dataset_normalize(column, values[field]) for field, column in columns.items()
+                     if column["kind"] == "relation" and values.get(field) is not None}
         except AppError:
             raise AppError("DATASET_BINDING_SCHEMA_MISMATCH", binding=binding) from None
         stored, errors = materialize_formulas(formulas, stored)
@@ -214,14 +283,15 @@ def dataset_restore_snapshot(connection, dataset_id: str, binding: str, formulas
         created, updated = item.get("created", now), item.get("updated", now)
         if type(created) not in (int, float) or type(updated) not in (int, float):
             raise AppError("DATASET_SNAPSHOT_INVALID", binding=binding)
-        prepared.append((item["id"], stored, errors, created, updated))
-    watermark = max((stored.get(field) or 0 for _, stored, _, _, _ in prepared
+        prepared.append((item["id"], stored, errors, created, updated, links))
+    watermark = max((stored.get(field) or 0 for _, stored, _, _, _, _ in prepared
                      for field, column in columns.items() if column["kind"] == "auto_number"), default=0)
     definitions = DATASET_DEFINITIONS
     connection.execute(definitions.update().where(definitions.c.dataset_id == dataset_id,
                                                    definitions.c.auto_number_counter < watermark)
                        .values(auto_number_counter=watermark))
-    for row_id, stored, errors, created, updated in prepared:
+    restored = []
+    for row_id, stored, errors, created, updated, links in prepared:
         if connection.scalar(sa.select(DATASET_ROWS.c.id).where(DATASET_ROWS.c.dataset_id == dataset_id, DATASET_ROWS.c.id == row_id)) is not None:
             continue
         count = connection.scalar(sa.select(sa.func.count()).select_from(DATASET_ROWS).where(DATASET_ROWS.c.dataset_id == dataset_id))
@@ -237,45 +307,64 @@ def dataset_restore_snapshot(connection, dataset_id: str, binding: str, formulas
             except sa.exc.IntegrityError:
                 raise AppError("DATASET_UNIQUE_CONFLICT") from None
 
+        restored.extend((dataset_id, row_id, field, columns[field]["relation"]["target_dataset_id"], target)
+                        for field, target in links.items())
+    return restored
+
+
+def dataset_lock(connection, dataset_ids) -> None:
+    for dataset_id in sorted(set(dataset_ids)):
+        connection.execute(DATASET_DEFINITIONS.update().where(DATASET_DEFINITIONS.c.dataset_id == dataset_id)
+                           .values(dataset_id=DATASET_DEFINITIONS.c.dataset_id))
+
 
 def setup_datasets(*, create: bool) -> None:
-    for binding in DATASET_BINDINGS:
-        backend = dataset_backend(binding)
-        if backend == "superstep":
-            continue
-        engine, dataset_id = dataset_database(binding, backend, setup=create)
-        try:
-            with engine.begin() as connection:
-                if create and backend == "sqlite":
-                    connection.exec_driver_sql("BEGIN IMMEDIATE")
-                if create:
-                    DATASET_METADATA.create_all(connection)
-                    if not any(column["name"] == "auto_number_counter" for column in sa.inspect(connection).get_columns(DATASET_DEFINITIONS.name)):
-                        connection.exec_driver_sql("ALTER TABLE superstep_dataset_definitions ADD COLUMN auto_number_counter BIGINT NOT NULL DEFAULT 0")
-                    dataset_migrate_receipts(connection, backend == "postgresql")
-                    if not any(column["name"] == "formula_errors" for column in sa.inspect(connection).get_columns(DATASET_ROWS.name)):
-                        connection.exec_driver_sql("ALTER TABLE superstep_dataset_rows ADD COLUMN formula_errors JSON")
-                    insert = postgres_insert if backend == "postgresql" else sqlite_insert
-                    connection.execute(insert(DATASET_DEFINITIONS).values(dataset_id=dataset_id, contract=dataset_contract(binding))
-                                       .on_conflict_do_nothing(index_elements=[DATASET_DEFINITIONS.c.dataset_id]))
-                else:
-                    dataset_check_storage(connection, binding)
-                dataset_check_schema(connection, dataset_id, binding)
-                formulas = dataset_formulas(dataset_contract(binding)["columns"])
-                if create:
-                    dataset_restore_snapshot(connection, dataset_id, binding, formulas)
-        except sa.exc.SQLAlchemyError:
-            raise AppError("DATASET_STORAGE_ERROR", binding=binding) from None
-        finally:
-            engine.dispose()
+    with dataset_storage_groups(DATASET_BINDINGS, setup=create) as groups:
+        for engine, ids in groups:
+            binding = next(iter(ids))
+            postgres = engine.dialect.name == "postgresql"
+            contracts = {name: dataset_local_contract(name, ids) for name in ids}
+            try:
+                with engine.begin() as connection:
+                    if create:
+                        if not postgres:
+                            connection.exec_driver_sql("BEGIN IMMEDIATE")
+                        DATASET_METADATA.create_all(connection)
+                        if not any(column["name"] == "auto_number_counter" for column in sa.inspect(connection).get_columns(DATASET_DEFINITIONS.name)):
+                            connection.exec_driver_sql("ALTER TABLE superstep_dataset_definitions ADD COLUMN auto_number_counter BIGINT NOT NULL DEFAULT 0")
+                        dataset_migrate_receipts(connection, postgres)
+                        if not any(column["name"] == "formula_errors" for column in sa.inspect(connection).get_columns(DATASET_ROWS.name)):
+                            connection.exec_driver_sql("ALTER TABLE superstep_dataset_rows ADD COLUMN formula_errors JSON")
+                        insert = postgres_insert if postgres else sqlite_insert
+                        for name in sorted(ids, key=ids.get):
+                            connection.execute(insert(DATASET_DEFINITIONS).values(dataset_id=ids[name], contract=contracts[name])
+                                               .on_conflict_do_nothing(index_elements=[DATASET_DEFINITIONS.c.dataset_id]))
+                        dataset_lock(connection, ids.values())
+                    else:
+                        dataset_check_storage(connection, binding, relations=any(dataset_relation_targets(name) for name in ids))
+                    links = []
+                    for name, dataset_id in ids.items():
+                        dataset_check_schema(connection, dataset_id, name, contracts[name])
+                        columns = contracts[name]["columns"]
+                        formulas = dataset_formulas(columns)
+                        if create:
+                            links.extend(dataset_restore_snapshot(connection, dataset_id, name, columns, formulas))
+                    # All selected rows exist before inserting edges, even for cyclic binding dependencies.
+                    for dataset_id, row_id, field, target_dataset_id, target_row_id in links:
+                        dataset_require_target(connection, target_dataset_id, target_row_id)
+                        dataset_set_edge(connection, dataset_id, row_id, field, target_dataset_id, target_row_id)
+            except sa.exc.SQLAlchemyError:
+                raise AppError("DATASET_STORAGE_ERROR", binding=binding) from None
 
 
 def dataset_migrate_receipts(connection, postgres: bool) -> None:
     receipts = DATASET_RECEIPTS
-    if postgres:
-        connection.exec_driver_sql("LOCK TABLE superstep_dataset_receipts IN ACCESS EXCLUSIVE MODE")
     if any(column["name"] == "created" for column in sa.inspect(connection).get_columns(receipts.name)):
         return
+    if postgres:
+        connection.exec_driver_sql("LOCK TABLE superstep_dataset_receipts IN ACCESS EXCLUSIVE MODE")
+        if any(column["name"] == "created" for column in sa.inspect(connection).get_columns(receipts.name)):
+            return
     connection.exec_driver_sql(
         "ALTER TABLE superstep_dataset_receipts ADD COLUMN created DOUBLE PRECISION NOT NULL DEFAULT 0"
     )
@@ -316,12 +405,41 @@ def dataset_normalize(column: dict, value, *, required: bool | None = None, vali
     return enforce_rules(column["key"], normalized, column.get("validation_rules")) if validate_rule else normalized
 
 
+def dataset_require_target(connection, dataset_id: str, row_id: str | None) -> None:
+    if row_id is not None and connection.scalar(sa.select(DATASET_ROWS.c.id).where(
+        DATASET_ROWS.c.dataset_id == dataset_id, DATASET_ROWS.c.id == row_id,
+    )) is None:
+        raise AppError("DATASET_RELATION_TARGET_INVALID")
+
+
+def dataset_set_edge(connection, dataset_id: str, row_id: str, field: str, target_dataset_id: str,
+                     target_row_id: str | None) -> bool:
+    edges = DATASET_EDGES
+    key = (edges.c.dataset_id == dataset_id, edges.c.row_id == row_id, edges.c.field == field)
+    current = connection.scalar(sa.select(edges.c.target_row_id).where(*key))
+    if current == target_row_id:
+        return False
+    if target_row_id is None:
+        connection.execute(edges.delete().where(*key))
+    elif current is None:
+        connection.execute(edges.insert().values(dataset_id=dataset_id, row_id=row_id, field=field,
+                                                 target_dataset_id=target_dataset_id, target_row_id=target_row_id))
+    else:
+        connection.execute(edges.update().where(*key).values(target_row_id=target_row_id))
+    return True
+
+
 def dataset_row_payload(row, fields: list[str], columns: dict) -> dict:
     values = {}
     for field in fields:
         kind = columns[field]["kind"]
         stamp = row.created if kind == "created_time" else row.updated
-        values[field] = dataset_timestamp(stamp) if kind in SYSTEM_TIME_KINDS else row["values"].get(field)
+        if kind == "relation":
+            values[field] = row[f"_relation_{field}"]
+        elif kind in SYSTEM_TIME_KINDS:
+            values[field] = dataset_timestamp(stamp)
+        else:
+            values[field] = row["values"].get(field)
     errors = {field: reason for field, reason in (row.formula_errors or {}).items() if field in values}
     return {"id": row.id, "revision": row.revision, "created": row.created, "updated": row.updated,
             "values": values, **({"formula_errors": errors} if errors else {})}
@@ -329,6 +447,12 @@ def dataset_row_payload(row, fields: list[str], columns: dict) -> dict:
 
 def dataset_expression(column: dict, postgres: bool):
     kind = column["kind"]
+    if kind == "relation":
+        edges = DATASET_EDGES
+        return sa.select(edges.c.target_row_id).where(
+            edges.c.dataset_id == DATASET_ROWS.c.dataset_id, edges.c.row_id == DATASET_ROWS.c.id,
+            edges.c.field == column["key"],
+        ).correlate(DATASET_ROWS).scalar_subquery().collate("C" if postgres else "BINARY")
     if kind in SYSTEM_TIME_KINDS:
         stamp = DATASET_ROWS.c.created if kind == "created_time" else DATASET_ROWS.c.updated
         return sa.func.floor(stamp * 1000)
@@ -500,6 +624,7 @@ def dataset_write(connection, query, dataset_id: str, columns: dict, operation: 
         if dataset_read_only(dataset_column(columns, field)):
             raise AppError("DATASET_COLUMN_READ_ONLY", field=field)
     incoming = {key: dataset_normalize(dataset_column(columns, key), value) for key, value in request.values.items()}
+    links = {field: incoming.pop(field) for field in request.values if columns[field]["kind"] == "relation"}
     key = request.key if operation == "upsert_row" else None
     if key and (not dataset_column(columns, key)["unique"] or incoming.get(key) is None):
         raise AppError("DATASET_UPSERT_KEY_INVALID", field=key)
@@ -516,6 +641,8 @@ def dataset_write(connection, query, dataset_id: str, columns: dict, operation: 
             "id": result["row_id"], "revision": row.revision if row is not None else result["revision"],
         }
         return {"row": outcome, "inserted": result["inserted"]}
+    for field, target in links.items():
+        dataset_require_target(connection, columns[field]["relation"]["target_dataset_id"], target)
     row = None
     keys = DATASET_KEYS
     if key:
@@ -528,7 +655,7 @@ def dataset_write(connection, query, dataset_id: str, columns: dict, operation: 
         if count >= MAX_DATASET_ROWS:
             raise AppError("DATASET_ROW_LIMIT", max=MAX_DATASET_ROWS)
         values = {field: incoming[field] if field in incoming else dataset_normalize(column, column["default"])
-                  for field, column in columns.items() if not dataset_read_only(column)}
+                  for field, column in columns.items() if column["kind"] != "relation" and not dataset_read_only(column)}
         definitions = DATASET_DEFINITIONS
         auto_columns = [field for field, column in columns.items() if column["kind"] == "auto_number"]
         if auto_columns:
@@ -543,17 +670,22 @@ def dataset_write(connection, query, dataset_id: str, columns: dict, operation: 
         raise AppError("DATASET_ROW_TOO_LARGE", max=MAX_ROW_BYTES)
     now = dataset_now()
     row_id = row.id if row is not None else uuid.uuid4().hex
-    changed = row is None or values != row["values"] or errors != row.formula_errors
+    values_changed = row is None or values != row["values"] or errors != row.formula_errors
     if row is None:
         connection.execute(DATASET_ROWS.insert().values(dataset_id=dataset_id, id=row_id, values=values,
                                                         formula_errors=errors, revision=1, created=now, updated=now))
-    elif changed:
+    links_changed = False
+    for field, target in links.items():
+        if dataset_set_edge(connection, dataset_id, row_id, field, columns[field]["relation"]["target_dataset_id"], target):
+            links_changed = True
+    if row is not None and (values_changed or links_changed):
         connection.execute(DATASET_ROWS.update().where(DATASET_ROWS.c.dataset_id == dataset_id, DATASET_ROWS.c.id == row_id)
                            .values(values=values, formula_errors=errors, revision=row.revision + 1, updated=now))
+    if row is not None and values_changed:
         connection.execute(keys.delete().where(keys.c.dataset_id == dataset_id, keys.c.row_id == row_id))
     entries = [{"dataset_id": dataset_id, "field": field, "digest": key_digest(values[field]), "row_id": row_id}
                for field, column in columns.items() if column["unique"] and values.get(field) is not None]
-    if entries and changed:
+    if entries and values_changed:
         try:
             connection.execute(keys.insert(), entries)
         except sa.exc.IntegrityError:
@@ -606,6 +738,13 @@ def dataset_delete(connection, query, dataset_id: str, columns: dict, fields: li
     row = connection.execute(query.where(DATASET_ROWS.c.id == row_id)).mappings().one_or_none() if row_id else None
     if row is None:
         raise AppError("DATASET_ROW_NOT_FOUND")  # a missed delete stores no receipt
+    if sa.inspect(connection).has_table(DATASET_EDGES.name):
+        edges = DATASET_EDGES
+        if connection.scalar(sa.select(edges.c.row_id).where(
+            edges.c.target_dataset_id == dataset_id, edges.c.target_row_id == row.id,
+        ).limit(1)) is not None:
+            raise AppError("DATASET_RELATION_REFERENCED")
+        connection.execute(edges.delete().where(edges.c.dataset_id == dataset_id, edges.c.row_id == row.id))
     connection.execute(keys.delete().where(keys.c.dataset_id == dataset_id, keys.c.row_id == row.id))
     connection.execute(DATASET_ROWS.delete().where(DATASET_ROWS.c.dataset_id == dataset_id, DATASET_ROWS.c.id == row.id))
     result = {"row_id": row.id, "deleted": True}
@@ -616,46 +755,49 @@ def dataset_delete(connection, query, dataset_id: str, columns: dict, fields: li
 
 def dataset_standalone(binding: str, backend: str, operation: str, fields: list[str], arguments: dict,
                        operation_id: str | None) -> dict:
-    columns = dataset_contract(binding)["columns"]
     allowed = DATASET_OPERATION_INPUTS.get(operation)
     if (allowed is None or not isinstance(arguments, dict) or set(arguments) - set(allowed)
             or (not fields and operation not in {"insert_row", "upsert_row"}) or len(fields) != len(set(fields))):
         raise AppError("DATASET_NODE_ARGUMENTS_INVALID")
-    for field in fields:
-        dataset_column(columns, field)
-    engine, dataset_id = dataset_database(binding, backend)
     try:
-        with engine.begin() as connection:
-            write = operation in {"insert_row", "upsert_row", "delete_row"}
-            dataset_check_storage(connection, binding)
-            if write:
-                # Insert, upsert and delete take the writer lock before reading the receipt or the key.
-                connection.execute(DATASET_DEFINITIONS.update().where(DATASET_DEFINITIONS.c.dataset_id == dataset_id)
-                                   .values(dataset_id=DATASET_DEFINITIONS.c.dataset_id))
-                dataset_expire_receipts(connection, dataset_id)
-            dataset_check_schema(connection, dataset_id, binding)
-            query = sa.select(DATASET_ROWS).where(DATASET_ROWS.c.dataset_id == dataset_id)
-            if operation == "delete_row":
-                return dataset_delete(connection, query, dataset_id, columns, fields, arguments, operation_id)
-            if write:
-                return dataset_write(connection, query, dataset_id, columns, operation, fields, arguments, operation_id)
-            if operation == "aggregate_rows":
-                return dataset_aggregate(connection, query, dataset_id, columns, fields, arguments)
-            if operation == "find_rows":
-                return dataset_find(connection, query, dataset_id, columns, fields, arguments)
-            if operation == "get_row":
-                row_id = arguments.get("row_id")
-                if set(arguments) != {"row_id"} or not isinstance(row_id, str) or not 0 < len(row_id) <= 100:
-                    raise AppError("DATASET_NODE_ARGUMENTS_INVALID")
-                row = connection.execute(query.where(DATASET_ROWS.c.id == row_id)).mappings().one_or_none()
-                if row is None:
-                    raise AppError("DATASET_ROW_NOT_FOUND")
-                return dataset_row_payload(row, fields, columns)
-            raise AppError("DATASET_NODE_ARGUMENTS_INVALID")
+        with dataset_storage_groups(dataset_dependency_closure(binding), setup=False) as groups:
+            (engine, ids), = groups
+            dataset_id = ids[binding]
+            contracts = {name: dataset_local_contract(name, ids) for name in ids}
+            columns = contracts[binding]["columns"]
+            for field in fields:
+                dataset_column(columns, field)
+            with engine.begin() as connection:
+                write = operation in {"insert_row", "upsert_row", "delete_row"}
+                dataset_check_storage(connection, binding, relations=bool(dataset_relation_targets(binding)))
+                if write:
+                    # Serialize target deletion with link changes before reading the receipt or any rows.
+                    dataset_lock(connection, ids.values())
+                    dataset_expire_receipts(connection, dataset_id)
+                for name, current_id in ids.items():
+                    dataset_check_schema(connection, current_id, name, contracts[name])
+                projections = [dataset_expression(columns[field], backend == "postgresql").label(f"_relation_{field}")
+                               for field in fields if columns[field]["kind"] == "relation"]
+                query = sa.select(DATASET_ROWS, *projections).where(DATASET_ROWS.c.dataset_id == dataset_id)
+                if operation == "delete_row":
+                    return dataset_delete(connection, query, dataset_id, columns, fields, arguments, operation_id)
+                if write:
+                    return dataset_write(connection, query, dataset_id, columns, operation, fields, arguments, operation_id)
+                if operation == "aggregate_rows":
+                    return dataset_aggregate(connection, query, dataset_id, columns, fields, arguments)
+                if operation == "find_rows":
+                    return dataset_find(connection, query, dataset_id, columns, fields, arguments)
+                if operation == "get_row":
+                    row_id = arguments.get("row_id")
+                    if set(arguments) != {"row_id"} or not isinstance(row_id, str) or not 0 < len(row_id) <= 100:
+                        raise AppError("DATASET_NODE_ARGUMENTS_INVALID")
+                    row = connection.execute(query.where(DATASET_ROWS.c.id == row_id)).mappings().one_or_none()
+                    if row is None:
+                        raise AppError("DATASET_ROW_NOT_FOUND")
+                    return dataset_row_payload(row, fields, columns)
+                raise AppError("DATASET_NODE_ARGUMENTS_INVALID")
     except ValidationError:
         raise AppError("DATASET_NODE_ARGUMENTS_INVALID") from None
     except sa.exc.SQLAlchemyError:
         raise AppError("DATASET_STORAGE_ERROR", binding=binding) from None
-    finally:
-        engine.dispose()
 '''
