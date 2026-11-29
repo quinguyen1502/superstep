@@ -189,12 +189,13 @@ class RunService:
                  telemetry: Telemetry | None = None, versions=None, notifier=None, ledger=None, approvals=None,
                  deliveries: Optional[Callable[[], object]] = None, knowledge=None, mcp=None, access=None, policy=None, quota=None, audit=None,
                  tests: Optional[Callable[[], object]] = None, chat: Optional[Callable[[], object]] = None,
-                 jobs: Optional[Callable[[], object]] = None, browser=None, usage=None, budgets=None, dataset_runtime=None):
+                 jobs: Optional[Callable[[], object]] = None, browser=None, usage=None, budgets=None, dataset_runtime=None, code_environment=None):
         """credentials: CredentialService (optional; without it, nodes with credential_id fail clearly).
         bus: RunBus for cross-process cancel + event fan-out (in-memory when not given)."""
         self.workflows, self.runs, self.credentials = workflows, runs, credentials
         self.budgets = budgets
         self.dataset_runtime = dataset_runtime
+        self.code_environment = code_environment
         self.usage = usage  # RunUsageRepository (optional): per-node model usage rows, written when a run ends
         self.bus = bus or InMemoryRunBus()
         self.versions = versions  # WorkflowVersionRepository (optional): tags runs with the version they ran
@@ -302,7 +303,7 @@ class RunService:
         web = self.chat().web if self.chat else None
         return Ports(retrieve=self.knowledge.retriever(uid) if self.knowledge else None, mcp_call=self.mcp.caller(uid, org) if self.mcp else None,
                      mcp_effect_call=self.mcp.effect_caller(uid, org) if self.mcp else None,
-                     email_quota=self.email_quota(uid), code_audit=self.code_audit(actor or uid),
+                     email_quota=self.email_quota(uid), code_audit=self.code_audit(actor or uid), code_environment=self.code_environment,
                      attachment=web.file_loader(uid) if web is not None else None)
 
     # ---- child runs of workflow tools ----

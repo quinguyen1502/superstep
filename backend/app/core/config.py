@@ -234,6 +234,10 @@ def code_runtime() -> str:
     if os.environ.get("STUDIO_ENABLE_CODE_NODES") != "1" or demo_mode(): return "off"
     choice = (os.environ.get("STUDIO_CODE_RUNTIME") or "docker").strip().lower()
     return choice if choice in CODE_RUNTIMES else "off"
+def code_environments_enabled() -> bool:
+    return code_runtime() == "docker" and os.environ.get("STUDIO_ENABLE_CODE_ENVIRONMENTS") == "1"
+
+
 def code_languages() -> list[str]:
     """STUDIO_CODE_LANGUAGES: the Code-mode languages offered, comma-separated; ``python,typescript`` by
     default (TypeScript reports itself unavailable until its image or the deno binary is there)."""

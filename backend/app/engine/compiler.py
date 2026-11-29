@@ -34,7 +34,7 @@ def compile_workflow(wf: Dict[str, Any], resolve=None, usage=None, entry=None, r
     recovered run, /0021). effects: idempotency keys + node-result ledger.
     checkpointer: LangGraph saver, used by the runtime to observe superstep checkpoints."""
     entries = set([entry] if isinstance(entry, str) else (entry or []))
-    errs = validate(wf)
+    errs = validate(wf, code_environment=ports.code_environment if ports else None)
     if errs:
         from .subgraphs import readable  # expanded subgraph nodes by label
         raise ValidationError(readable(errs, wf))

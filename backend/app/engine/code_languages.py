@@ -6,9 +6,10 @@ command runs the language's runner (inside the container and on the host) and wh
 Adding a language = one class here + one entry in `LANGUAGES`; nothing else branches on the language."""
 from __future__ import annotations
 import ast, base64, os, re, sys
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Sequence
 from ..core import config
 from ..core.errors import AppError
+from .sandbox.code_images import DENO_LOCK
 
 SANDBOX = os.path.join(os.path.dirname(__file__), "sandbox")
 DEFAULT = "python"
@@ -23,11 +24,11 @@ class CodeLanguage:
     id: str = ""
     starter: str = ""
 
-    def problems(self, source: str) -> List[str]:
+    def problems(self, source: str, packages: Optional[tuple[str, ...]] = None) -> List[str]:
         """Why `source` cannot run, from reading it alone (never executed on the server). Empty when it can."""
         raise NotImplementedError
 
-    def command(self) -> List[str]:
+    def command(self, managed: bool = False) -> List[str]:
         """argv inside the container (the runner travels on the command line; nothing is mounted)."""
         raise NotImplementedError
 
@@ -61,7 +62,7 @@ class Python(CodeLanguage):
     id = "python"
     starter = 'def main(state):\n    """Return the value for the output field."""\n    return state.get("message", "")\n'
 
-    def problems(self, source: str) -> List[str]:
+    def problems(self, source: str, packages: Optional[tuple[str, ...]] = None) -> List[str]:
         try: tree = ast.parse(source, "<code>")
         except SyntaxError as e: return [f"syntax error on line {e.lineno}: {e.msg}"]
         mains = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "main"]
@@ -70,7 +71,7 @@ class Python(CodeLanguage):
         if len(a.posonlyargs) + len(a.args) < 1 and a.vararg is None: return ["main must take the state as its argument: main(state)"]
         return []
 
-    def command(self) -> List[str]: return ["python", "-I", "-c", _read("code_runner.py")]
+    def command(self, managed: bool = False) -> List[str]: return ["python", "-I", "-c", _read("code_runner.py")]
     def host_command(self, workdir: str) -> List[str]: return [sys.executable, "-I", "-c", _read("code_runner.py")]
     def host_env(self, workdir: str) -> Dict[str, str]:
         env = {"PYTHONUNBUFFERED": "1", "PYTHONDONTWRITEBYTECODE": "1"}
@@ -100,21 +101,22 @@ class TypeScript(CodeLanguage):
                '}\n')
     memory_exit_codes = (137, -9, 133, -5)  # V8 "out of memory" aborts with SIGTRAP (133 / -5)
 
-    def problems(self, source: str) -> List[str]:
+    def problems(self, source: str, packages: Optional[tuple[str, ...]] = None) -> List[str]:
         code = COMMENTS_TS.sub(lambda m: m.group(1) or " ", source)
         if not MAIN_TS.search(code): return ["export a function main(state): export function main(state) { … }"]
-        allowed = self.packages()
+        allowed = self.packages() if packages is None else packages
         for _q, spec in IMPORT_TS.findall(code):
             if (why := import_problem(spec, allowed)): return [why]
         return []
 
-    def _deno_args(self) -> List[str]:
+    def _deno_args(self, managed: bool = False) -> List[str]:
         mb = max(32, int(_mib(config.code_memory()) * 0.75))
         runner = base64.b64encode(_read("code_runner.ts").encode()).decode()
-        return ["run", "--quiet", "--no-prompt", "--no-remote", "--no-config", "--no-lock", "--cached-only",
+        lock = [f"--lock={DENO_LOCK}", "--frozen"] if managed else ["--no-remote", "--no-lock"]
+        return ["run", "--quiet", "--no-prompt", "--no-config", *lock, "--cached-only",
                 f"--v8-flags=--max-old-space-size={mb}", f"data:application/typescript;base64,{runner}"]
 
-    def command(self) -> List[str]: return ["deno", *self._deno_args()]
+    def command(self, managed: bool = False) -> List[str]: return ["deno", *self._deno_args(managed)]
     def host_command(self, workdir: str) -> List[str]: return [config.deno_exe() or "deno", *self._deno_args()]
 
     def host_env(self, workdir: str) -> Dict[str, str]:
@@ -142,7 +144,7 @@ class TypeScript(CodeLanguage):
 SPEC_TS = re.compile(r"^((?:npm|jsr):(?:@[^/@]+/)?[^/@]+)(?:@([^/]*))?(/.*)?$")
 
 
-def import_problem(spec: str, allowed: List[str]) -> Optional[str]:
+def import_problem(spec: str, allowed: Sequence[str]) -> Optional[str]:
     """Why `spec` may not be imported, or None. Allowed entries are pinned `name@major` (``npm:zod@3``); an import
     must use the same name and major: ``npm:zod@3``, ``npm:zod@3.25.1`` or ``npm:zod@3/mini``. An unversioned
     ``npm:zod`` would make Deno pick the newest version, which the cache need not have, so it is refused too."""
@@ -153,7 +155,7 @@ def import_problem(spec: str, allowed: List[str]) -> Optional[str]:
         want = e.group(2)
         if want is None: return None if m.group(2) is None else f'import "{spec}": use "{entry}" (no version)'
         have = m.group(2)
-        if have is not None and (have == want or have.startswith(want + ".")): return None
+        if have is not None and (have == want or (want.isdigit() and have.startswith(want + "."))): return None
         if have is None: return f'import "{spec}" needs a version: use "{entry}"'
         return f'import "{spec}": version {have} is not available, use "{entry}"'
     return f'import "{spec}" is not available' + (f" (allowed: {', '.join(allowed)})" if allowed else " (no packages are allowed here)")

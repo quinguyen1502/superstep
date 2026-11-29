@@ -91,6 +91,8 @@ MESSAGES: Dict[str, str] = {
     "MCP_ARGUMENTS": "MCP node {node}: arguments must be an object",
     "HUMAN_ANSWERED_BY": _HUMAN + "answered by must be visitor or reviewer",
     # Code nodes on this server
+    "NODE_CODE_ENVIRONMENT_DISABLED": "Node {node}: managed Code environments require Docker and STUDIO_ENABLE_CODE_ENVIRONMENTS=1.",
+    "NODE_CODE_ENVIRONMENT_UNAVAILABLE": "Node {node}: choose a ready Code environment version for this language.",
     "CODE_OFF_DEMO": "Code nodes are turned off in the public demo",
     "CODE_OFF": "Code nodes are turned off on this server (set STUDIO_ENABLE_CODE_NODES=1)",
     "CODE_UNAVAILABLE": "Code nodes cannot run on this server: {reason}",

@@ -38,6 +38,7 @@ The variables that matter for the all-in-one image. The full list, including cha
 
 | Variable | Default in the image | Purpose |
 |---|---|---|
+| `STUDIO_ENABLE_CODE_ENVIRONMENTS` | `0` | `1` enables admin-managed dependency builds when Code mode uses Docker. The API and workers need the same Docker daemon. |
 | `STUDIO_ENABLE_CODE_NODES` | `1` | `0` turns Code mode off. |
 | `STUDIO_CODE_RUNTIME` | `subprocess` | Runs on host: code runs directly on the server, without Docker limiting its access. Use only for trusted code. There is no Docker daemon in the image, so `docker` does not work here. `remote` sends Code calls to the [sandbox service](sandbox.md). |
 | `STUDIO_SANDBOX_URL`, `STUDIO_SANDBOX_TOKEN` | empty | The sandbox service and its shared token (16+ characters), for `STUDIO_CODE_RUNTIME=remote`. |

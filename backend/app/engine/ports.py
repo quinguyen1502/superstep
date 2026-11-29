@@ -5,6 +5,7 @@ testable with plain functions."""
 from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Tuple
+from .code_runtime import CodeEnvironmentResolver
 
 Retrieve = Callable[[str, str, int], List[Dict[str, Any]]]   # (knowledge_base_id, query, top_k) -> chunks
 McpCall = Callable[[str, str, Dict[str, Any]], Any]          # (server_id, tool, arguments) -> result
@@ -25,6 +26,7 @@ class Ports:
     email_quota: Optional[EmailQuota] = None
     cancelled: Optional[Cancelled] = None
     code_audit: Optional[CodeAudit] = None
+    code_environment: CodeEnvironmentResolver | None = None
     attachment: Optional[Attachment] = None  # image bytes of chat attachments, read at call time ( decision 2)
     start_child: Optional[StartChild] = None  # workflow tools of Agent nodes; bound by the run service per run
     dataset_call: Optional[Callable[[dict, dict, Optional[str]], dict]] = None  # server-bound Dataset execution

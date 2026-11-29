@@ -89,11 +89,11 @@ def _locked(name: str, network: str, memory: str, cpus: str, pids: int) -> List[
 
 def build_code(*, name: str, image: str, command: List[str], memory: str, cpus: str, pids: int,
                environment: Optional[Dict[str, str]] = None) -> List[str]:
-    """Tool node Code mode: no network, no mounts, and a fixed environment that holds no secret.
+    """Tool node Code mode: no network, no mounts, and a fixed environment that holds no secret. Use the image already on the daemon.
     `environment` comes from the language; Python's is the default."""
     fixed = environment if environment is not None else {"HOME": "/tmp", "PYTHONUNBUFFERED": "1", "PYTHONDONTWRITEBYTECODE": "1"}
     env = [x for k, v in fixed.items() for x in ("-e", f"{k}={v}")]
-    return _locked(name, "none", memory, cpus, pids) + env + ["-w", "/tmp", image] + command
+    return _locked(name, "none", memory, cpus, pids) + env + ["--pull", "never", "-w", "/tmp", image] + command
 
 
 def build(*, name: str, image: str, job_dir: str, cwd: str, command: List[str], env: Dict[str, str],
