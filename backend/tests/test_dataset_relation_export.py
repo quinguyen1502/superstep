@@ -20,13 +20,16 @@ from test_typescript_export import deno_env  # noqa: F401
 
 
 RELATION_PROBE = r"""
-import { datasetCall, setupDatasets } from "./agent.ts";
+import { datasetCall, graph, setupDatasets } from "./agent.ts";
 
-const { calls, create } = JSON.parse(Deno.env.get("RELATION_PROBE") ?? "{}") as {
+const { calls, create, state } = JSON.parse(Deno.env.get("RELATION_PROBE") ?? "{}") as {
   calls?: Parameters<typeof datasetCall>[];
   create?: boolean;
+  state?: Parameters<typeof graph.invoke>[0];
 };
-if (calls) {
+if (state) {
+  console.log(JSON.stringify(await graph.invoke(state)));
+} else if (calls) {
   const results = await Promise.all(calls.map(async args => {
     try { return { result: await datasetCall(...args) }; }
     catch (error) { return { error: error instanceof Error ? error.message : String(error) }; }
@@ -78,6 +81,11 @@ class ExportedRuntime:
         if "error" in first:
             raise RuntimeError(first["error"])
         return first["result"]
+
+    def invoke(self, state):
+        if self.language == "python":
+            return self.callbacks["build_graph"]().invoke(state)
+        return self._invoke(state=state)
 
     def race(self, *calls):
         if self.language == "python":

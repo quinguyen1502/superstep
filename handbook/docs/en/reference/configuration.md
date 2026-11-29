@@ -102,6 +102,19 @@ root lists every variable Compose passes; this page groups them.
 | `STUDIO_WEBHOOK_BACKOFF_MAX` | `300` | Backoff cap (s) |
 | `STUDIO_SECRET_GRACE` | `86400` | Old signing secret stays valid after rotation (s) |
 
+## Dataset preview {#dataset-preview}
+
+Set these variables on the API and worker processes in the same environment.
+Restart the processes after changing the settings.
+
+| Variable | Default | Effect |
+| --- | --- | --- |
+| `STUDIO_ENABLE_DATASET_FORMULAS` | unset/`0` | `1` enables authoring Formula definitions |
+| `STUDIO_ENABLE_DATASET_RELATIONS` | unset/`0` | `1` enables authoring Relation definitions and assigning links in Studio, workflow, Connected and CSV import |
+
+See [Dataset backup and upgrade](../guide/datasets.md#backup-upgrade-and-limits)
+before enabling preview in shared environments.
+
 ## Tools, e-mail and MCP
 
 | Variable | Default | Meaning |

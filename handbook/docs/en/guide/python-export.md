@@ -263,7 +263,7 @@ cp .env.example .env
 langgraph dev
 ```
 
-TypeScript (Node 20 or later):
+TypeScript (Node 20 or later, Node 22.13 or later for Dataset projects):
 
 ```bash
 unzip leave-request-typescript.zip && cd leave-request
@@ -271,6 +271,12 @@ npm install
 cp .env.example .env
 npm run dev
 ```
+
+For projects that use Datasets, fill in the bindings in `.env.example` and
+export those settings in your shell. Run `python agent.py --setup-datasets` or
+`npx tsx agent.ts --setup-datasets` for SQLite or PostgreSQL before starting the
+server. For Formula and linked snapshots, follow
+[Dataset export setup](datasets.md#workflows-and-export).
 
 The server listens on `http://localhost:2024` and prints the Studio link
 (`https://smith.langchain.com/studio/?baseUrl=http://localhost:2024`). The

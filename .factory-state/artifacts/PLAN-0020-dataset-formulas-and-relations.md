@@ -39,7 +39,7 @@ The work items below sequence the approved scope. The first task delivers the co
 | [Relation Connected API and runtime](../tasks/done/TASK-0377-dataset-relation-connected.md) | Relation storage and Studio | Wire authorized Relation operations through runtime and Connected bindings. Require separate target access and validate the shared instance and binding dependencies. Verify explicit, authorized CSV link mapping. |
 | [Relation Python standalone export](../tasks/done/TASK-0378-dataset-relation-python-export.md) | Relation Connected contract | Resolve target bindings, verify same-database setup and snapshot consent, and test authorized link writes and identity mapping. |
 | [Relation TypeScript standalone export](../tasks/done/TASK-0379-dataset-relation-typescript-export.md) | Relation Connected contract | Match Python standalone behavior and run the common Relation fixtures. |
-| Cross-surface acceptance and docs | All milestone work | Exercise tickets and companies through Studio, workflow and connected and standalone exports. Update EN/VI handbook, API and export docs. Capture SQLite/PostgreSQL QA, desktop/mobile evidence and performance results. |
+| [Cross-surface acceptance and docs](../tasks/done/TASK-0380-dataset-formula-relation-acceptance.md) | All milestone work | Exercise tickets and companies through Studio, workflow and connected and standalone exports. Update EN/VI handbook, API and export docs. Capture SQLite/PostgreSQL QA, desktop/mobile evidence and performance results. |
 
 ## Sequence
 
@@ -66,6 +66,7 @@ The work items below sequence the approved scope. The first task delivers the co
 
 - Owner scope approval received on 2026-11-21.
 - Owner review of migration and compatibility strategy once the design spike has evidence. Follow normal per-PR approval for integration.
+- [Acceptance QA](QA-0369-TASK-0380-dataset-formula-relation-acceptance.md) records the local evidence and proposed staging budgets for default enablement.
 
 ## Scenario
 

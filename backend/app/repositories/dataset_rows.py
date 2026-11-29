@@ -134,6 +134,16 @@ def _predicate(spec: RowFilter | RowFilterGroup, dataset_id: str, texts: _Text):
         combine = or_ if spec.conjunction == "or" else and_
         return combine(*(_predicate(child, dataset_id, texts) for child in spec.children))
     column, op, value = spec.column, spec.op, spec.value
+    if column.kind == "relation":
+        matching_edge = select(1).where(
+            DatasetRelationEdge.source_dataset_id == dataset_id,
+            DatasetRelationEdge.source_row_id == DatasetRow.id,
+            DatasetRelationEdge.field == column.key,
+        ).correlate(DatasetRow)
+        if op in {"eq", "ne"}:
+            matching_edge = matching_edge.where(texts.exact(DatasetRelationEdge.target_row_id) == value)
+        reference = matching_edge.exists()
+        return reference if op in {"eq", "not_null"} else ~reference
     expression = _column_value(column)
     if op in {"eq", "in"} and column.unique:
         hashes = [key_digest(item) for item in value] if op == "in" else [key_digest(value)]

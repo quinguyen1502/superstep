@@ -262,7 +262,7 @@ cp .env.example .env
 langgraph dev
 ```
 
-TypeScript (Node 20 trở lên):
+TypeScript (Node 20 trở lên, Node 22.13 trở lên cho dự án có tập dữ liệu):
 
 ```bash
 unzip leave-request-typescript.zip && cd leave-request
@@ -270,6 +270,12 @@ npm install
 cp .env.example .env
 npm run dev
 ```
+
+Với dự án có tập dữ liệu, điền các binding trong `.env.example` rồi xuất
+các biến đó trong shell. Khi dùng SQLite hoặc PostgreSQL, chạy
+`python agent.py --setup-datasets` hoặc `npx tsx agent.ts --setup-datasets`
+trước khi khởi động server. Với Công thức và ảnh chụp có liên kết, xem
+[cách thiết lập bản xuất tập dữ liệu](datasets.md#workflows-and-export).
 
 Server nghe ở `http://localhost:2024` và in ra đường dẫn Studio
 (`https://smith.langchain.com/studio/?baseUrl=http://localhost:2024`). Server
