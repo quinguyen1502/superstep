@@ -103,13 +103,14 @@ def configure(monkeypatch, db, tmp_path, alias="DATASET_1"):
     return settings
 
 
-def run_deno(deno_env, folder, script, *args, extra=None):
+def run_deno(deno_env, folder, script, *args, extra=None, import_map=None):
     env = os.environ.copy()
     env.update(DENO_DIR=deno_env["DENO_DIR"], NO_COLOR="1")
     if extra:
         env.update(extra)
+    imports = ["--import-map", str(import_map)] if import_map is not None else []
     return subprocess.run(
-        [DENO, "run", "-q", *DENO_ARGS, "--allow-env", "--allow-read", "--allow-write", "--allow-net",
+        [DENO, "run", "-q", *DENO_ARGS, *imports, "--allow-env", "--allow-read", "--allow-write", "--allow-net",
          "--allow-sys=homedir", str(script), *args],
         cwd=folder, env=env, capture_output=True, text=True, timeout=180, stdin=subprocess.DEVNULL,
     )

@@ -53,7 +53,10 @@ GLOBALS = {
     "URLSearchParams", "performance"}
 HELPERS = {
     "datasetCall", "datasetAgent", "datasetOperationId", "setupDatasets", "datasetStandalone", "datasetBackend",
-    "datasetCliArgs", "DATASET_BINDINGS", "DATASET_FORMULAS",
+    "datasetCliArgs", "datasetSetupRequested", "datasetIsMain", "datasetSetupFromCli", "DATASET_BINDINGS", "DATASET_FORMULAS",
+    "basename", "realpathSync", "datasetConnectedBinding", "datasetConnectedContract", "datasetRelationTargets",
+    "datasetDependencies", "datasetStorageGroups", "datasetLocalContract", "datasetTargetId", "datasetSqliteTransactions",
+    "datasetLock", "datasetRequireTarget", "datasetSetEdge", "datasetLoadLinks", "datasetReadRow",
     "Annotation", "StateGraph", "START", "END", "Command", "interrupt", "MemorySaver", "InMemoryCache", "State", "Update",
     "env", "VAR_RE", "FILTER_RE", "ONE_VAR_RE", "FILTERS", "text", "value", "render", "renderArgs", "LLM_PROVIDER", "callLlmFallback", "failsOver", "offlineService", "httpRequest", "blockedAddress", "concatBytes", "HTTP_RUN_ID",
     "DECISION_MODEL", "mockLlm", "callLlm", "resolveModel", "norm", "escapeRe", "pickBranch", "decide", "retrieve", "callMcpTool", "MCP_PROTOCOL", "managedOperation",
@@ -946,9 +949,9 @@ class _Writer(GraphWriter):
         if "function setupDatasets(" in body:
             out += [
                 'import { createHash } from "node:crypto";',
-                'import { existsSync, readFileSync } from "node:fs";',
+                'import { existsSync, readFileSync, realpathSync } from "node:fs";',
                 'import { homedir } from "node:os";',
-                'import { dirname, resolve } from "node:path";',
+                'import { basename, dirname, resolve } from "node:path";',
                 'import { fileURLToPath } from "node:url";',
             ]
         if self.imports:
@@ -1794,7 +1797,7 @@ class _Writer(GraphWriter):
         self.add("")
         self.add("async function main(): Promise<void> {")
         if "dataset" in self.uses:
-            self.add('  if (datasetCliArgs().length === 1 && datasetCliArgs()[0] === "--setup-datasets") {')
+            self.add("  if (datasetSetupRequested()) {")
             self.add("    await setupDatasets(true);")
             self.add('    console.log("Dataset storage is ready.");')
             self.add("    return;")
