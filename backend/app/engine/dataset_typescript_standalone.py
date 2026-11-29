@@ -40,6 +40,7 @@ interface DatasetColumn {
   default: unknown;
   options: string[];
   formula?: DatasetFormulaDefinition;
+  relation?: { target_binding?: string; target_dataset_id?: string; display_key: string };
   validation_rules?: { min_length?: number; max_length?: number; min?: number | string; max?: number | string; integer?: boolean; domains?: string[] };
 }
 
@@ -103,12 +104,17 @@ interface PgClient {
   end(): Promise<void>;
 }
 
+type LocalDatasetBackend = "sqlite" | "postgresql";
+type LocalDatasetGroup = { backend: LocalDatasetBackend; location: string; ids: Map<string, string> };
+type DatasetEdge = { datasetId: string; rowId: string; field: string; targetDatasetId: string; targetRowId: string };
+
 interface SqlConnection {
   exec(sql: string): Promise<void>;
   get(sql: string, params?: unknown[]): Promise<SqlRow | undefined>;
   all(sql: string, params?: unknown[]): Promise<SqlRow[]>;
   run(sql: string, params?: unknown[]): Promise<void>;
-  transaction<T>(write: boolean, datasetId: string, body: () => Promise<T>): Promise<T>;
+  hasTable(name: string): Promise<boolean>;
+  transaction<T>(write: boolean, body: () => Promise<T>): Promise<T>;
   close(): Promise<void>;
 }
 
@@ -121,6 +127,21 @@ function datasetCliArgs(): string[] {
   const runtime = globalThis as { Deno?: { args?: string[] }; process?: { argv?: string[] } };
   if (Array.isArray(runtime.Deno?.args)) return runtime.Deno.args;
   return Array.isArray(runtime.process?.argv) ? runtime.process.argv.slice(2) : [];
+}
+
+function datasetSetupRequested(): boolean {
+  const args = datasetCliArgs();
+  return args.length === 1 && args[0] === "--setup-datasets";
+}
+
+function datasetIsMain(): boolean {
+  const meta = import.meta as { url: string; main?: boolean };
+  if (typeof meta.main === "boolean") return meta.main;
+  const runtime = globalThis as { process?: { argv?: string[] } };
+  const entrypoint = runtime.process?.argv?.[1];
+  if (!entrypoint) return false;
+  try { return realpathSync(entrypoint) === fileURLToPath(meta.url); }
+  catch { return false; }
 }
 
 function pyString(value: string): string {
@@ -267,7 +288,7 @@ function datasetReadOnly(column: DatasetColumn): boolean {
   return column.formula != null || DATASET_READ_ONLY.has(column.kind);
 }
 
-function datasetBackend(binding: string): string {
+function datasetBackend(binding: string): "superstep" | LocalDatasetBackend {
   const setting = `${binding}_BACKEND`;
   const backend = env(setting);
   if (!backend) datasetFail("DATASET_BINDING_MISSING", { setting, choices: "superstep, sqlite, postgresql" });
@@ -289,8 +310,15 @@ function sqlitePath(binding: string, setup: boolean): string {
   if (!configured || configured === ":memory:") datasetFail("DATASET_BINDING_MISSING", { setting });
   const expanded = configured === "~" || configured.startsWith("~/") ? `${homedir()}${configured.slice(1)}` : configured;
   const path = resolve(expanded);
-  if (!setup && !existsSync(path)) datasetFail("DATASET_SETUP_REQUIRED", { binding });
-  return path;
+  try {
+    if (existsSync(path)) return realpathSync(path);
+    if (!setup) datasetFail("DATASET_SETUP_REQUIRED", { binding });
+    const directory = dirname(path);
+    return existsSync(directory) ? resolve(realpathSync(directory), basename(path)) : path;
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith("DATASET_")) throw error;
+    datasetFail("DATASET_STORAGE_ERROR", { binding });
+  }
 }
 
 function postgresUrl(binding: string): string {
@@ -304,7 +332,7 @@ function postgresUrl(binding: string): string {
   if (url.protocol !== "postgresql:" || url.pathname === "" || url.pathname === "/") {
     datasetFail("DATASET_BINDING_INVALID", { setting });
   }
-  return rewritten;
+  return url.href;
 }
 
 function pgSql(sql: string): string {
@@ -312,8 +340,10 @@ function pgSql(sql: string): string {
   return sql.replace(/\?/g, () => `$${++index}`);
 }
 
-async function openSqlite(binding: string, setup: boolean): Promise<SqlConnection> {
-  const path = sqlitePath(binding, setup);
+// DatabaseSync can block the event loop while waiting for a writer in the same process.
+const datasetSqliteTransactions = new Map<string, Promise<void>>();
+
+async function openSqlite(binding: string, path: string): Promise<SqlConnection> {
   let DatabaseSync: new (location: string) => SqliteDatabase;
   try {
     DatabaseSync = (await import("node:sqlite") as { DatabaseSync: new (location: string) => SqliteDatabase }).DatabaseSync;
@@ -333,23 +363,33 @@ async function openSqlite(binding: string, setup: boolean): Promise<SqlConnectio
     async get(sql, params = []) { return db.prepare(sql).get(...params); },
     async all(sql, params = []) { return db.prepare(sql).all(...params); },
     async run(sql, params = []) { db.prepare(sql).run(...params); },
-    async transaction(_write, _datasetId, body) {
-      db.exec("BEGIN IMMEDIATE");
+    async hasTable(name) { return !!db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(name); },
+    async transaction(write, body) {
+      const previous = datasetSqliteTransactions.get(path);
+      let release!: () => void;
+      const current = new Promise<void>(resolve => { release = resolve; });
+      datasetSqliteTransactions.set(path, current);
+      await previous;
       try {
-        const result = await body();
-        db.exec("COMMIT");
-        return result;
-      } catch (error) {
-        try { db.exec("ROLLBACK"); } catch { /* the failed statement already closed the transaction */ }
-        throw error;
+        db.exec(write ? "BEGIN IMMEDIATE" : "BEGIN");
+        try {
+          const result = await body();
+          db.exec("COMMIT");
+          return result;
+        } catch (error) {
+          try { db.exec("ROLLBACK"); } catch { /* the failed statement already closed the transaction */ }
+          throw error;
+        }
+      } finally {
+        release();
+        if (datasetSqliteTransactions.get(path) === current) datasetSqliteTransactions.delete(path);
       }
     },
     async close() { db.close(); },
   };
 }
 
-async function openPostgres(binding: string): Promise<SqlConnection> {
-  const connectionString = postgresUrl(binding);
+async function openPostgres(binding: string, connectionString: string): Promise<SqlConnection> {
   let Client: new (config: { connectionString: string; connectionTimeoutMillis: number }) => PgClient;
   try {
     const imported = await import("npm:pg@^8") as { default?: { Client: typeof Client }; Client?: typeof Client };
@@ -369,10 +409,10 @@ async function openPostgres(binding: string): Promise<SqlConnection> {
     async get(sql, params = []) { return (await query(sql, params)).rows[0]; },
     async all(sql, params = []) { return (await query(sql, params)).rows; },
     async run(sql, params = []) { await query(sql, params); },
-    async transaction(write, datasetId, body) {
-      await client.query("BEGIN");
+    async hasTable(name) { return (await query("SELECT to_regclass(?) AS name", [name])).rows[0]?.name != null; },
+    async transaction(write, body) {
+      await client.query(write ? "BEGIN" : "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
       try {
-        if (write) await client.query("SELECT dataset_id FROM superstep_dataset_definitions WHERE dataset_id = $1 FOR UPDATE", [datasetId]);
         const result = await body();
         await client.query("COMMIT");
         return result;
@@ -385,10 +425,76 @@ async function openPostgres(binding: string): Promise<SqlConnection> {
   };
 }
 
-async function openDataset(binding: string, backend: string, setup: boolean): Promise<[SqlConnection, string]> {
+function datasetRelationTargets(binding: string): Set<string> {
+  const targets = new Set<string>();
+  for (const column of datasetColumns(binding)) {
+    if (column.kind !== "relation") continue;
+    const target = column.relation?.target_binding;
+    if (!target || !Object.hasOwn(DATASET_BINDINGS, target)) datasetFail("DATASET_BINDING_INVALID", { setting: column.key });
+    targets.add(target);
+  }
+  return targets;
+}
+
+function datasetDependencies(binding: string): Set<string> {
+  const names = new Set([binding]);
+  for (const name of names) for (const target of datasetRelationTargets(name)) names.add(target);
+  return names;
+}
+
+function datasetStorageGroups(bindings: Iterable<string>, setup: boolean): LocalDatasetGroup[] {
+  const backends = new Map([...bindings].map(binding => [binding, datasetBackend(binding)]));
+  const groups = new Map<string, LocalDatasetGroup>();
+  const locations = new Map<string, LocalDatasetGroup>();
+  for (const [binding, backend] of backends) {
+    const targets = datasetRelationTargets(binding);
+    for (const target of targets) {
+      if (backends.get(target) !== backend) datasetFail("DATASET_BINDING_INVALID", { setting: target });
+    }
+    if (backend === "superstep") {
+      if (targets.size) datasetConnectedContract(binding, {}, false);
+      continue;
+    }
+    const location = backend === "sqlite" ? sqlitePath(binding, setup) : postgresUrl(binding);
+    const key = backend + ":" + location;
+    const group = groups.get(key) ?? { backend, location, ids: new Map() };
+    group.ids.set(binding, datasetId(binding));
+    groups.set(key, group);
+    locations.set(binding, group);
+  }
+  for (const [binding, group] of locations) {
+    for (const target of datasetRelationTargets(binding)) {
+      if (locations.get(target) !== group || group.ids.get(target) === group.ids.get(binding)) {
+        datasetFail("DATASET_BINDING_INVALID", { setting: target });
+      }
+    }
+  }
+  return [...groups.values()];
+}
+
+function datasetLocalContract(binding: string, ids: Map<string, string>) {
+  const contract = datasetContract(binding);
+  for (const column of Object.values(contract.columns)) {
+    const target = column.relation?.target_binding;
+    if (!target) continue;
+    const displayKey = column.relation!.display_key;
+    const display = datasetContract(target).columns[displayKey];
+    const id = ids.get(target);
+    if (!id || !display || !DATASET_TEXT_KINDS.has(display.kind)) datasetFail("DATASET_BINDING_SCHEMA_MISMATCH", { binding: target });
+    column.relation = { target_dataset_id: id, display_key: displayKey };
+  }
+  return contract;
+}
+
+function datasetTargetId(column: DatasetColumn): string {
+  const id = column.relation?.target_dataset_id;
+  if (!id) datasetFail("DATASET_BINDING_SCHEMA_MISMATCH", { field: column.key });
+  return id;
+}
+
+async function openDataset(binding: string, group: LocalDatasetGroup): Promise<SqlConnection> {
   try {
-    const connection = backend === "sqlite" ? await openSqlite(binding, setup) : await openPostgres(binding);
-    return [connection, datasetId(binding)];
+    return group.backend === "sqlite" ? await openSqlite(binding, group.location) : await openPostgres(binding, group.location);
   } catch (error) {
     if (error instanceof Error && error.message.startsWith("DATASET_")) throw error;
     datasetFail("DATASET_STORAGE_ERROR", { binding });
@@ -425,6 +531,17 @@ const DATASET_DDL = [
     result TEXT NOT NULL,
     created DOUBLE PRECISION NOT NULL,
     PRIMARY KEY (dataset_id, operation_id))`,
+  `CREATE TABLE IF NOT EXISTS superstep_dataset_edges (
+    dataset_id VARCHAR(100) NOT NULL,
+    row_id VARCHAR(32) NOT NULL,
+    field VARCHAR(63) NOT NULL,
+    target_dataset_id VARCHAR(100) NOT NULL,
+    target_row_id VARCHAR(32) NOT NULL,
+    PRIMARY KEY (dataset_id, row_id, field),
+    CHECK (dataset_id <> target_dataset_id),
+    FOREIGN KEY (dataset_id, row_id) REFERENCES superstep_dataset_rows (dataset_id, id),
+    FOREIGN KEY (target_dataset_id, target_row_id) REFERENCES superstep_dataset_rows (dataset_id, id))`,
+  `CREATE INDEX IF NOT EXISTS ix_superstep_dataset_edges_target ON superstep_dataset_edges (target_dataset_id, target_row_id)`,
 ];
 
 const DATASET_ROW_SELECT = 'SELECT id, "values" AS payload, formula_errors, revision, created, updated FROM superstep_dataset_rows WHERE dataset_id = ?';
@@ -438,7 +555,8 @@ function storedJson(value: unknown, binding: string): Record<string, unknown> {
   datasetFail("DATASET_STORAGE_ERROR", { binding });
 }
 
-async function datasetStorageReady(connection: SqlConnection, binding: string): Promise<void> {
+async function datasetStorageReady(connection: SqlConnection, binding: string, relations: boolean): Promise<void> {
+  if (relations && !await connection.hasTable("superstep_dataset_edges")) datasetFail("DATASET_SETUP_REQUIRED", { binding });
   try {
     await connection.get('SELECT dataset_id FROM superstep_dataset_definitions LIMIT 1');
     await connection.get('SELECT formula_errors FROM superstep_dataset_rows LIMIT 1');
@@ -483,25 +601,56 @@ async function datasetExpireReceipts(connection: SqlConnection, datasetIdValue: 
     [datasetIdValue, Date.now() / 1000 - days * 86400]);
 }
 
-async function datasetSchemasMatch(connection: SqlConnection, datasetIdValue: string, binding: string): Promise<void> {
+async function datasetSchemasMatch(connection: SqlConnection, datasetIdValue: string, binding: string, contract: unknown): Promise<void> {
   const row = await connection.get("SELECT contract FROM superstep_dataset_definitions WHERE dataset_id = ?", [datasetIdValue]);
   if (!row) datasetFail("DATASET_SETUP_REQUIRED", { binding });
   const stored = storedJson(row.contract, binding);
-  if (datasetJson(stored, true) !== datasetJson(datasetContract(binding), true)) {
+  if (datasetJson(stored, true) !== datasetJson(contract, true)) {
     datasetFail("DATASET_BINDING_SCHEMA_MISMATCH", { binding });
   }
 }
 
+async function datasetLock(connection: SqlConnection, ids: Iterable<string>): Promise<void> {
+  for (const id of [...new Set(ids)].sort()) {
+    await connection.run("UPDATE superstep_dataset_definitions SET dataset_id = dataset_id WHERE dataset_id = ?", [id]);
+  }
+}
+
+async function datasetRequireTarget(connection: SqlConnection, datasetIdValue: string, rowId: string | null): Promise<void> {
+  if (rowId !== null && !await connection.get("SELECT id FROM superstep_dataset_rows WHERE dataset_id = ? AND id = ?", [datasetIdValue, rowId])) {
+    datasetFail("DATASET_RELATION_TARGET_INVALID");
+  }
+}
+
+async function datasetSetEdge(connection: SqlConnection, edge: Omit<DatasetEdge, "targetRowId"> & { targetRowId: string | null }): Promise<boolean> {
+  const { datasetId, rowId, field, targetDatasetId, targetRowId } = edge;
+  const key = [datasetId, rowId, field];
+  const current = await connection.get(
+    "SELECT target_row_id FROM superstep_dataset_edges WHERE dataset_id = ? AND row_id = ? AND field = ?", key,
+  );
+  if ((current?.target_row_id ?? null) === targetRowId) return false;
+  if (targetRowId === null) {
+    await connection.run("DELETE FROM superstep_dataset_edges WHERE dataset_id = ? AND row_id = ? AND field = ?", key);
+  } else {
+    await connection.run(
+      `INSERT INTO superstep_dataset_edges (dataset_id, row_id, field, target_dataset_id, target_row_id) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT (dataset_id, row_id, field) DO UPDATE SET target_row_id = excluded.target_row_id`,
+      [...key, targetDatasetId, targetRowId],
+    );
+  }
+  return true;
+}
+
 async function datasetRestoreSnapshot(connection: SqlConnection, datasetIdValue: string, binding: string,
-  columns: Record<string, DatasetColumn>, programs: DatasetFormula[]): Promise<void> {
+  columns: Record<string, DatasetColumn>, programs: DatasetFormula[]): Promise<DatasetEdge[]> {
   const path = resolve(dirname(fileURLToPath(import.meta.url)), "dataset-snapshots.json");
-  if (!existsSync(path)) return;
+  if (!existsSync(path)) return [];
   let document: { snapshots?: unknown };
   try { document = JSON.parse(readFileSync(path, "utf8")) as { snapshots?: unknown }; }
   catch { datasetFail("DATASET_SNAPSHOT_INVALID", { binding }); }
-  if (!Array.isArray(document.snapshots)) datasetFail("DATASET_SNAPSHOT_INVALID", { binding });
+  if (!plainObject(document) || !Array.isArray(document.snapshots)) datasetFail("DATASET_SNAPSHOT_INVALID", { binding });
   const chosen = document.snapshots.find((item) => plainObject(item) && item.binding === binding) as { binding?: string; contract?: unknown; rows?: unknown } | undefined;
-  if (!chosen) return;
+  if (!chosen) return [];
   const contract = datasetContract(binding);
   if (!plainObject(chosen.contract) || datasetJson(chosen.contract, true) !== datasetJson(contract, true)) {
     datasetFail("DATASET_BINDING_SCHEMA_MISMATCH", { binding });
@@ -509,17 +658,25 @@ async function datasetRestoreSnapshot(connection: SqlConnection, datasetIdValue:
   if (!Array.isArray(chosen.rows)) datasetFail("DATASET_SNAPSHOT_INVALID", { binding });
   if (chosen.rows.length > DATASET_MAX_SNAPSHOT_ROWS) datasetFail("DATASET_SNAPSHOT_TOO_LARGE", { max: DATASET_MAX_SNAPSHOT_ROWS });
   const prepared: { id: string; values: Record<string, unknown>; errors: Record<string, string> | null;
-    created: number; updated: number }[] = [];
+    created: number; updated: number; links: DatasetEdge[] }[] = [];
   for (const item of chosen.rows) {
     if (!plainObject(item) || typeof item.id !== "string" || !/^[a-f0-9]{32}$/.test(item.id) || !plainObject(item.values)) {
       datasetFail("DATASET_SNAPSHOT_INVALID", { binding });
     }
     if (Object.keys(item.values).some((key) => !columns[key])) datasetFail("DATASET_BINDING_SCHEMA_MISMATCH", { binding });
     const stored: Record<string, unknown> = {};
+    const links: DatasetEdge[] = [];
     try {
       for (const [field, column] of Object.entries(columns)) {
         if (column.formula != null || DATASET_TIME_KINDS.has(column.kind)) continue;
-        stored[field] = datasetNormalize(column, Object.hasOwn(item.values, field) ? item.values[field] : column.default, column.required);
+        const value = datasetNormalize(column, Object.hasOwn(item.values, field) ? item.values[field] : column.default, column.required);
+        if (column.kind === "relation") {
+          if (typeof value === "string") links.push({
+            datasetId: datasetIdValue, rowId: item.id, field, targetDatasetId: datasetTargetId(column), targetRowId: value,
+          });
+        } else {
+          stored[field] = value;
+        }
       }
     } catch (error) {
       if (error instanceof Error && error.message.startsWith("DATASET_")) datasetFail("DATASET_BINDING_SCHEMA_MISMATCH", { binding });
@@ -531,7 +688,7 @@ async function datasetRestoreSnapshot(connection: SqlConnection, datasetIdValue:
     const created = item.created ?? now;
     const updated = item.updated ?? now;
     if (typeof created !== "number" || typeof updated !== "number") datasetFail("DATASET_SNAPSHOT_INVALID", { binding });
-    prepared.push({ id: item.id, values: stored, errors, created, updated });
+    prepared.push({ id: item.id, values: stored, errors, created, updated, links });
   }
   const auto = Object.values(columns).filter(column => column.kind === "auto_number");
   const watermark = Math.max(0, ...prepared.flatMap(row => auto.map(column => Number(row.values[column.key] ?? 0))));
@@ -539,6 +696,7 @@ async function datasetRestoreSnapshot(connection: SqlConnection, datasetIdValue:
     "UPDATE superstep_dataset_definitions SET auto_number_counter = ? WHERE dataset_id = ? AND auto_number_counter < ?",
     [watermark, datasetIdValue, watermark],
   );
+  const restored: DatasetEdge[] = [];
   for (const row of prepared) {
     const existing = await connection.get("SELECT id FROM superstep_dataset_rows WHERE dataset_id = ? AND id = ?", [datasetIdValue, row.id]);
     if (existing) continue;
@@ -560,18 +718,19 @@ async function datasetRestoreSnapshot(connection: SqlConnection, datasetIdValue:
         throw error;
       }
     }
+    restored.push(...row.links);
   }
+  return restored;
 }
 
 export async function setupDatasets(create: boolean): Promise<void> {
-  for (const binding of Object.keys(DATASET_BINDINGS)) {
-    const backend = datasetBackend(binding);
-    if (backend === "superstep") continue;
-    const { columns } = datasetContract(binding);
-    const programs = datasetFormulaProgram(binding, columns);
-    const [connection, datasetIdValue] = await openDataset(binding, backend, create);
+  for (const group of datasetStorageGroups(Object.keys(DATASET_BINDINGS), create)) {
+    const { backend, ids } = group;
+    const binding = [...ids.keys()][0];
+    const contracts = new Map([...ids.keys()].map(name => [name, datasetLocalContract(name, ids)]));
+    const connection = await openDataset(binding, group);
     try {
-      await connection.transaction(create && backend === "sqlite", datasetIdValue, async () => {
+      await connection.transaction(create, async () => {
         if (create) {
           for (const statement of DATASET_DDL) await connection.exec(statement);
           if (backend === "postgresql") {
@@ -585,16 +744,30 @@ export async function setupDatasets(create: boolean): Promise<void> {
           } else if (!(await connection.all("PRAGMA table_info(superstep_dataset_rows)")).some(column => column.name === "formula_errors")) {
             await connection.exec("ALTER TABLE superstep_dataset_rows ADD COLUMN formula_errors JSON");
           }
-          await connection.run(
-            `INSERT INTO superstep_dataset_definitions (dataset_id, contract) VALUES (?, ?)
-             ON CONFLICT (dataset_id) DO NOTHING`,
-            [datasetIdValue, datasetJson(datasetContract(binding), true)],
-          );
+          for (const name of [...ids.keys()].sort((left, right) => compareText(ids.get(left)!, ids.get(right)!))) {
+            await connection.run(
+              `INSERT INTO superstep_dataset_definitions (dataset_id, contract) VALUES (?, ?)
+               ON CONFLICT (dataset_id) DO NOTHING`,
+              [ids.get(name), datasetJson(contracts.get(name), true)],
+            );
+          }
+          await datasetLock(connection, ids.values());
         } else {
-          await datasetStorageReady(connection, binding);
+          const relations = [...ids.keys()].some(name => datasetRelationTargets(name).size > 0);
+          await datasetStorageReady(connection, binding, relations);
         }
-        await datasetSchemasMatch(connection, datasetIdValue, binding);
-        if (create) await datasetRestoreSnapshot(connection, datasetIdValue, binding, columns, programs);
+        const links: DatasetEdge[] = [];
+        for (const [name, id] of ids) {
+          const contract = contracts.get(name)!;
+          await datasetSchemasMatch(connection, id, name, contract);
+          const programs = datasetFormulaProgram(name, contract.columns);
+          if (create) links.push(...await datasetRestoreSnapshot(connection, id, name, contract.columns, programs));
+        }
+        // Restore all selected rows before linking them, including cyclic dependencies.
+        for (const edge of links) {
+          await datasetRequireTarget(connection, edge.targetDatasetId, edge.targetRowId);
+          await datasetSetEdge(connection, edge);
+        }
       });
     } catch (error) {
       if (error instanceof Error && error.message.startsWith("DATASET_")) throw error;
@@ -642,6 +815,7 @@ function datasetNormalizeType(column: DatasetColumn, value: unknown, required: b
     return value;
   }
   if (typeof value === "string" && !DATASET_INVALID_TEXT.test(value)) {
+    if (column.kind === "relation" && /^[a-f0-9]{32}$/.test(value)) return value;
     if ((column.kind === "text" || column.kind === "long_text") && [...value].length <= DATASET_MAX_TEXT) return value;
     if (column.kind === "url" && value.length <= 2048 && /^https?:\/\//i.test(value) && !/[\s\u0000-\u001f\u007f\\]/u.test(value)) {
       try {
@@ -670,6 +844,7 @@ function datasetNormalizeType(column: DatasetColumn, value: unknown, required: b
 function filterOperators(kind: string): string[] {
   if (kind === "multi_select") return ["contains_any", "contains_all", "is_null"];
   if (kind === "boolean") return ["eq", "ne", "is_null", "not_null", "in", "not_in"];
+  if (kind === "relation") return ["eq", "ne", "is_null", "not_null"];
   const operators = ["eq", "ne", "lt", "lte", "gt", "gte", "is_null", "not_null", "in", "not_in"];
   if (DATASET_TEXT_KINDS.has(kind)) operators.splice(6, 0, "contains", "not_contains");
   return operators;
@@ -698,6 +873,7 @@ function valuesEqual(kind: string, left: unknown, right: unknown): boolean {
 }
 
 function rowValue(row: SqlRow, values: Record<string, unknown>, column: DatasetColumn): unknown {
+  if (column.kind === "relation") return plainObject(row.links) ? row.links[column.key] ?? null : null;
   if (DATASET_TIME_KINDS.has(column.kind)) {
     const stamp = Number(column.kind === "created_time" ? row.created : row.updated);
     return new Date(Math.floor(stamp * 1000)).toISOString();
@@ -845,16 +1021,42 @@ function rowMatches(row: SqlRow, query: DatasetQuery, columns: Record<string, Da
   return true;
 }
 
-async function matchingRows(connection: SqlConnection, datasetIdValue: string, columns: Record<string, DatasetColumn>, query: DatasetQuery, binding: string) {
-  const rows = await connection.all(
-    DATASET_ROW_SELECT,
-    [datasetIdValue],
+async function datasetLoadLinks(connection: SqlConnection, datasetIdValue: string, rows: SqlRow[], fields: string[]) {
+  if (!rows.length || !fields.length) return;
+  const byId = new Map(rows.map(row => [row.id, row]));
+  const params: unknown[] = [datasetIdValue, ...fields];
+  const rowPredicate = rows.length === 1 ? " AND row_id = ?" : "";
+  if (rowPredicate) params.push(rows[0].id);
+  const edges = await connection.all(
+    `SELECT row_id, field, target_row_id FROM superstep_dataset_edges
+     WHERE dataset_id = ? AND field IN (${fields.map(() => "?").join(", ")})${rowPredicate}`, params,
   );
+  for (const edge of edges) {
+    const row = byId.get(edge.row_id);
+    if (!row) continue;
+    if (!plainObject(row.links)) row.links = Object.create(null);
+    (row.links as Record<string, unknown>)[String(edge.field)] = edge.target_row_id;
+  }
+}
+
+async function datasetReadRow(connection: SqlConnection, datasetIdValue: string, rowId: unknown,
+  fields: string[], columns: Record<string, DatasetColumn>): Promise<SqlRow | undefined> {
+  const row = await connection.get(DATASET_ROW_SELECT + " AND id = ?", [datasetIdValue, rowId]);
+  if (row) await datasetLoadLinks(connection, datasetIdValue, [row], fields.filter(field => columns[field].kind === "relation"));
+  return row;
+}
+
+async function matchingRows(connection: SqlConnection, datasetIdValue: string, columns: Record<string, DatasetColumn>,
+  query: DatasetQuery, fields: string[], binding: string) {
+  const rows = await connection.all(DATASET_ROW_SELECT, [datasetIdValue]);
   const keyHits = new Map<string, Set<string>>();
   function flatten(nodes: FilterNode[]): DatasetFilter[] {
     return nodes.flatMap(item => "children" in item ? flatten(item.children) : [item]);
   }
-  for (const rule of flatten(query.filters)) {
+  const filters = flatten(query.filters);
+  const keys = new Set([...fields, ...filters.map(filter => filter.field), ...query.sorts.map(sort => sort.field)]);
+  await datasetLoadLinks(connection, datasetIdValue, rows, [...keys].filter(field => columns[field].kind === "relation"));
+  for (const rule of filters) {
     if (!columns[rule.field].unique || (rule.op !== "eq" && rule.op !== "in")) continue;
     for (const expected of rule.op === "in" ? rule.value as unknown[] : [rule.value]) {
       const digest = datasetDigest(expected);
@@ -870,7 +1072,7 @@ async function matchingRows(connection: SqlConnection, datasetIdValue: string, c
 
 async function datasetFind(connection: SqlConnection, datasetIdValue: string, columns: Record<string, DatasetColumn>, fields: string[], argumentsValue: Record<string, unknown>, binding: string): Promise<Record<string, unknown>> {
   const query = parseQuery(argumentsValue, columns);
-  const matched = await matchingRows(connection, datasetIdValue, columns, query, binding);
+  const matched = await matchingRows(connection, datasetIdValue, columns, query, fields, binding);
   matched.sort((left, right) => {
     const leftValues = storedJson(left.payload, binding);
     const rightValues = storedJson(right.payload, binding);
@@ -916,7 +1118,7 @@ async function datasetAggregate(connection: SqlConnection, datasetIdValue: strin
     functions.set(field, op);
   }
   const query = parseQuery(args, columns);
-  const rows = await matchingRows(connection, datasetIdValue, columns, query, binding);
+  const rows = await matchingRows(connection, datasetIdValue, columns, query, fields, binding);
   const groups = new Map<string, { group: unknown; rows: SqlRow[] }>();
   if (groupBy === null) groups.set("null", { group: null, rows });
   else for (const row of rows) {
@@ -973,10 +1175,13 @@ async function datasetWrite(connection: SqlConnection, datasetIdValue: string, c
   }
   if (Object.keys(argumentsValue.values).length > 100) datasetFail("DATASET_NODE_ARGUMENTS_INVALID");
   const incoming: Record<string, unknown> = {};
+  const links = new Map<string, string | null>();
   for (const [key, value] of Object.entries(argumentsValue.values)) {
     const column = datasetColumn(columns, key);
     if (datasetReadOnly(column)) datasetFail("DATASET_COLUMN_READ_ONLY", { field: key });
-    incoming[key] = datasetNormalize(column, value, column.required);
+    const normalized = datasetNormalize(column, value, column.required);
+    if (column.kind === "relation") links.set(key, typeof normalized === "string" ? normalized : null);
+    else incoming[key] = normalized;
   }
   const key = operation === "upsert_row" ? argumentsValue.key : null;
   if (operation === "upsert_row" && (typeof key !== "string" || !datasetColumn(columns, key).unique || incoming[key] === null || incoming[key] === undefined)) {
@@ -996,13 +1201,13 @@ async function datasetWrite(connection: SqlConnection, datasetIdValue: string, c
   if (previous) {
     if (previous.fingerprint !== fingerprint) datasetFail("DATASET_RECEIPT_CONFLICT");
     const result = storedJson(previous.result, binding);
-    const current = await connection.get(
-      DATASET_ROW_SELECT + " AND id = ?",
-      [datasetIdValue, result.row_id],
-    );
+    const current = await datasetReadRow(connection, datasetIdValue, result.row_id, fields, columns);
     const row = current && fields.length ? datasetRow(current, fields, binding)
       : { id: result.row_id, revision: current ? Number(current.revision) : result.revision };
     return { row, inserted: result.inserted };
+  }
+  for (const [field, targetRowId] of links) {
+    await datasetRequireTarget(connection, datasetTargetId(columns[field]), targetRowId);
   }
   let existing: SqlRow | undefined;
   if (typeof key === "string") {
@@ -1031,7 +1236,7 @@ async function datasetWrite(connection: SqlConnection, datasetIdValue: string, c
       for (const column of autoColumns) rowValues[column.key] = Number(counter?.auto_number_counter);
     }
     for (const [field, column] of Object.entries(columns)) {
-      if (!datasetReadOnly(column)) {
+      if (column.kind !== "relation" && !datasetReadOnly(column)) {
         rowValues[field] = Object.hasOwn(incoming, field) ? incoming[field] : datasetNormalize(column, column.default, column.required);
       }
     }
@@ -1044,22 +1249,31 @@ async function datasetWrite(connection: SqlConnection, datasetIdValue: string, c
   const now = Date.now() / 1000;
   const rowId = existing ? String(existing.id) : crypto.randomUUID().replace(/-/g, "");
   const previousErrors = existing?.formula_errors == null ? null : datasetJson(storedJson(existing.formula_errors, binding), true);
-  const changed = !existing || storedErrors !== previousErrors
+  const valuesChanged = !existing || storedErrors !== previousErrors
     || datasetJson(rowValues, true) !== datasetJson(storedJson(existing.payload, binding), true);
   if (!existing) {
     await connection.run(
       'INSERT INTO superstep_dataset_rows (dataset_id, id, "values", formula_errors, revision, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?)',
       [datasetIdValue, rowId, datasetJson(rowValues, false), storedErrors, 1, now, now],
     );
-  } else if (changed) {
+  }
+  let linksChanged = false;
+  for (const [field, targetRowId] of links) {
+    if (await datasetSetEdge(connection, {
+      datasetId: datasetIdValue, rowId, field, targetDatasetId: datasetTargetId(columns[field]), targetRowId,
+    })) linksChanged = true;
+  }
+  if (existing && (valuesChanged || linksChanged)) {
     await connection.run(
       'UPDATE superstep_dataset_rows SET "values" = ?, formula_errors = ?, revision = ?, updated = ? WHERE dataset_id = ? AND id = ?',
       [datasetJson(rowValues, false), storedErrors, Number(existing.revision) + 1, now, datasetIdValue, rowId],
     );
+  }
+  if (existing && valuesChanged) {
     await connection.run("DELETE FROM superstep_dataset_keys WHERE dataset_id = ? AND row_id = ?", [datasetIdValue, rowId]);
   }
   for (const [field, column] of Object.entries(columns)) {
-    if (!changed || !column.unique || rowValues[field] === null || rowValues[field] === undefined) continue;
+    if (!valuesChanged || !column.unique || rowValues[field] === null || rowValues[field] === undefined) continue;
     try {
       await connection.run(
         "INSERT INTO superstep_dataset_keys (dataset_id, field, digest, row_id) VALUES (?, ?, ?, ?)",
@@ -1070,10 +1284,7 @@ async function datasetWrite(connection: SqlConnection, datasetIdValue: string, c
       throw error;
     }
   }
-  const stored = await connection.get(
-    DATASET_ROW_SELECT + " AND id = ?",
-    [datasetIdValue, rowId],
-  );
+  const stored = await datasetReadRow(connection, datasetIdValue, rowId, fields, columns);
   if (!stored) datasetFail("DATASET_STORAGE_ERROR", { binding });
   // An empty field list asks for identifiers only, the shape a write-only connected token receives.
   const outcome = fields.length ? datasetRow(stored, fields, binding) : { id: String(stored.id), revision: Number(stored.revision) };
@@ -1127,6 +1338,13 @@ async function datasetDelete(connection: SqlConnection, datasetIdValue: string, 
   // A row that is already gone fails without a receipt.
   if (!row) datasetFail("DATASET_ROW_NOT_FOUND");
   const deleted = String(row.id);
+  if (await connection.hasTable("superstep_dataset_edges")) {
+    const incoming = await connection.get(
+      "SELECT row_id FROM superstep_dataset_edges WHERE target_dataset_id = ? AND target_row_id = ? LIMIT 1", [datasetIdValue, deleted],
+    );
+    if (incoming) datasetFail("DATASET_RELATION_REFERENCED");
+    await connection.run("DELETE FROM superstep_dataset_edges WHERE dataset_id = ? AND row_id = ?", [datasetIdValue, deleted]);
+  }
   await connection.run("DELETE FROM superstep_dataset_keys WHERE dataset_id = ? AND row_id = ?", [datasetIdValue, deleted]);
   await connection.run("DELETE FROM superstep_dataset_rows WHERE dataset_id = ? AND id = ?", [datasetIdValue, deleted]);
   const result = { deleted: true, row_id: deleted };
@@ -1137,24 +1355,28 @@ async function datasetDelete(connection: SqlConnection, datasetIdValue: string, 
   return result;
 }
 
-async function datasetStandalone(binding: string, backend: string, operation: string, fields: string[], argumentsValue: Record<string, unknown>, operationId?: string): Promise<Record<string, unknown>> {
-  const { columns } = datasetContract(binding);
+async function datasetStandalone(binding: string, operation: string, fields: string[], argumentsValue: Record<string, unknown>, operationId?: string): Promise<Record<string, unknown>> {
+  const [group] = datasetStorageGroups(datasetDependencies(binding), false);
+  const { ids } = group;
+  const datasetIdValue = ids.get(binding)!;
+  const contracts = new Map([...ids.keys()].map(name => [name, datasetLocalContract(name, ids)]));
+  const columns = contracts.get(binding)!.columns;
   const programs = datasetFormulaProgram(binding, columns);
   const allowed = DATASET_OPERATION_INPUTS[operation];
   if (!allowed || !plainObject(argumentsValue) || Object.keys(argumentsValue).some((key) => !allowed.includes(key)) || (!fields.length && operation !== "insert_row" && operation !== "upsert_row") || new Set(fields).size !== fields.length) {
     datasetFail("DATASET_NODE_ARGUMENTS_INVALID");
   }
   for (const field of fields) datasetColumn(columns, field);
-  const [connection, datasetIdValue] = await openDataset(binding, backend, false);
+  const connection = await openDataset(binding, group);
   const write = operation === "insert_row" || operation === "upsert_row" || operation === "delete_row";
   try {
-    return await connection.transaction(write, datasetIdValue, async () => {
-      await datasetStorageReady(connection, binding);
+    return await connection.transaction(write, async () => {
+      await datasetStorageReady(connection, binding, datasetRelationTargets(binding).size > 0);
       if (write) {
-        await connection.run("UPDATE superstep_dataset_definitions SET dataset_id = dataset_id WHERE dataset_id = ?", [datasetIdValue]);
+        await datasetLock(connection, ids.values());
         await datasetExpireReceipts(connection, datasetIdValue);
       }
-      await datasetSchemasMatch(connection, datasetIdValue, binding);
+      for (const [name, id] of ids) await datasetSchemasMatch(connection, id, name, contracts.get(name));
       if (write) {
         if (operationId === undefined) datasetFail("DATASET_NODE_ARGUMENTS_INVALID");
         if (operation === "delete_row") return datasetDelete(connection, datasetIdValue, columns, fields, argumentsValue, operationId, binding);
@@ -1167,10 +1389,7 @@ async function datasetStandalone(binding: string, backend: string, operation: st
         if (Object.keys(argumentsValue).length !== 1 || typeof rowId !== "string" || rowId.length < 1 || rowId.length > 100) {
           datasetFail("DATASET_NODE_ARGUMENTS_INVALID");
         }
-        const row = await connection.get(
-          DATASET_ROW_SELECT + " AND id = ?",
-          [datasetIdValue, rowId],
-        );
+        const row = await datasetReadRow(connection, datasetIdValue, rowId, fields, columns);
         if (!row) datasetFail("DATASET_ROW_NOT_FOUND");
         return datasetRow(row, fields, binding);
       }

@@ -38,7 +38,7 @@ The work items below sequence the approved scope. The first task delivers the co
 | [Relation Studio](../tasks/done/TASK-0376-dataset-relation-studio.md) | Relation storage | Add same-scope Schema configuration, a keyboard-operable target picker, authorized labels, identity filters, unlink confirmation and blocked-deletion guidance. |
 | [Relation Connected API and runtime](../tasks/done/TASK-0377-dataset-relation-connected.md) | Relation storage and Studio | Wire authorized Relation operations through runtime and Connected bindings. Require separate target access and validate the shared instance and binding dependencies. Verify explicit, authorized CSV link mapping. |
 | [Relation Python standalone export](../tasks/done/TASK-0378-dataset-relation-python-export.md) | Relation Connected contract | Resolve target bindings, verify same-database setup and snapshot consent, and test authorized link writes and identity mapping. |
-| Relation TypeScript standalone export | Relation Connected contract | Match Python standalone behavior and run the common Relation fixtures. |
+| [Relation TypeScript standalone export](../tasks/done/TASK-0379-dataset-relation-typescript-export.md) | Relation Connected contract | Match Python standalone behavior and run the common Relation fixtures. |
 | Cross-surface acceptance and docs | All milestone work | Exercise tickets and companies through Studio, workflow and connected and standalone exports. Update EN/VI handbook, API and export docs. Capture SQLite/PostgreSQL QA, desktop/mobile evidence and performance results. |
 
 ## Sequence

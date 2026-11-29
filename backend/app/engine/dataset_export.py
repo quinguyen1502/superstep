@@ -39,7 +39,7 @@ class DatasetExport:
         return {"format": "superstep/dataset-bindings", "version": 1, "bindings": list(self.bindings.values())}
 
 
-def prepare(graphs: Iterable[dict], schema: Callable[[str], list[dict]], *, phase3: bool = False, relations: bool = False) -> DatasetExport:
+def prepare(graphs: Iterable[dict], schema: Callable[[str], list[dict]], *, phase3: bool = False) -> DatasetExport:
     out = DatasetExport({}, {})
 
     def bind(dataset_id: str) -> str:
@@ -48,8 +48,7 @@ def prepare(graphs: Iterable[dict], schema: Callable[[str], list[dict]], *, phas
             out.aliases[dataset_id] = alias
             columns = [{key: value for key, value in column.items() if key not in {"label", "display_format"}}
                        for column in schema(dataset_id)]
-            if any((not relations and column["kind"] == "relation") or
-                   (not phase3 and column.get("formula")) for column in columns):
+            if not phase3 and any(column["kind"] == "relation" or column.get("formula") for column in columns):
                 raise AppError("DATASET_EXPORT_COLUMN_KIND_UNSUPPORTED")
             out.bindings[alias] = {"name": alias, "columns": columns, "operations": []}
         return out.aliases[dataset_id]

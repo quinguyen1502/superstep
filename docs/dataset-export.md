@@ -42,9 +42,9 @@ The startup check reports `DATASET_SETUP_REQUIRED` when a database or binding ha
 
 Delete row takes the same writer lock as Insert row and Upsert row, removes the row and its unique keys, and stores a receipt. A row that is already gone returns `DATASET_ROW_NOT_FOUND` and stores no receipt. An Agent tool that may insert or upsert rows sends only its configured write fields, and it receives row values only when it can also Find rows. Otherwise the model gets the row id and whether the row was inserted. Each model call gets its own operation ID, so a retried graph step replays the call and a later call writes again.
 
-### Relation bindings in Python projects
+### Relation bindings in Python and TypeScript projects
 
-Python exports list a Relation dependency by `target_binding` and `display_key`. This adds a separate binding for the target even when the workflow only uses the source. Configure both with distinct destination IDs and the same backend. For Connected, use the same Superstep base URL. The adapter resolves aliases to deployment IDs at request time and sends each affected target's read token when writing or clearing links. Source reads return only row IDs.
+Python and TypeScript exports list a Relation dependency by `target_binding` and `display_key`. This adds a separate binding for the target even when the workflow only uses the source. Configure both with distinct destination IDs and the same backend. For Connected, use the same Superstep base URL. The adapter resolves aliases to deployment IDs at request time and sends each affected target's read token when writing or clearing links. Source reads return only row IDs.
 
 For standalone, configure both with the same resolved SQLite path or the same normalized PostgreSQL DSN. Run setup to initialize the edge table and validate the target binding. A target row must already exist before a workflow can link to it. The row, link and receipt commit together. Deleting a referenced target fails until its links are cleared. Run setup again on upgrades and use a Relation-aware runtime for any binding that shares this storage.
 
@@ -52,7 +52,7 @@ Snapshot consent applies to each binding. Setup keeps source snapshot link IDs a
 
 ## TypeScript standalone
 
-Choose the backend for each binding independently. An exported TypeScript project can read a connected dataset and write to a standalone database in the same run. The settings are the same as for Python: `_SQLITE_PATH` or `_POSTGRES_DSN`, plus `_ID` and `_BACKEND`.
+An exported TypeScript project can read a connected dataset and write to a standalone database in the same run. Pick backends independently for bindings with no Relation between them. The settings are the same as for Python: `_SQLITE_PATH` or `_POSTGRES_DSN`, plus `_ID` and `_BACKEND`.
 
 SQLite uses the runtime's built-in `node:sqlite` module. Node.js 22.13 or newer includes it. Node.js 22.5 through 22.12 also need `NODE_OPTIONS=--experimental-sqlite`. Deno 2.2 or newer includes the same module. PostgreSQL uses the `pg` package, which the project `package.json` declares. The single-file export imports it as `npm:pg@^8` so Deno can fetch it.
 

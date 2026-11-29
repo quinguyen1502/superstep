@@ -136,12 +136,16 @@ def _typescript(code: str, title: str, graph_id: str) -> Dict[str, str]:
         deps.setdefault(m.group(2), m.group(3) or "*")
         return f"{m.group(1)}{m.group(2)}{m.group(1)}"
     body = NPM_SPEC.sub(plain, code)
-    body = body.replace(TS_MAIN, TS_MAIN_PROJECT).rstrip("\n") + \
+    standalone = "function setupDatasets(" in body
+    run = TS_MAIN_PROJECT
+    if standalone:
+        run = ('const datasetSetupFromCli = datasetIsMain() && datasetSetupRequested();\n'
+               'if (datasetSetupFromCli || env("RUN_EXAMPLE") === "1") await main();')
+    body = body.replace(TS_MAIN, run).rstrip("\n") + \
         "\n\n// The graph the LangGraph Agent Server (langgraph dev, LangSmith Studio) loads, see langgraph.json.\n" \
         "// The server adds its own checkpointer, so none is given here.\n"
-    standalone = "function setupDatasets(" in body
     if standalone:
-        body += "await setupDatasets(false);\n"
+        body += "if (!datasetSetupFromCli) await setupDatasets(false);\n"
     body += "export const graph = buildGraph();\n"
     pkg = {"name": graph_id.replace("_", "-"), "version": "0.1.0", "private": True, "type": "module",
            "description": f"{title} (exported from Superstep)",
@@ -228,7 +232,7 @@ def to_project(language: str, code: str, title: str, datasets: dict | None = Non
                 "PostgreSQL uses the `pg` package. Deno 2.2 or newer can run the same file. "
                 "Run `deno run --allow-env --allow-read --allow-write --allow-net --allow-sys=homedir agent.ts --setup-datasets` "
                 "or `npx tsx agent.ts --setup-datasets` with those variables exported before running the workflow. "
-                "Repeating setup keeps existing rows. Each binding can use a different backend.\n"
+                "Repeating setup keeps existing rows. Bindings without a Relation can use different backends.\n"
             )
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         for path, text in sorted(files.items()):
