@@ -165,6 +165,8 @@
       "nextPage": "Trang sau",
       "unavailable": "Liên kết không khả dụng",
       "unlink": "Gỡ liên kết",
+      "rowId": "ID hàng đích",
+      "workflowGrant": "Cấp quyền đọc tập dữ liệu đích cho quy trình này. Dùng ID hàng đích hoặc lấy ID từ trạng thái.",
       "unlinkHelp": "Thao tác này gỡ liên kết khỏi ô hiện tại. Bản ghi liên kết vẫn nằm trong tập dữ liệu của nó."
     },
     "formula": {

@@ -8,7 +8,7 @@ DatasetValue = Union[DatasetScalar, List[str]]
 DatasetValues = Dict[str, DatasetValue]
 DatasetKind = Literal[
     "text", "number", "boolean", "date", "datetime", "email", "select", "long_text",
-    "url", "created_time", "updated_time", "multi_select", "auto_number",
+    "url", "created_time", "updated_time", "multi_select", "auto_number", "relation",
 ]
 DatasetFilterOperator = Literal[
     "eq", "ne", "lt", "lte", "gt", "gte", "contains", "is_null", "not_null", "in", "not_in",
@@ -34,12 +34,23 @@ class DatasetColumnRules(TypedDict, total=False):
     domains: Optional[List[str]]
 
 
+class DatasetRelationDefinition(TypedDict):
+    target_dataset_id: str
+    display_key: str
+
+
+class DatasetRelationCredential(TypedDict):
+    dataset_id: str
+    token: str
+
+
 class _ColumnOptions(TypedDict, total=False):
     required: bool
     unique: bool
     default: DatasetValue
     options: List[str]
     formula: Optional[DatasetFormula]
+    relation: Optional[DatasetRelationDefinition]
     validation_rules: Optional[DatasetColumnRules]
 
 

@@ -3357,7 +3357,7 @@
             }
           },
           "403": {
-            "description": "DATASET_TOKEN_SCOPE, DATASET_GRANT_DENIED",
+            "description": "DATASET_TOKEN_SCOPE, DATASET_GRANT_DENIED, DATASET_RELATION_DISABLED",
             "content": {
               "application/json": {
                 "examples": {
@@ -3376,6 +3376,15 @@
                       "error": {
                         "code": "DATASET_GRANT_DENIED",
                         "message": "The workflow does not have the required dataset grant"
+                      }
+                    }
+                  },
+                  "DATASET_RELATION_DISABLED": {
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "DATASET_RELATION_DISABLED",
+                        "message": "Dataset Relation configuration is disabled"
                       }
                     }
                   }
@@ -3462,7 +3471,7 @@
             }
           },
           "404": {
-            "description": "DATASET_ROW_NOT_FOUND",
+            "description": "DATASET_ROW_NOT_FOUND, DATASET_RELATION_TARGET_INVALID",
             "content": {
               "application/json": {
                 "examples": {
@@ -3472,6 +3481,15 @@
                       "error": {
                         "code": "DATASET_ROW_NOT_FOUND",
                         "message": "Dataset row not found"
+                      }
+                    }
+                  },
+                  "DATASET_RELATION_TARGET_INVALID": {
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "DATASET_RELATION_TARGET_INVALID",
+                        "message": "The relation target is unavailable"
                       }
                     }
                   }
@@ -4839,7 +4857,8 @@
               "created_time",
               "updated_time",
               "multi_select",
-              "auto_number"
+              "auto_number",
+              "relation"
             ],
             "title": "Kind",
             "type": "string"
@@ -4895,6 +4914,17 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/DatasetFormula"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "relation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DatasetRelationDefinition"
               },
               {
                 "type": "null"
@@ -5113,6 +5143,51 @@
           "expression"
         ],
         "title": "DatasetFormula",
+        "type": "object"
+      },
+      "DatasetRelationCredential": {
+        "additionalProperties": false,
+        "properties": {
+          "dataset_id": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Dataset Id",
+            "type": "string"
+          },
+          "token": {
+            "format": "password",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Token",
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "dataset_id",
+          "token"
+        ],
+        "title": "DatasetRelationCredential",
+        "type": "object"
+      },
+      "DatasetRelationDefinition": {
+        "additionalProperties": false,
+        "properties": {
+          "target_dataset_id": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Target Dataset Id",
+            "type": "string"
+          },
+          "display_key": {
+            "pattern": "^[a-z][a-z0-9_]{0,62}$",
+            "title": "Display Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target_dataset_id",
+          "display_key"
+        ],
+        "title": "DatasetRelationDefinition",
         "type": "object"
       },
       "DatasetRowIdentity": {
@@ -6510,6 +6585,14 @@
             "title": "Operation Id",
             "type": "string"
           },
+          "relation_credentials": {
+            "items": {
+              "$ref": "#/components/schemas/DatasetRelationCredential"
+            },
+            "maxItems": 100,
+            "title": "Relation Credentials",
+            "type": "array"
+          },
           "operation": {
             "const": "insert_row",
             "title": "Operation",
@@ -6561,6 +6644,14 @@
             "pattern": "^[A-Za-z0-9_.:-]{1,128}$",
             "title": "Operation Id",
             "type": "string"
+          },
+          "relation_credentials": {
+            "items": {
+              "$ref": "#/components/schemas/DatasetRelationCredential"
+            },
+            "maxItems": 100,
+            "title": "Relation Credentials",
+            "type": "array"
           },
           "operation": {
             "const": "upsert_row",

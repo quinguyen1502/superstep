@@ -165,6 +165,8 @@
       "nextPage": "Next page",
       "unavailable": "Link unavailable",
       "unlink": "Unlink record",
+      "rowId": "Target row ID",
+      "workflowGrant": "Grant this workflow read access to the target dataset. Use the target row ID or map it from state.",
       "unlinkHelp": "This clears the link from the current cell. The linked record stays in its dataset."
     },
     "formula": {

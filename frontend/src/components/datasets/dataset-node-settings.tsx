@@ -95,6 +95,9 @@ function MappedValue({ label, column, value, fields, disabled, onChange, substri
     {mode === 'template'
       ? <TemplateEditor id={id} fields={fields} readOnly={disabled} singleLine placeholder={t('template.placeholder', { open: '{{' })}
           value={typeof value === 'string' ? value : ''} onChange={onChange} />
+      : column.kind === 'relation' ? <Input id={id} aria-label={label} disabled={disabled} maxLength={32}
+          placeholder={t('dataset.relation.rowId')} pattern="[a-f0-9]{32}"
+          value={typeof value === 'string' ? value : ''} onChange={event => onChange(event.target.value || null)} />
       : substring ? <Input id={id} aria-label={label} disabled={disabled} maxLength={120}
           value={typeof value === 'string' ? value : ''} onChange={event => onChange(event.target.value)} />
       : <DatasetValueField id={id} label={label} column={column} value={value} filter={filter} nullable={nullable} disabled={disabled} onChange={onChange} />}
@@ -250,7 +253,8 @@ export function DatasetNodeData({ data, binding, state, disabled, onChange }: {
       </div>}
       {datasetWriteOperation(operation) && <fieldset className="space-y-2">
         <legend className="mb-2 text-sm font-medium">{t('datasetNode.mappedFields')}</legend>
-        {columns.filter(column => !datasetReadOnly(column)).map(column => {
+        {columns.filter(column => !datasetReadOnly(column) || (column.kind === 'relation'
+          && (dataset.relation_config_enabled || Object.hasOwn(values, column.key)))).map(column => {
           const mapped = Object.hasOwn(values, column.key)
           return <div key={column.key} className="space-y-2 rounded-md border p-2">
             <Label className="gap-1.5"><Checkbox checked={mapped} disabled={disabled || (operation === 'upsert_row' && args.key === column.key)} onCheckedChange={checked => {
@@ -259,6 +263,7 @@ export function DatasetNodeData({ data, binding, state, disabled, onChange }: {
               else delete next[column.key]
               patchArgs({ values: next })
             }} /><DatasetFieldIcon kind={column.kind} />{column.label}</Label>
+            {mapped && column.kind === 'relation' && <p className="text-xs text-muted-foreground">{t('dataset.relation.workflowGrant')}</p>}
             {mapped && <MappedValue label={column.label} column={column} value={values[column.key]} fields={state}
               disabled={disabled} onChange={value => patchArgs({ values: { ...values, [column.key]: value } })} />}
           </div>

@@ -300,9 +300,18 @@ with `GET /api/datasets/{id}/columns/{field}/relation/rows` and the source
 identities and labels per page. Labels in this response are limited to 256
 characters and served without caching. Dataset tokens and public share
 capabilities cannot use the lookup route. CSV exports include Relation IDs.
-CSV import cannot create Relation columns or populate links. The preview flag
-can be turned off while existing definitions remain readable and existing links
-can be cleared.
+CSV import can populate links with an explicit mapping into an existing
+Relation column. Preview checks the target IDs and import rechecks them under
+the transaction's locks before inserting any rows. The preview flag can be
+turned off while existing definitions remain readable and Studio can clear
+existing links.
+
+Connected and workflow writes use the same edge transaction as scalar
+values and receipts. Relation mutations check a separate target read token
+or workflow grant after acquiring the source and target Dataset locks. The
+receipt fingerprint covers link arguments and excludes credentials. Existing
+receipts return current authorized source values. Target labels remain
+available through the separate authenticated lookup.
 
 Link creation and definition changes lock the participating Datasets in
 ascending ID order and revalidate scope, access and target existence. Row

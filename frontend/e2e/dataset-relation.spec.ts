@@ -1,6 +1,6 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import type { Dataset, DatasetRow, DatasetRowResult } from '../src/lib/datasets'
-import { signIn } from './helpers'
+import { N, newWorkflow, signIn } from './helpers'
 import { vt } from './catalog'
 
 async function send<T>(page: Page, headers: Record<string, string>, method: string, path: string, data?: unknown): Promise<T> {
@@ -251,4 +251,55 @@ test('Relation labels are visible to a viewer while stale or unavailable links a
   } finally {
     await context.close()
   }
+})
+
+test('Relation row IDs can be mapped in a Dataset node and explicitly in CSV', async ({ page }, testInfo) => {
+  const headers = await session(page)
+  const target = await send<Dataset>(page, headers, 'POST', '/api/datasets', {
+    name: 'Mapping companies', columns: [textColumn('name', 'Name')],
+  })
+  const source = await send<Dataset>(page, headers, 'POST', '/api/datasets', {
+    name: 'Mapping tickets', columns: [textColumn('subject', 'Subject'), relationColumn(target)],
+  })
+  const company = (await send<DatasetRowResult>(page, headers, 'POST', `${datasetPath(target.id)}/rows`, {
+    values: { name: 'Mapped company' },
+  })).row
+  const wid = await newWorkflow(page, headers, {
+    name: 'Relation mapping workflow', state: [{ name: 'result', type: 'object' }],
+    nodes: [N('s', 'start', 40), N('data', 'dataset', 290, {
+      label: 'Link company', dataset_id: source.id, operation: 'insert_row', fields: ['company'], output_field: 'result',
+      arguments: { values: { subject: 'Workflow ticket' } },
+    }), N('e', 'end', 540)],
+    edges: [{ id: 'a', source: 's', target: 'data' }, { id: 'b', source: 'data', target: 'e' }],
+  })
+  await send(page, headers, 'PUT', `${datasetPath(source.id)}/access/grants/${wid}`, { permission: 'read_write' })
+  await send(page, headers, 'PUT', `${datasetPath(target.id)}/access/grants/${wid}`, { permission: 'read' })
+  await page.goto(`/workflows/${wid}?theme=light`)
+  await page.locator('.react-flow__node[data-id="data"]').click()
+  await page.locator('#config-tab-data').click()
+  const fields = page.getByRole('group', { name: 'Fields to write' })
+  await fields.getByRole('checkbox', { name: 'Company' }).check()
+  await fields.getByRole('textbox', { name: 'Company', exact: true }).fill(company.id)
+  await expect(fields.getByText('Grant this workflow read access to the target dataset', { exact: false })).toBeVisible()
+  await capture(page, testInfo, 'relation-workflow-mapping')
+  await page.locator('#save-btn').click()
+  await expect(page.locator('#unsaved-badge')).toHaveCount(0)
+
+  await page.goto(`/datasets/${source.id}?theme=dark`)
+  await page.getByRole('button', { name: 'Dataset actions' }).click()
+  await page.getByRole('menuitem', { name: 'Import CSV' }).click()
+  const importer = page.getByRole('dialog', { name: 'Import CSV' })
+  await importer.getByLabel('CSV file').setInputFiles({
+    name: 'relations.csv', mimeType: 'text/csv',
+    buffer: Buffer.from(`Subject,Company\nCSV ticket,${company.id}\n`),
+  })
+  const mapping = importer.getByRole('combobox', { name: 'Map source column 2 (Company)' })
+  await expect(mapping).toHaveText('Skip column')
+  await mapping.click()
+  await page.getByRole('option', { name: 'Company', exact: true }).click()
+  await importer.getByRole('button', { name: 'Check rows' }).click()
+  await expect(importer.getByRole('button', { name: 'Import CSV' })).toBeEnabled()
+  await capture(page, testInfo, 'relation-csv-mapping')
+  await importer.getByRole('button', { name: 'Import CSV' }).click()
+  await expect(page.getByTestId('dataset-row')).toContainText('Mapped company')
 })

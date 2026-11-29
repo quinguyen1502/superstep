@@ -52,6 +52,8 @@ def test_every_documented_error_code_is_mapped():
     ("DatasetFindArguments", "DatasetFindArguments"),
     ("DatasetFindResult", "DatasetFindResult"),
     ("DatasetFormula", "DatasetFormula"),
+    ("DatasetRelationCredential", "DatasetRelationCredential"),
+    ("DatasetRelationDefinition", "DatasetRelationDefinition"),
     ("DatasetRow", "DatasetConnectedRow"),
     ("DatasetRowIdentity", "DatasetRowIdentity"),
     ("DatasetRowTarget", "DatasetRowTarget"),

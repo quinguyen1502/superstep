@@ -91,6 +91,8 @@ export const BY_CODE: Record<string, ErrorClass> = {
   DATASET_BINDING_SCHEMA_MISMATCH: SuperstepError,
   DATASET_SCHEMA_CONFLICT: SuperstepError,
   DATASET_RELATION_REFERENCED: SuperstepError,
+  DATASET_RELATION_DISABLED: PermissionDeniedError,
+  DATASET_RELATION_TARGET_INVALID: NotFoundError,
   DATASET_RECEIPT_CONFLICT: SuperstepError,
   DATASET_UNIQUE_CONFLICT: SuperstepError,
   DATASET_ROW_LIMIT: SuperstepError,

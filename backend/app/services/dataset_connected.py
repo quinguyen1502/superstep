@@ -5,10 +5,12 @@ from ..core.dataset_filters import filter_rules
 from ..core.dataset_types import TEXT_KINDS
 from ..core.errors import AppError
 from ..engine.dataset_nodes import ACCESS, delete_target, valid
-from ..repositories.dataset_rows import ConnectedWrite
+from ..repositories.dataset_rows import ConnectedWrite, RelationAccess
 from ..schemas.dataset import DatasetAggregateQuery, DatasetConnectedInput, DatasetRowIn, DatasetGroupedRowQuery, DatasetRowUpsert
-from .dataset_access import DatasetAccessService, can_read
+from .dataset_access import TOKEN_PREFIX, DatasetAccessService, can_read
 from .dataset_rows import DatasetRowService, _active_columns
+from .dataset_service import _relation_definition
+from .pat_service import digest
 
 
 class DatasetConnectedService:
@@ -24,7 +26,7 @@ class DatasetConnectedService:
         if not valid({"dataset_id": dataset_id, "operation": operation, "fields": fields, "arguments": arguments}):
             raise AppError("DATASET_NODE_ARGUMENTS_INVALID")
         write = ACCESS[operation] == "write"
-        if (write or deleting) != (request.operation_id is not None):
+        if (write or deleting) != (request.operation_id is not None) or (request.relation_credentials and not write):
             raise AppError("DATASET_NODE_ARGUMENTS_INVALID")
 
         columns = _active_columns(dataset)
@@ -49,6 +51,7 @@ class DatasetConnectedService:
                     or column.required != contract.required or column.default_value != contract.default
                     or set(column.options) != set(contract.options)
                     or column.formula != (contract.formula.model_dump() if contract.formula else None)
+                    or _relation_definition(column) != (contract.relation.model_dump() if contract.relation else None)
                     or (column.validation_rules or {}) != (contract.validation_rules.model_dump(exclude_none=True) if contract.validation_rules else {})):
                 raise AppError("DATASET_BINDING_SCHEMA_MISMATCH", field=field)
         if write:
@@ -80,10 +83,25 @@ class DatasetConnectedService:
                 fields=fields, connected=receipt,
             )
         if write:
+            targets = {columns[field].relation_target_id for field in payload["values"]
+                       if columns[field].kind == "relation"}
+            hashes = {}
+            for credential in request.relation_credentials:
+                secret = credential.token.get_secret_value()
+                if (credential.dataset_id not in targets or credential.dataset_id in hashes
+                        or not secret.startswith(TOKEN_PREFIX) or not secret.isascii()):
+                    raise AppError("DATASET_RELATION_TARGET_INVALID")
+                hashes[credential.dataset_id] = digest(secret)
             receipt = ConnectedWrite(token.id, token.token_hash, request.operation_id,
                                      {"operation": operation, "fields": fields, "arguments": payload})
-            return self.rows.save(uid, dataset_id, schema_revision=dataset.revision, fields=fields,
-                                  connected=receipt, readable=can_read(token.permission), **payload)
+            try:
+                return self.rows.save(uid, dataset_id, schema_revision=dataset.revision, fields=fields,
+                                      connected=receipt, readable=can_read(token.permission),
+                                      relation_access=RelationAccess(token_hashes=hashes), **payload)
+            except AppError as exc:
+                if exc.code in {"PERMISSION_DENIED", "DATASET_NOT_FOUND"}:
+                    raise AppError("AUTH_TOKEN_INVALID") from exc
+                raise
         if operation == "find_rows":
             result = self.rows.query(uid, dataset_id, schema_revision=dataset.revision, **query.model_dump())
         elif operation == "aggregate_rows":
