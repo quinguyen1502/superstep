@@ -23,7 +23,7 @@ FROM denoland/deno:bin-${DENO_VERSION} AS deno
 FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
     STUDIO_ENV=production \
-    STUDIO_DB=/data/studio.db STUDIO_SECRET_KEY_FILE=/data/secret.key STUDIO_IMPORT_DIR=/data/imports \
+    STUDIO_DB=/data/studio.db STUDIO_STORAGE_FS_PATH=/data/storage STUDIO_SECRET_KEY_FILE=/data/secret.key STUDIO_IMPORT_DIR=/data/imports \
     STUDIO_STATIC_DIR=/app/static \
     STUDIO_TRUSTED_PROXIES=10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10 \
     STUDIO_ENABLE_CODE_NODES=1 STUDIO_CODE_RUNTIME=subprocess \

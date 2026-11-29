@@ -28,7 +28,7 @@ def health():
     bus = get_run_bus()
     return {"ok": True, "llm_mode": config.llm_mode(), "database": get_db().engine.dialect.name,
             "run_bus": bus.kind, "run_bus_ok": bus.ping(), "tracing": get_telemetry().enabled,
-            "import_enabled": config.import_enabled(), "version": backend_version(), **_storage()}
+            "import_enabled": config.import_enabled(), "storage_enabled": config.storage_enabled(), "version": backend_version(), **_storage()}
 
 
 @router.get("/ready")

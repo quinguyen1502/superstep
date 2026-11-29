@@ -92,14 +92,48 @@ def max_body_mb() -> int:
     return max(1, _int("STUDIO_MAX_BODY_MB", 10))
 def attachment_s3() -> dict:
     """The `s3` attachment backend's settings. Empty keys use the default AWS credential chain."""
-    e = lambda k: (os.environ.get(f"STUDIO_ATTACHMENT_S3_{k}") or "").strip()  # noqa: E731
+    return _s3_settings("STUDIO_ATTACHMENT_S3")
+
+
+def _s3_settings(prefix: str) -> dict:
+    def e(key: str) -> str:
+        return (os.environ.get(f"{prefix}_{key}") or "").strip()
+
     return {"bucket": e("BUCKET"), "prefix": e("PREFIX"), "endpoint": e("ENDPOINT"), "region": e("REGION"),
             "access_key": e("ACCESS_KEY_ID"), "secret_key": e("SECRET_ACCESS_KEY"),
             "path_style": e("PATH_STYLE").lower() in ("1", "true", "yes", "on"),
-            "part_mb": max(5, _int("STUDIO_ATTACHMENT_S3_MULTIPART_MB", 8))}  # larger files go up in parts of this size
+            "part_mb": max(5, _int(f"{prefix}_MULTIPART_MB", 8))}  # larger files go up in parts of this size
 def attachment_fs_path() -> str:
     """The folder of the `fs` attachment backend; on the data volume by default."""
     return (os.environ.get("STUDIO_ATTACHMENT_FS_PATH") or "/data/attachments").strip()
+def storage_enabled() -> bool:
+    return os.environ.get("STUDIO_ENABLE_STORAGE") == "1" and not demo_mode()
+
+
+def storage_backend() -> str:
+    return (os.environ.get("STUDIO_STORAGE_BACKEND") or "fs").strip().lower()
+
+
+def storage_fs_path() -> str:
+    return (os.environ.get("STUDIO_STORAGE_FS_PATH") or os.path.join(home_dir(), "storage")).strip()
+
+
+def storage_s3() -> dict:
+    return _s3_settings("STUDIO_STORAGE_S3")
+
+
+def storage_max_file_mb() -> int:
+    return max(1, _int("STUDIO_STORAGE_MAX_FILE_MB", 10))
+
+
+def storage_max_collection_mb() -> int:
+    return max(1, _int("STUDIO_STORAGE_MAX_COLLECTION_MB", 512))
+
+
+def storage_max_collection_files() -> int:
+    return max(1, _int("STUDIO_STORAGE_MAX_COLLECTION_FILES", 1000))
+
+
 def dataset_formulas_enabled() -> bool: return os.environ.get("STUDIO_ENABLE_DATASET_FORMULAS") == "1"
 def dataset_relations_enabled() -> bool: return os.environ.get("STUDIO_ENABLE_DATASET_RELATIONS") == "1"
 def dataset_receipt_days() -> int: return max(1, _int("STUDIO_DATASET_RECEIPT_DAYS", 30))

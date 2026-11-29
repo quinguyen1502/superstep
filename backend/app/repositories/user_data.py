@@ -9,6 +9,8 @@ from ..models.usage_budget import UsageBudget
 from ..models.dataset import Dataset
 from ..models.dataset_access import DatasetApiToken
 from .datasets import delete_dataset_definitions
+from .storage_library import delete_storage_collections
+from ..models.storage_library import StorageCollection
 from .usage_budgets import delete_budget_rows
 
 
@@ -35,6 +37,7 @@ class UserDataRepository:
             s.execute(delete(WorkflowToken).where(WorkflowToken.owner == uid))
             s.execute(delete(DatasetApiToken).where(DatasetApiToken.issuer_id == uid))
             delete_dataset_definitions(s, Dataset.owner_id == uid)
+            delete_storage_collections(s, StorageCollection.owner_id == uid)
             delete_budget_rows(s, UsageBudget.user_id == uid)
             s.execute(update(UsageBudget).where(UsageBudget.created_by == uid).values(created_by=None))
             s.execute(delete(Notification).where(Notification.user_id == uid))
