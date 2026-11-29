@@ -66,6 +66,8 @@ from ..services.chat_session_service import ChatSessionService
 from ..services.public_chat_service import PublicChatService
 from ..services.chat_attachment_service import ChatAttachmentService
 from ..services.attachment_files import AttachmentFiles
+from ..services.storage_library import StorageService
+from ..repositories.storage_library import StorageRepository
 from ..services.browser_artifact_service import BrowserArtifactService
 from ..repositories.browser_artifacts import BrowserArtifactRepository
 from ..repositories.browser_sessions import BrowserSessionRepository
@@ -123,7 +125,8 @@ def get_job_queue() -> JobQueue:
 @lru_cache
 def run_worker() -> RunWorker:
     return RunWorker(get_job_queue(), run_service, delivery_service, schedule_service, approval_service, chat_run_service, langsmith_service,browser=browser_session_service,
-                     telemetry=get_telemetry(), expire_dataset_receipts=lambda: dataset_row_service().expire_receipts())
+                     telemetry=get_telemetry(), expire_dataset_receipts=lambda: dataset_row_service().expire_receipts(),
+                     sweep_storage=lambda: storage_service().sweep())
 
 
 @lru_cache
@@ -177,6 +180,10 @@ def _attachment_stores(db) -> storage.Stores:
 
 def attachment_files() -> AttachmentFiles:
     db = get_db(); return AttachmentFiles(ChatAttachmentRepository(db), _attachment_stores(db))
+
+def storage_service() -> StorageService:
+    return StorageService(StorageRepository(get_db()), access_service())
+
 
 def attachment_migration():
     """Moving files between backends; used by the admin route and `app.admin_cmd`."""

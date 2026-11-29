@@ -22,10 +22,9 @@ sends "new" when it has no token yet and then gets the new token back as `visito
 session as other routes do.
 """
 import asyncio, hashlib, tempfile, time
-from urllib.parse import quote
 from typing import BinaryIO, Optional
 from fastapi import APIRouter, Depends, Request, Response, WebSocket, WebSocketDisconnect
-from fastapi.responses import StreamingResponse
+from ..file_download import file_download
 from fastapi.security import HTTPAuthorizationCredentials
 from ...core import config, security
 from ...core.client_ip import client_ip
@@ -125,10 +124,7 @@ async def read_upload(request: Request) -> tuple[str, BinaryIO]:
 def file_response(a, chunks) -> Response:
     """A chat file, always as a download that the browser must not sniff or render. The bytes are streamed
     from the attachment storage through the backend, whatever the backend: never a bucket URL ( decision 3)."""
-    ascii_name = a.name.encode("ascii", "ignore").decode().replace('"', "") or "file"
-    return StreamingResponse(chunks, media_type=a.mime, headers={
-        "Content-Disposition": f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(a.name)}", "Content-Length": str(a.size),
-        "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store", "Content-Security-Policy": "sandbox"})
+    return file_download(a.name, a.mime, a.size, chunks)
 
 
 def answer(request: Request, response: Response, slug: str, data, v: Visitor):

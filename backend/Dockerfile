@@ -1,7 +1,7 @@
 # Backend API (FastAPI + LangGraph). Build context: ./backend
 FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
-    STUDIO_IMPORT_DIR=/data/imports STUDIO_SECRET_KEY_FILE=/data/secret.key STUDIO_DB=/data/studio.db
+    STUDIO_IMPORT_DIR=/data/imports STUDIO_SECRET_KEY_FILE=/data/secret.key STUDIO_DB=/data/studio.db STUDIO_STORAGE_FS_PATH=/data/storage
 # git clones on the host (this image). The Docker CLI talks to a mounted socket when import is enabled;
 # this image does not run a daemon. uv remains for the subprocess escape hatch.
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates curl \

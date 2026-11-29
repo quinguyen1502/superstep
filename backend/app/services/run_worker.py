@@ -27,13 +27,15 @@ class RunWorker:
     def __init__(self, jobs: JobQueue, services: Callable[[], RunService], deliveries: Optional[Callable[[], object]] = None,
                  schedules: Optional[Callable[[], object]] = None, approvals: Optional[Callable[[], object]] = None,
                  chat: Optional[Callable[[], object]] = None, langsmith: Optional[Callable[[], object]] = None, browser=None,
-                 telemetry=None, expire_dataset_receipts: Callable[[], int] | None = None):
+                 telemetry=None, expire_dataset_receipts: Callable[[], int] | None = None,
+                 sweep_storage: Callable[[], None] | None = None):
         self.jobs, self.services, self.deliveries = jobs, services, deliveries  # deliveries: -> DeliveryService
         self.schedules = schedules  # -> ScheduleService: due cron schedules start runs from maintain()
         self.approvals = approvals  # -> ApprovalService: Human node reminders and deadlines from maintain()
         self.chat = chat  # -> ChatRunService: chat_message jobs check a message and start its run
         self.browser = browser
         self.expire_dataset_receipts = expire_dataset_receipts
+        self.sweep_storage = sweep_storage
         self.langsmith = langsmith  # -> LangSmithService: langsmith_suite jobs send a finished test suite as an experiment
         self._tasks: list[asyncio.Task] = []; self._stop = False
         self.busy = 0; self.capacity = 0  # job slots in use and started (heartbeat)
@@ -167,6 +169,11 @@ class RunWorker:
                             await asyncio.to_thread(web.cleanup)
                     except Exception:
                         log.exception("cleaning up old chats failed")
+                if self.sweep_storage is not None:
+                    try:
+                        await asyncio.to_thread(self.sweep_storage)
+                    except Exception:
+                        log.exception("cleaning up Storage files failed")
                 if self.expire_dataset_receipts is not None:
                     try:
                         await asyncio.to_thread(self.expire_dataset_receipts)
