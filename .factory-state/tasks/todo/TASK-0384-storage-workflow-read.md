@@ -33,7 +33,7 @@ Reuse the transient input pattern and authorize actor and workflow grant at read
 
 ## Dependencies
 
-- [TASK-0383](TASK-0383-storage-studio.md)
+- [TASK-0383](../done/TASK-0383-storage-studio.md)
 
 ## Acceptance Criteria
 

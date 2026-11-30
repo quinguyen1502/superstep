@@ -192,7 +192,7 @@ export function DatasetsPage() {
   }
 
   return <div className="flex min-h-dvh flex-col bg-background text-foreground">
-    <header className="flex min-h-14 flex-wrap items-center gap-3 border-b px-4 md:px-6">
+    <header className="flex min-h-14 flex-wrap items-center gap-3 border-b px-4 max-md:py-2 md:px-6">
       <Link to="/workflows"><Logo /></Link>
       <StudioResourceNav active="datasets" />
       <div className="ml-auto flex items-center gap-1"><LanguageSwitcher /><ThemeToggle /><UserMenu /></div>

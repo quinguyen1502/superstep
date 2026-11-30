@@ -78,7 +78,7 @@ export function WorkflowsPage() {
       <div className="rounded-full bg-muted p-3 text-muted-foreground">{icon}</div><div className="font-medium">{title}</div><div className="text-sm text-muted-foreground">{body}</div></div></TableCell></TableRow>
 
   return <div className="flex min-h-dvh flex-col bg-background text-foreground">
-    <header className="flex min-h-14 flex-wrap items-center gap-3 border-b px-4 md:px-6">
+    <header className="flex min-h-14 flex-wrap items-center gap-3 border-b px-4 max-md:py-2 md:px-6">
       <Logo />
       <StudioResourceNav active="workflows" />
       <div className="ml-auto flex items-center gap-1"><PendingBadge /><NotificationBell /><LanguageSwitcher /><ThemeToggle /><UserMenu /></div>
