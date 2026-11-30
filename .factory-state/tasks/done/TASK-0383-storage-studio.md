@@ -4,7 +4,7 @@
 
 - Project: superstep
 - Task ID: TASK-0383
-- Status: todo
+- Status: done
 - Owner: project owner
 - Requirement IDs: REQ-0105
 - Design IDs: DES-0010
@@ -42,3 +42,9 @@ Reuse list, permission, alert, form and confirmation primitives. Make file opera
 ## Validation Plan
 
 - Run frontend lint, build, locale checks and Playwright. Capture EN/VI, light/dark, narrow and desktop states.
+
+## Implementation and evidence
+
+- Studio adds a feature-gated Storage destination with collections, usage, file search, single-file upload and retry, and authorized download and deletion.
+- Access failures clear existing detail and file metadata and reload the catalog under the current permissions.
+- [Review](../../artifacts/REV-0372-TASK-0383-storage-studio.md) and [QA](../../artifacts/QA-0372-TASK-0383-storage-studio.md) record the local checks and assumptions. The owner accepted the Studio implementation after the mobile spacing change and asked to continue.

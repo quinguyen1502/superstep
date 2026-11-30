@@ -14,6 +14,7 @@ import { DATASET_SHARE_PAGE, isDatasetSharePage } from '@/lib/dataset-shares'
 
 // The editor (React Flow, CodeMirror, dagre) and Settings load as their own chunks.
 const DatasetsPage = lazy(() => import('@/pages/Datasets').then(m => ({ default: m.DatasetsPage })))
+const StoragePage = lazy(() => import('@/pages/Storage').then(m => ({ default: m.StorageLibraryPage })))
 const EditorPage = lazy(() => import('@/pages/Editor').then(m => ({ default: m.EditorPage })))
 const SettingsPage = lazy(() => import('@/pages/settings/SettingsPage').then(m => ({ default: m.SettingsPage })))
 const PublicChatPage = lazy(() => import('@/pages/PublicChat').then(m => ({ default: m.PublicChatPage })))  // /c/{slug}, no sign-in
@@ -41,6 +42,7 @@ export default function App() {
     <Route path={DATASET_SHARE_PAGE} element={<PublicDatasetPage />} />
     <Route path="/workflows" element={<Protected><WorkflowsPage /></Protected>} />
     <Route path="/datasets/:id?" element={<Protected><DatasetsPage /></Protected>} />
+    <Route path="/storage/:id?" element={<Protected><StoragePage /></Protected>} />
     <Route path="/workflows/:id" element={<Protected><EditorPage /></Protected>} />
     <Route path="/approve" element={<Protected><ApprovePage /></Protected>} />
     <Route path="/cli/authorize" element={<Protected><CliAuthorizePage /></Protected>} />
