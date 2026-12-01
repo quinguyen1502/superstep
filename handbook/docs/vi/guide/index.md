@@ -77,4 +77,10 @@ node, nối state, và dùng lại công sức giữa các workflow.
 
     Bảng có kiểu, CSV, quyền của workflow, và xuất độc lập.
 
+-   :material-folder-lock-outline:{ .lg .middle } **[Kho lưu trữ](storage.md)**
+
+    ---
+
+    Bộ sưu tập riêng tư, xem trước tệp, quyền workflow và sao lưu.
+
 </div>

@@ -49,6 +49,7 @@ nav:
       - Versions: guide/versions.md
       - Export to Python: guide/python-export.md
       - Datasets: guide/datasets.md
+      - Storage: guide/storage.md
   - Run:
       - run/index.md
       - Runs and traces: run/traces.md

@@ -34,7 +34,7 @@ The variables that matter for the all-in-one image. The full list, including cha
 | `STUDIO_WORKER` | `1` | `0` = the web process does not take queued runs (leave them to the worker). |
 | `STUDIO_AGENT_PARALLEL_TOOLS` | `4` | How many tool calls of one Agent round may run at once. Clamped to 1..8. An invalid value stays at 1. An Agent node can turn parallel calls off. |
 
-## Code nodes
+## Storage
 
 | Variable | Default in the image | Purpose |
 |---|---|---|
@@ -49,6 +49,11 @@ The variables that matter for the all-in-one image. The full list, including cha
 | `STUDIO_STORAGE_S3_ACCESS_KEY_ID`, `STUDIO_STORAGE_S3_SECRET_ACCESS_KEY` | empty | Explicit S3 credentials or the default AWS credential chain. |
 | `STUDIO_STORAGE_S3_MULTIPART_MB` | `8` | S3 multipart part size in MiB, minimum 5. |
 | `STUDIO_STORAGE_READ_MAX_KB` | `64` | Maximum KiB of UTF-8 `.txt` or `.csv` content an LLM workflow node reads from a Storage file per call. |
+
+## Code nodes
+
+| Variable | Default in the image | Purpose |
+|---|---|---|
 | `STUDIO_ENABLE_CODE_ENVIRONMENTS` | `0` | `1` enables admin-managed dependency builds when Code mode uses Docker. The API and workers need the same Docker daemon. |
 | `STUDIO_ENABLE_CODE_NODES` | `1` | `0` turns Code mode off. |
 | `STUDIO_CODE_RUNTIME` | `subprocess` | Runs on host: code runs directly on the server, without Docker limiting its access. Use only for trusted code. There is no Docker daemon in the image, so `docker` does not work here. `remote` sends Code calls to the [sandbox service](sandbox.md). |

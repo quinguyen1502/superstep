@@ -37,6 +37,7 @@ export default defineConfig({
       command: `${process.env.E2E_UVICORN || '.venv/bin/uvicorn'} ${ENTRYPOINT} --host 127.0.0.1 --port ${API}`,
       cwd: '../backend', url: `http://127.0.0.1:${API}/api/health`, reuseExistingServer: false, timeout: 60_000,
       env: {
+        ...(process.env.E2E_DATABASE_URL ? { DATABASE_URL: process.env.E2E_DATABASE_URL } : {}),
         STUDIO_ENABLE_STORAGE: '1', STUDIO_STORAGE_BACKEND: 'fs', STUDIO_STORAGE_FS_PATH: `${db}.storage`,
         STUDIO_DB: db, STUDIO_E2E_DRIVE_FIXTURE: DRIVE ? '1' : '0', STUDIO_E2E_EXPENSE_FIXTURE: EXPENSE ? '1' : '0', STUDIO_IMPORT_DIR: path.join(os.tmpdir(), 'lgs-e2e-imports'), OPENAI_API_KEY: '', STUDIO_ENABLE_DEMO_TOOLS: '1', STUDIO_ENABLE_DATASET_FORMULAS: '1', STUDIO_ENABLE_DATASET_RELATIONS: '1', STUDIO_ENABLE_CODE_NODES: '1', STUDIO_ENABLE_BROWSER: '1', STUDIO_CODE_RUNTIME: process.env.E2E_CODE_RUNTIME || 'docker',  // Code mode: E2E_CODE_RUNTIME=subprocess runs code-subprocess.spec.ts
          STUDIO_MCP_STDIO: '1', STUDIO_RUN_TIMEOUT: '5', STUDIO_ALLOW_PRIVATE_CALLBACKS: '1', STUDIO_SMTP_ALLOW_PRIVATE: '1', STUDIO_PUBLIC_URL: `http://127.0.0.1:${UI}`,  // links in e-mail / Teams approvals

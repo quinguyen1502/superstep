@@ -48,6 +48,7 @@ nav:
       - Phiên bản: guide/versions.md
       - Xuất ra Python: guide/python-export.md
       - Tập dữ liệu: guide/datasets.md
+      - Kho lưu trữ: guide/storage.md
   - Chạy:
       - run/index.md
       - Run và trace: run/traces.md

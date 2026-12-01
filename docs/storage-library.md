@@ -49,17 +49,19 @@ sandboxes, and Python/TypeScript exports do not read Storage files.
 
 ## Deployment
 
-Filesystem Storage uses a dedicated persistent directory shared by the API and worker. Compose
-and the published images default to `/data/storage`. For S3-compatible storage select
-`STUDIO_STORAGE_BACKEND=s3` and set `STUDIO_STORAGE_S3_BUCKET` and the connection variables in
-[environment settings](deploy/env-vars.md). A `storage-library/` segment is appended to the
-configured S3 prefix. Use an installation-specific prefix with a shared bucket and a private
-bucket policy. Configure incomplete multipart upload expiration for the bucket.
+### Supported execution scope and bounds
 
-The defaults are 10 MiB per file, 512 MiB and 1,000 files per collection. Pending uploads and
-unswept deletions count toward quota to bound stored bytes. A worker retries file cleanup and
-removes library-owned orphaned files after the grace period. Back up the database together with
-the storage directory or object prefix before relying on recovery. Existing chat attachment
-backup commands handle chat files. Preserve the library location when restoring metadata. A
-backend location change requires retaining the original configuration for reads or moving the
-data with a separately verified procedure. Disabling the preview preserves metadata and bytes.
+- **Supported runs**: Interactive Studio runs (`ui`) and workflow test runs (`test`), including subgraphs running under the child workflow's own collection grant.
+- **Excluded triggers and runtimes**: Public/webhook API triggers (`api`), scheduled runs (`schedule`), Studio/public/channel chat runs (`chat`), demo mode (`STUDIO_DEMO_MODE=true`), unsaved ad-hoc workflow runs, Code sandboxes, and generated Python/TypeScript exports. Unsupported triggers fail explicitly with `STORAGE_TRIGGER_UNAVAILABLE` (demo mode returns `STORAGE_DISABLED`, unsaved workflows return `STORAGE_GRANT_DENIED`, and workflow export returns `STORAGE_EXPORT_UNAVAILABLE`).
+- **Default bounds**: 10 MiB per uploaded file (`STUDIO_STORAGE_MAX_FILE_MB`), 512 MiB and 1,000 files per collection (`STUDIO_STORAGE_MAX_COLLECTION_MB`, `STUDIO_STORAGE_MAX_COLLECTION_FILES`), and 64 KiB of UTF-8 `.txt`/`.csv` content per LLM call (`STUDIO_STORAGE_READ_MAX_KB`). Pending uploads and unswept deletions count toward collection quota to bound stored bytes. A worker retries file cleanup and removes library-owned orphaned files after the grace period.
+
+### Backends, backup, and restore
+
+Filesystem Storage (`STUDIO_STORAGE_BACKEND=fs`) uses a dedicated persistent directory shared by the API and worker (`/data/storage` in Compose and container images). For S3-compatible storage select `STUDIO_STORAGE_BACKEND=s3` and set `STUDIO_STORAGE_S3_BUCKET` and the connection variables in [environment settings](deploy/env-vars.md). A `storage-library/` segment is appended to the configured S3 prefix. Use an installation-specific prefix with a shared bucket, a private bucket policy, and an incomplete multipart upload expiration rule.
+
+Back up database metadata together with the file bytes before relying on recovery (chat attachment backup commands continue to manage only chat files under `STUDIO_ATTACHMENT_STORAGE`, whose keys and lifecycle stay independent):
+
+- **Filesystem (`fs`)**: Back up the database (SQLite file or PostgreSQL `pg_dump`) together with the `STUDIO_STORAGE_FS_PATH` directory. On restore, restore both the database and the `STUDIO_STORAGE_FS_PATH` archive while keeping the exact same `STUDIO_STORAGE_FS_PATH` path.
+- **S3-compatible (`s3`)**: Back up the database together with all objects under `<bucket>/<prefix>/storage-library/`. On restore, restore both the database and those objects under the same `STUDIO_STORAGE_S3_ENDPOINT`, `STUDIO_STORAGE_S3_BUCKET`, and `STUDIO_STORAGE_S3_PREFIX`.
+
+Restoring database metadata alone after the bytes are lost leaves files unreadable (`STORAGE_FILE_NOT_FOUND`). Changing `STUDIO_STORAGE_FS_PATH`, `STUDIO_STORAGE_S3_ENDPOINT`, `STUDIO_STORAGE_S3_BUCKET`, or `STUDIO_STORAGE_S3_PREFIX` without migrating stored records causes reads to fail with `STORAGE_BACKEND_UNAVAILABLE`. Disabling `STUDIO_ENABLE_STORAGE=0` hides the routes and Studio UI while preserving existing database metadata and stored bytes for later re-enablement.

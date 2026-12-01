@@ -78,6 +78,8 @@ Tệp đính kèm chat đi theo nơi lưu của chúng (xem
 thiết lập `STUDIO_ATTACHMENT_*` của instance; tệp được ghi về nơi lưu mà bản ghi
 của nó chỉ tới, rồi `superstep attachments migrate` chuyển chúng đi.
 
+Tệp trong Kho lưu trữ riêng tư (`STUDIO_ENABLE_STORAGE=1`) được sao lưu và khôi phục riêng cùng với cơ sở dữ liệu; xem [sao lưu và khôi phục Kho lưu trữ](../guide/storage.md#backup-and-recovery).
+
 ## Nơi lưu tệp đính kèm
 
 ```bash
