@@ -9,7 +9,7 @@ from ..core import config
 from ..core import permissions as P
 from ..core.errors import CATALOG, AppError
 from ..engine import repo_import
-from ..engine import agents, dataset_nodes, subgraphs
+from ..engine import agents, dataset_nodes, storage_files, subgraphs
 from ..engine.errors import ValidationError
 from ..engine.issues import Issue, issues_of
 from ..engine.limits import cap_event, cap_run, safe_error, size
@@ -189,12 +189,14 @@ class RunService:
                  telemetry: Telemetry | None = None, versions=None, notifier=None, ledger=None, approvals=None,
                  deliveries: Optional[Callable[[], object]] = None, knowledge=None, mcp=None, access=None, policy=None, quota=None, audit=None,
                  tests: Optional[Callable[[], object]] = None, chat: Optional[Callable[[], object]] = None,
-                 jobs: Optional[Callable[[], object]] = None, browser=None, usage=None, budgets=None, dataset_runtime=None, code_environment=None):
+                 jobs: Optional[Callable[[], object]] = None, browser=None, usage=None, budgets=None, dataset_runtime=None,
+                 storage_runtime=None, code_environment=None):
         """credentials: CredentialService (optional; without it, nodes with credential_id fail clearly).
         bus: RunBus for cross-process cancel + event fan-out (in-memory when not given)."""
         self.workflows, self.runs, self.credentials = workflows, runs, credentials
         self.budgets = budgets
         self.dataset_runtime = dataset_runtime
+        self.storage_runtime = storage_runtime
         self.code_environment = code_environment
         self.usage = usage  # RunUsageRepository (optional): per-node model usage rows, written when a run ends
         self.bus = bus or InMemoryRunBus()
@@ -953,6 +955,25 @@ class RunService:
 
         plan.ports.dataset_call = call
 
+    def _bind_storage(self, rid: str, plan: RunPlan, uid: str) -> None:
+        if self.storage_runtime is None or plan.ports is None:
+            return
+        source = plan.source
+        if source == "tool":
+            run = self.runs.get(rid)
+            if run is not None:
+                source = self.top_run(run).source or "ui"
+        demo = config.demo_mode()
+
+        def read(binding: dict, file_id: str) -> dict:
+            effective = binding.get(storage_files.SCOPE) or plan.workflow_id
+            return self.storage_runtime.read(
+                actor=uid, workflow_id=effective, source=source, demo=demo,
+                binding=binding, file_id=file_id,
+            )
+
+        plan.ports.storage_read = read
+
     async def _execute(self, rid, plan, send, listen, uid, otel=None) -> str:
         t0 = time.time(); events: list = []; final = None; status = "ok"; connected = True; bus = self.bus; checkpoint = None
         prev = plan.previous; started = prev.started if prev else t0
@@ -997,6 +1018,7 @@ class RunService:
                 plan.ports.browser=await asyncio.to_thread(bind_browser)
             plan.ports.start_child = self._child_starter(rid, plan, uid)  # workflow tools
             self._bind_dataset(rid, plan, uid)
+            self._bind_storage(rid, plan, uid)
         plan.effects = Effects(rid, plan.attempt, ledger=_RunLedger(self.ledger, rid, plan.fence) if self.ledger is not None else None,
                           guard=self._guard(rid, plan.fence))
 

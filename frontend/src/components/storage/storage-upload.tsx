@@ -3,6 +3,7 @@ import { CloudUpload, Loader2, RotateCcw, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { api } from '@/lib/api'
 import { fileSize, storageAccessLost } from '@/lib/storage'
@@ -10,11 +11,12 @@ import { cn } from '@/lib/utils'
 
 type Upload = { file: File; key: string }
 
-export function StorageUpload({ url, maxBytes, onUploaded, onAccessLost }: {
+export function StorageUpload({ url, maxBytes, onUploaded, onAccessLost, onBusyChange }: {
   url: string
   maxBytes: number
-  onUploaded: () => void
+  onUploaded: (name: string) => void
   onAccessLost: (error: Error) => void
+  onBusyChange?: (busy: boolean) => void
 }) {
   const { t, i18n } = useTranslation()
   const limitHint = useId()
@@ -36,6 +38,7 @@ export function StorageUpload({ url, maxBytes, onUploaded, onAccessLost }: {
     }
     const controller = new AbortController()
     inFlight.current = controller
+    onBusyChange?.(true)
     setProgress({ name: file.name, percent: 0 })
     try {
       await api(url, {
@@ -53,7 +56,7 @@ export function StorageUpload({ url, maxBytes, onUploaded, onAccessLost }: {
       })
       if (!controller.signal.aborted) {
         setNotice(t('storage.uploaded', { name: file.name }))
-        onUploaded()
+        onUploaded(file.name)
       }
     } catch (error) {
       if (controller.signal.aborted) return
@@ -65,7 +68,10 @@ export function StorageUpload({ url, maxBytes, onUploaded, onAccessLost }: {
     } finally {
       if (inFlight.current === controller) {
         inFlight.current = null
-        if (!controller.signal.aborted) setProgress(null)
+        if (!controller.signal.aborted) {
+          setProgress(null)
+          onBusyChange?.(false)
+        }
       }
     }
   }
@@ -80,8 +86,8 @@ export function StorageUpload({ url, maxBytes, onUploaded, onAccessLost }: {
     void uploadFile({ file: files[0], key: Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('') })
   }
 
-  return <div className="space-y-2">
-    <div className={cn('relative grid justify-items-center gap-1 rounded-lg border border-dashed px-3 py-4 text-center focus-within:ring-2 focus-within:ring-ring',
+  return <div className="space-y-3">
+    <div className={cn('relative grid justify-items-center gap-1.5 rounded-lg border border-dashed px-4 py-8 text-center focus-within:ring-2 focus-within:ring-ring',
       dragging ? 'border-primary bg-accent' : 'bg-muted/30')}
       onDragOver={event => {
         if (!event.dataTransfer.types.includes('Files')) return
@@ -97,7 +103,7 @@ export function StorageUpload({ url, maxBytes, onUploaded, onAccessLost }: {
         setDragging(false)
         choose(event.dataTransfer.files)
       }}>
-      <CloudUpload aria-hidden="true" className="size-5 text-muted-foreground" />
+      <CloudUpload aria-hidden="true" className="size-6 text-muted-foreground" />
       <span className="text-sm font-medium">{t('storage.dropFile')}</span>
       <span id={limitHint} className="text-xs text-muted-foreground">{t('storage.uploadLimit', { limit: fileSize(maxBytes, i18n.language) })}</span>
       <Input type="file" aria-label={t('storage.uploadFile')} aria-describedby={limitHint} className="absolute inset-0 size-full cursor-pointer opacity-0 disabled:opacity-0"
@@ -121,4 +127,43 @@ export function StorageUpload({ url, maxBytes, onUploaded, onAccessLost }: {
       </AlertDescription>
     </Alert>}
   </div>
+}
+
+export function StorageUploadDialog({ collectionName, url, maxBytes, onClose, onUploaded, onAccessLost }: {
+  collectionName: string
+  url: string
+  maxBytes: number
+  onClose: () => void
+  onUploaded: (name: string) => void
+  onAccessLost: (error: Error) => void
+}) {
+  const { t } = useTranslation()
+  const [busy, setBusy] = useState(false)
+
+  return <Dialog open onOpenChange={open => { if (!open && !busy) onClose() }}>
+    <DialogContent showCloseButton={!busy} className="flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-md">
+      <DialogHeader>
+        <DialogTitle>{t('storage.uploadFile')}</DialogTitle>
+        <DialogDescription>{t('storage.uploadDialogDescription', { name: collectionName })}</DialogDescription>
+      </DialogHeader>
+      <DialogBody>
+        <StorageUpload
+          url={url}
+          maxBytes={maxBytes}
+          onBusyChange={setBusy}
+          onAccessLost={error => {
+            setBusy(false)
+            onAccessLost(error)
+          }}
+          onUploaded={name => {
+            onUploaded(name)
+            onClose()
+          }}
+        />
+      </DialogBody>
+      <DialogFooter>
+        <Button type="button" variant="outline" disabled={busy} onClick={onClose}>{t('common.close')}</Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>
 }

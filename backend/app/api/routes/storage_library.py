@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Header, Query, Request
 from starlette.concurrency import run_in_threadpool
 from ...core.errors import AppError
 from ...schemas.storage_library import CollectionCreate
-from ..deps import current_user, storage_service
+from ..deps import current_user, storage_runtime_service, storage_service
 from ..file_download import file_download
 
 router = APIRouter(prefix="/api/storage/collections", tags=["storage"])
@@ -57,6 +57,11 @@ async def upload_file(collection_id: str, request: Request,
                                        request.headers.get("content-type", ""), payload, idempotency_key)
 
 
+@router.get("/{collection_id}/files/{file_id}")
+def file_detail(collection_id: str, file_id: str, user=Depends(current_user), svc=Depends(storage_service)):
+    return svc.get_file(user["id"], collection_id, file_id)
+
+
 @router.get("/{collection_id}/files/{file_id}/download")
 def download_file(collection_id: str, file_id: str, user=Depends(current_user), svc=Depends(storage_service)):
     row, chunks = svc.download(user["id"], collection_id, file_id)
@@ -66,3 +71,26 @@ def download_file(collection_id: str, file_id: str, user=Depends(current_user), 
 @router.delete("/{collection_id}/files/{file_id}")
 def delete_file(collection_id: str, file_id: str, user=Depends(current_user), svc=Depends(storage_service)):
     return svc.delete_file(user["id"], collection_id, file_id)
+
+
+@router.get("/{collection_id}/access")
+def collection_access(collection_id: str, user=Depends(current_user), svc=Depends(storage_runtime_service)):
+    return svc.list_access(user["id"], collection_id)
+
+
+@router.get("/{collection_id}/access/grants/{workflow_id}")
+def collection_grant_status(collection_id: str, workflow_id: str,
+                            user=Depends(current_user), svc=Depends(storage_runtime_service)):
+    return svc.grant_status(user["id"], collection_id, workflow_id)
+
+
+@router.put("/{collection_id}/access/grants/{workflow_id}")
+def grant_collection(collection_id: str, workflow_id: str,
+                     user=Depends(current_user), svc=Depends(storage_runtime_service)):
+    return svc.grant(user["id"], collection_id, workflow_id)
+
+
+@router.delete("/{collection_id}/access/grants/{workflow_id}")
+def revoke_collection_grant(collection_id: str, workflow_id: str,
+                            user=Depends(current_user), svc=Depends(storage_runtime_service)):
+    return svc.revoke_grant(user["id"], collection_id, workflow_id)

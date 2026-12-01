@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Any, Dict, List
 from ..core import config
 from ..core.errors import AppError
-from . import agents, approval_policy, attachments, handoffs, code_languages, code_runtime, dataset_nodes, deadlines, decisions, emails, foreach, model_policy, browser_recipes
+from . import agents, approval_policy, attachments, handoffs, code_languages, code_runtime, dataset_nodes, deadlines, decisions, emails, foreach, model_policy, browser_recipes, storage_files
 from .issues import Issue, at_node
 from .node_policy import errors as policy_errors
 from .templating import ref_errors, refs
@@ -157,7 +157,7 @@ def validate(wf: Dict[str, Any], *, code_environment: code_runtime.CodeEnvironme
         if t == "decision": errs += decisions.errors(nid, d, schema)
         if t == "agent": errs += agents.errors(nid, d, schema) + handoffs.errors(nid, d, types)
         if t in ("llm", "agent"): errs += attachments.errors(nid, d, schema)
-        if t == "llm": errs += model_policy.errors(nid, d)
+        if t == "llm": errs += model_policy.errors(nid, d) + storage_files.errors(nid, d, schema)
         if t == "email": errs += emails.errors(nid, d, schema)
         if t == "human" or (t == "agent" and agents.needs_approval(d)): errs += deadlines.errors(nid, d, config.wait_ttl()) + approval_policy.errors(nid, d)
         if t == "human" and d.get("answered_by") not in (None, "visitor", "reviewer"):

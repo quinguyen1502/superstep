@@ -94,6 +94,9 @@ class StorageService:
         return {"items": [file_meta(row) for row in rows[:limit]],
                 "next_offset": offset + limit if len(rows) > limit else None}
 
+    def get_file(self, uid: str, collection_id: str, file_id: str) -> dict:
+        return file_meta(self._file(uid, collection_id, file_id))
+
     def prepare_upload(self, uid: str, collection_id: str) -> None:
         self._collection(uid, collection_id, write=True)
 
