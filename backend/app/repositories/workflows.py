@@ -3,6 +3,7 @@ from sqlalchemy import delete, select, update
 from ..models import Workflow
 from ..models.database import Database
 from ..models.dataset_access import DatasetWorkflowGrant
+from ..models.storage_library import StorageWorkflowGrant
 
 
 class WorkflowRepository:
@@ -57,6 +58,7 @@ class WorkflowRepository:
     def delete(self, wid: str) -> None:
         with self.db.session() as s:
             s.execute(delete(DatasetWorkflowGrant).where(DatasetWorkflowGrant.workflow_id == wid))
+            s.execute(delete(StorageWorkflowGrant).where(StorageWorkflowGrant.workflow_id == wid))
             s.execute(delete(Workflow).where(Workflow.id == wid)); s.commit()
 
     def exists(self, wid: str) -> bool:

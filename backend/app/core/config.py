@@ -134,6 +134,10 @@ def storage_max_collection_files() -> int:
     return max(1, _int("STUDIO_STORAGE_MAX_COLLECTION_FILES", 1000))
 
 
+def storage_read_max_kb() -> int:
+    return max(1, _int("STUDIO_STORAGE_READ_MAX_KB", 64))
+
+
 def dataset_formulas_enabled() -> bool: return os.environ.get("STUDIO_ENABLE_DATASET_FORMULAS") == "1"
 def dataset_relations_enabled() -> bool: return os.environ.get("STUDIO_ENABLE_DATASET_RELATIONS") == "1"
 def dataset_receipt_days() -> int: return max(1, _int("STUDIO_DATASET_RECEIPT_DAYS", 30))

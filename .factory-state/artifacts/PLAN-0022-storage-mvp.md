@@ -27,7 +27,7 @@ Complete the private upload, picker and workflow read loop. Deliver one verifiab
 | --- | --- | --- |
 | [TASK-0382](../tasks/done/TASK-0382-storage-foundation.md) | Private Storage collections and file API | Accepted MVP scope |
 | [TASK-0383](../tasks/done/TASK-0383-storage-studio.md) | Storage library in Studio | TASK-0382 |
-| [TASK-0384](../tasks/todo/TASK-0384-storage-workflow-read.md) | Read Storage files in workflows | TASK-0383 |
+| [TASK-0384](../tasks/done/TASK-0384-storage-workflow-read.md) | Read Storage files in workflows | TASK-0383 |
 | [TASK-0385](../tasks/todo/TASK-0385-storage-mvp-acceptance.md) | Accept the Storage MVP | TASK-0384 |
 
 ## Sequence

@@ -33,7 +33,7 @@ Use representative file collections and disposable deployments. Preserve the exi
 
 ## Dependencies
 
-- [TASK-0384](TASK-0384-storage-workflow-read.md)
+- [TASK-0384](../done/TASK-0384-storage-workflow-read.md)
 
 ## Acceptance Criteria
 

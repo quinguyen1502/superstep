@@ -67,6 +67,7 @@ from ..services.public_chat_service import PublicChatService
 from ..services.chat_attachment_service import ChatAttachmentService
 from ..services.attachment_files import AttachmentFiles
 from ..services.storage_library import StorageService
+from ..services.storage_runtime import StorageRuntimeService
 from ..repositories.storage_library import StorageRepository
 from ..services.browser_artifact_service import BrowserArtifactService
 from ..repositories.browser_artifacts import BrowserArtifactRepository
@@ -185,6 +186,10 @@ def storage_service() -> StorageService:
     return StorageService(StorageRepository(get_db()), access_service())
 
 
+def storage_runtime_service() -> StorageRuntimeService:
+    return StorageRuntimeService(storage_service(), audit_service())
+
+
 def attachment_migration():
     """Moving files between backends; used by the admin route and `app.admin_cmd`."""
     from ..services.attachment_migration import AttachmentMigration
@@ -256,7 +261,8 @@ def workflow_service() -> WorkflowService:
                                           teams=TeamRepository(db), audit=audit_service(), tests=WorkflowTestRepository(db),
                                           chat_triggers=ChatTriggerRepository(db), chat_sessions=ChatSessionRepository(db),
                                           jobs=get_job_queue(), export_resources=mcp_service().check_export,
-                                          dataset_runtime=dataset_runtime_service(), code_environment=code_environment_service().resolve)
+                                          dataset_runtime=dataset_runtime_service(), storage_runtime=storage_runtime_service(),
+                                          code_environment=code_environment_service().resolve)
 
 def template_service() -> TemplateService:
     return TemplateService(TemplateRepository(get_db()), workflow_service(), access_service(), tests=workflow_test_service)
@@ -346,7 +352,7 @@ def run_service() -> RunService:
                       policy=policy_service(), quota=get_counter(), audit=audit_service(), tests=workflow_test_service, chat=chat_run_service,
                       jobs=get_job_queue,browser=browser_session_service() if config.browser_runtime_enabled() else None,
                       usage=RunUsageRepository(db), budgets=usage_budget_service(), dataset_runtime=dataset_runtime_service(),
-                      code_environment=code_environment_service().resolve)
+                      storage_runtime=storage_runtime_service(), code_environment=code_environment_service().resolve)
 
 def langsmith_service() -> LangSmithService:
     db = get_db(); return LangSmithService(SettingsRepository(db), access_service(), WorkflowTestRepository(db), WorkflowRepository(db),

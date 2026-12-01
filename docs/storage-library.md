@@ -21,9 +21,31 @@ create collections and modify files within collections they can access.
   CSRF header for cookie-based writes. An optional `Idempotency-Key` identifies one upload within
   the current user's collection. Retrying the same key and payload returns the same file ID once
   ready. A changed payload or an upload still in progress returns a conflict.
+- `GET /{collection_id}/files/{file_id}` returns metadata for one ready file.
 - `GET /{collection_id}/files/{file_id}/download` streams a private attachment after authorization.
   Use `DELETE /{collection_id}/files/{file_id}` to remove it. File and collection identifiers are
   opaque. Failed upload attempts and files marked for deletion stay out of listing and download.
+
+## Workflow read grants and LLM steps
+
+Workflows do not read Storage collections implicitly. A collection manager grants read access to an
+in-scope saved workflow before an LLM node can consume files from it:
+
+- Personal collections may only be granted to workflows owned by the same user.
+- Team collections may only be granted to workflows owned by a current member of that team and
+  shared with that team.
+- `GET /{collection_id}/access` lists current workflow grants and eligible workflows.
+- `GET /{collection_id}/access/grants/{workflow_id}` checks grant and scope status for a workflow.
+- `PUT /{collection_id}/access/grants/{workflow_id}` grants read access; `DELETE` revokes it.
+
+An LLM node configures `storage_file` with `collection_id` and either a selected `file_id`
+(`source: "file"`) or a string workflow state field (`source: "input"`, `field`). During an
+interactive Studio run (`ui`) or workflow test run (`test`), the runtime re-checks the actor's
+collection and workflow access, the workflow grant, and scope alignment before streaming up to
+`STUDIO_STORAGE_READ_MAX_KB` KiB (default `64`) of UTF-8 `.txt` or `.csv` content straight into
+the model call. File contents stay transient to the model boundary and are not persisted to run
+state, checkpoints, or traces. Public triggers, automated schedules, chat runs, demo mode, Code
+sandboxes, and Python/TypeScript exports do not read Storage files.
 
 ## Deployment
 

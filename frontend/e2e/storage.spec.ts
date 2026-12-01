@@ -6,7 +6,7 @@ import vi from '../src/locales/vi.json' with { type: 'json' }
 const collections = '/api/storage/collections'
 const contents = 'name,priority\nFixture,high\n'
 
-test('creates a collection, recovers an upload, downloads it and confirms deletion', async ({ page }, testInfo) => {
+test('creates a collection, recovers an upload, previews and switches layout, downloads and confirms deletion', async ({ page }, testInfo) => {
   await page.addInitScript(() => localStorage.setItem('lang', 'en'))
   await page.goto('/login')
   await signIn(page, 'admin@example.com', 'admin123')
@@ -38,14 +38,16 @@ test('creates a collection, recovers an upload, downloads it and confirms deleti
     } else await route.continue()
   })
 
-  const picker = page.getByRole('button', { name: 'Upload file', exact: true })
+  await page.getByRole('button', { name: 'Upload file' }).first().click()
+  const uploadDialog = page.getByRole('dialog', { name: 'Upload file' })
+  const picker = uploadDialog.getByLabel('Upload file')
   await picker.focus()
   await expect(picker).toBeFocused()
   const chooser = page.waitForEvent('filechooser')
   await picker.press('Enter')
   await (await chooser).setFiles({ name: filename, mimeType: 'text/csv', buffer: Buffer.from(contents) })
   try {
-    await expect(page.getByRole('status').filter({ hasText: /Uploading|Preparing/ })).toBeVisible()
+    await expect(uploadDialog.getByRole('status').filter({ hasText: /Uploading|Preparing/ })).toBeVisible()
     await expect(page.getByRole('table')).toHaveCount(0)
     await expect(picker).toBeDisabled()
     await expect(picker).toHaveCSS('opacity', '0')
@@ -55,13 +57,33 @@ test('creates a collection, recovers an upload, downloads it and confirms deleti
   } finally {
     allowFailure()
   }
-  await expect(page.getByRole('alert')).toContainText('File storage is temporarily unavailable')
-  await page.getByRole('button', { name: 'Retry' }).press('Enter')
+  await expect(uploadDialog.getByRole('alert')).toContainText('File storage is temporarily unavailable')
+  await uploadDialog.getByRole('button', { name: 'Retry' }).press('Enter')
+  await expect(uploadDialog).toHaveCount(0)
   await expect(page.getByRole('row').filter({ hasText: filename })).toBeVisible()
   expect(keys).toHaveLength(2)
   expect(keys[0]).toBeTruthy()
   expect(keys[0]).toBe(keys[1])
   await expect(page.getByText('1 / 1000 files')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Collection actions' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Delete collection' })).toBeDisabled()
+  await expect(page.getByText('Remove all files before deleting this collection.')).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  await page.getByRole('button', { name: 'Grid' }).click()
+  await expect(page.getByRole('table')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: filename, exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'List' }).click()
+  await expect(page.getByRole('row').filter({ hasText: filename })).toBeVisible()
+
+  await page.getByRole('button', { name: `Preview ${filename}` }).click()
+  const preview = page.getByRole('dialog', { name: filename })
+  await expect(preview.getByRole('cell', { name: 'Fixture' })).toBeVisible()
+  await preview.getByRole('button', { name: 'Raw' }).click()
+  await expect(preview.locator('pre')).toContainText('name,priority')
+  await preview.getByRole('button', { name: 'Close' }).first().click()
+  await expect(preview).toHaveCount(0)
 
   const search = page.getByRole('searchbox')
   await search.fill('missing')
@@ -86,7 +108,8 @@ test('creates a collection, recovers an upload, downloads it and confirms deleti
   await confirmFile.press('Enter')
   await expect(page.getByText('No files yet')).toBeVisible()
 
-  await page.getByRole('button', { name: 'Delete collection' }).click()
+  await page.getByRole('button', { name: 'Collection actions' }).click()
+  await page.getByRole('menuitem', { name: 'Delete collection' }).click()
   const collectionDialog = page.getByRole('alertdialog', { name: 'Delete collection' })
   const confirmCollection = collectionDialog.getByRole('button', { name: 'Delete', exact: true })
   await expect(confirmCollection).toBeDisabled()
@@ -124,13 +147,16 @@ test('drops a file in a team collection and removes stale metadata after members
   await create.getByRole('button', { name: 'Create collection' }).click()
   await expect(page.getByRole('heading', { name })).toBeVisible()
 
+  await page.getByRole('button', { name: 'Upload file' }).first().click()
+  const uploadDialog = page.getByRole('dialog', { name: 'Upload file' })
   const filename = 'meeting notes.csv'
   const transfer = await page.evaluateHandle(([data, name]) => {
     const transfer = new DataTransfer()
     transfer.items.add(new File([data], name, { type: 'text/csv' }))
     return transfer
   }, [contents, filename])
-  await page.getByText('Drop a file here or browse').dispatchEvent('drop', { dataTransfer: transfer })
+  await uploadDialog.getByText('Drop a file here or browse').dispatchEvent('drop', { dataTransfer: transfer })
+  await expect(uploadDialog).toHaveCount(0)
   await expect(page.getByRole('row').filter({ hasText: filename })).toBeVisible()
 
   const viewerContext = await browser.newContext({ baseURL: testInfo.project.use.baseURL, viewport: { width: 390, height: 844 } })
@@ -151,10 +177,11 @@ test('drops a file in a team collection and removes stale metadata after members
     expect(logoBounds.y - headerBounds.y).toBeGreaterThanOrEqual(8)
     expect(headerBounds.y + headerBounds.height - navBounds.y - navBounds.height).toBeGreaterThanOrEqual(8)
     await expect(viewer.getByText(vi.storage.readOnly)).toBeVisible()
+    await expect(viewer.getByRole('button', { name: vi.storage.previewNamed.replace('{{name}}', filename) })).toBeEnabled()
     await expect(viewer.getByRole('button', { name: vi.storage.downloadNamed.replace('{{name}}', filename) })).toBeEnabled()
     await expect(viewer.getByRole('button', { name: vi.storage.createCollection })).toHaveCount(0)
     await expect(viewer.getByRole('button', { name: vi.storage.deleteNamed.replace('{{name}}', filename) })).toHaveCount(0)
-    await expect(viewer.getByLabel(vi.storage.uploadFile)).toHaveCount(0)
+    await expect(viewer.getByRole('button', { name: vi.storage.uploadFile })).toHaveCount(0)
     expect(await viewer.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
     const path = testInfo.outputPath('storage-reader-vi-dark-mobile.png')
     await viewer.screenshot({ path, animations: 'disabled' })

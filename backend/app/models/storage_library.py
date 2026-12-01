@@ -43,3 +43,12 @@ class StorageFile(Base):
     location: Mapped[str]
     status: Mapped[str]
     created: Mapped[float]
+
+
+class StorageWorkflowGrant(Base):
+    __tablename__ = "storage_workflow_grants"
+    __table_args__ = (Index("ix_storage_grants_workflow", "workflow_id"),)
+
+    collection_id: Mapped[str] = mapped_column(ForeignKey("storage_collections.id", ondelete="CASCADE"), primary_key=True)
+    workflow_id: Mapped[str] = mapped_column(ForeignKey("workflows.id", ondelete="CASCADE"), primary_key=True)
+    created: Mapped[float]

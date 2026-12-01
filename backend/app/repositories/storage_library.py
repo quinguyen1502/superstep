@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
-from ..models import StorageCollection, StorageFile, TeamMember
+from ..models import StorageCollection, StorageFile, StorageWorkflowGrant, TeamMember, Workflow
 from ..models.database import Database
 
 
@@ -14,6 +14,7 @@ def visible_to(uid: str):
 def delete_storage_collections(session, predicate) -> None:
     """Explicit cascade for SQLite. The worker later sweeps unreferenced bytes."""
     ids = select(StorageCollection.id).where(predicate)
+    session.execute(delete(StorageWorkflowGrant).where(StorageWorkflowGrant.collection_id.in_(ids)))
     session.execute(delete(StorageFile).where(StorageFile.collection_id.in_(ids)))
     session.execute(delete(StorageCollection).where(predicate))
 
@@ -56,8 +57,48 @@ class StorageRepository:
                 return False
             has_files = select(StorageFile.id).where(StorageFile.collection_id == collection_id).exists()
             removed = session.execute(delete(StorageCollection).where(*scope, ~has_files)).rowcount
+            if removed:
+                session.execute(delete(StorageWorkflowGrant).where(StorageWorkflowGrant.collection_id == collection_id))
             session.commit()
             return bool(removed)
+
+    def grants(self, collection_id: str) -> list[tuple[StorageWorkflowGrant, str | None]]:
+        with self.db.session() as session:
+            return list(session.execute(
+                select(StorageWorkflowGrant, Workflow.name)
+                .outerjoin(Workflow, Workflow.id == StorageWorkflowGrant.workflow_id)
+                .where(StorageWorkflowGrant.collection_id == collection_id)
+                .order_by(StorageWorkflowGrant.created.desc(), StorageWorkflowGrant.workflow_id)
+            ))
+
+    def grant(self, collection_id: str, workflow_id: str) -> StorageWorkflowGrant | None:
+        with self.db.session() as session:
+            return session.get(StorageWorkflowGrant, (collection_id, workflow_id))
+
+    def set_grant(self, uid: str, collection_id: str, grant: StorageWorkflowGrant) -> bool:
+        with self.db.session() as session:
+            locked = session.execute(update(StorageCollection).where(
+                StorageCollection.id == collection_id, visible_to(uid),
+            ).values(name_key=StorageCollection.name_key))
+            if not locked.rowcount:
+                return False
+            session.merge(grant)
+            session.commit()
+            return True
+
+    def revoke_grant(self, uid: str, collection_id: str, workflow_id: str) -> bool:
+        with self.db.session() as session:
+            locked = session.execute(update(StorageCollection).where(
+                StorageCollection.id == collection_id, visible_to(uid),
+            ).values(name_key=StorageCollection.name_key))
+            if not locked.rowcount:
+                return False
+            session.execute(delete(StorageWorkflowGrant).where(
+                StorageWorkflowGrant.collection_id == collection_id,
+                StorageWorkflowGrant.workflow_id == workflow_id,
+            ))
+            session.commit()
+            return True
 
     def usage(self, collection_id: str) -> tuple[int, int]:
         with self.db.session() as session:

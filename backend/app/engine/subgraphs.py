@@ -16,6 +16,7 @@ from __future__ import annotations
 import copy
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from .dataset_nodes import SCOPE as DATASET_SCOPE
+from .storage_files import SCOPE as STORAGE_SCOPE, binding_of as storage_binding_of
 from .errors import ValidationError
 from .issues import Issue
 
@@ -141,6 +142,7 @@ def _expand_once(wf: Dict[str, Any], load: Loader, errs: List[str]) -> Dict[str,
             if i == start or i in ends: continue
             d = dict(n.get("data") or {}); d["label"] = f"{label} › {d.get('label') or i}"
             if n.get("type") in {"dataset", "agent", "agent_tool"}: d[DATASET_SCOPE] = ref
+            if n.get("type") == "llm" and storage_binding_of(d) is not None: d[STORAGE_SCOPE] = ref
             if isinstance(d.get("handoffs"), list):  # hand-off targets stay inside the subgraph
                 d["handoffs"] = [{**h, "target": pid(h["target"])} if isinstance(h, dict) and h.get("target") in cn else h for h in d["handoffs"]]
             nodes.append({**n, "id": pid(i), "data": d})
