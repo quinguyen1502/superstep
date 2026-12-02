@@ -25,6 +25,14 @@ Projects can extend the defaults in ``.factory-state/hygiene.yaml``::
       - "third_party/*"
     allowed_terms:              # proper names that keep their diacritics
       - "Example Name"
+    max_file_lines: 600         # optional line-count limit; omit to disable
+    max_file_lines_skip_paths:  # files exempt from max_file_lines
+      - "generated/*"
+    forbidden_patterns:         # optional project-defined regex guards
+      - pattern: "process\\.cwd\\("
+        message: "resolve paths from configured root instead of cwd"
+        paths: ["apps/*"]
+        exclude_paths: ["apps/cli/*"]
 
 Patterns are matched with :func:`fnmatch.fnmatchcase` against the
 POSIX path relative to the project root; ``*`` also crosses ``/``.
@@ -214,11 +222,71 @@ _MAX_HITS_PER_FILE = 3
 
 
 @dataclass
+class ForbiddenPatternRule:
+    pattern: str
+    message: str
+    paths: List[str] = field(default_factory=list)
+    exclude_paths: List[str] = field(default_factory=list)
+    compiled: Optional["re.Pattern[str]"] = field(default=None, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        if self.compiled is None:
+            try:
+                self.compiled = re.compile(self.pattern)
+            except re.error as exc:
+                raise ValueError(f"invalid forbidden_patterns regex: {exc}") from exc
+
+
+def _normalize_string_list(raw: object, label: str, *, strip_only: bool = False) -> List[str]:
+    if raw is None:
+        return []
+    if not isinstance(raw, list) or not all(isinstance(item, str) for item in raw):
+        raise ValueError(f"{HYGIENE_CONFIG_PATH}: {label} must be a list of strings")
+    if strip_only:
+        return [item.strip() for item in raw if item.strip()]
+    return [_normalize_pattern(item) for item in raw]
+
+
+def _parse_forbidden_rule(index: int, entry: object) -> ForbiddenPatternRule:
+    prefix = f"forbidden_patterns[{index}]"
+    if not isinstance(entry, dict):
+        raise ValueError(f"{HYGIENE_CONFIG_PATH}: {prefix} must be a mapping")
+    allowed = {"pattern", "message", "paths", "exclude_paths"}
+    unknown = sorted(set(entry) - allowed)
+    if unknown:
+        raise ValueError(
+            f"{HYGIENE_CONFIG_PATH}: {prefix} has unknown keys: {', '.join(unknown)}"
+        )
+    pattern = entry.get("pattern")
+    if not isinstance(pattern, str) or not pattern:
+        raise ValueError(f"{HYGIENE_CONFIG_PATH}: {prefix}.pattern must be a non-empty string")
+    message = entry.get("message")
+    if not isinstance(message, str) or not message.strip():
+        raise ValueError(f"{HYGIENE_CONFIG_PATH}: {prefix}.message must be a non-empty string")
+    paths = _normalize_string_list(entry.get("paths"), f"{prefix}.paths")
+    exclude_paths = _normalize_string_list(entry.get("exclude_paths"), f"{prefix}.exclude_paths")
+    try:
+        compiled = re.compile(pattern)
+    except re.error as exc:
+        raise ValueError(f"{HYGIENE_CONFIG_PATH}: {prefix} has invalid regex: {exc}") from exc
+    return ForbiddenPatternRule(
+        pattern=pattern,
+        message=message.strip(),
+        paths=paths,
+        exclude_paths=exclude_paths,
+        compiled=compiled,
+    )
+
+
+@dataclass
 class HygieneConfig:
     i18n_paths: List[str] = field(default_factory=list)
     artifact_reference_paths: List[str] = field(default_factory=list)
     skip_paths: List[str] = field(default_factory=list)
     allowed_terms: List[str] = field(default_factory=list)
+    max_file_lines: Optional[int] = None
+    max_file_lines_skip_paths: List[str] = field(default_factory=list)
+    forbidden_patterns: List[ForbiddenPatternRule] = field(default_factory=list)
 
     @classmethod
     def load(cls, project_dir: Path) -> "HygieneConfig":
@@ -231,22 +299,47 @@ class HygieneConfig:
             raise ValueError(f"invalid {HYGIENE_CONFIG_PATH}: {exc}") from exc
         if not isinstance(data, dict):
             raise ValueError(f"{HYGIENE_CONFIG_PATH} must be a YAML mapping")
-        known = {"i18n_paths", "artifact_reference_paths", "skip_paths", "allowed_terms"}
+        list_keys = {
+            "i18n_paths",
+            "artifact_reference_paths",
+            "skip_paths",
+            "allowed_terms",
+            "max_file_lines_skip_paths",
+        }
+        known = list_keys | {"max_file_lines", "forbidden_patterns"}
         unknown = sorted(set(data) - known)
         if unknown:
             raise ValueError(
                 f"{HYGIENE_CONFIG_PATH} has unknown keys: {', '.join(unknown)}"
             )
-        values: Dict[str, List[str]] = {}
-        for key in known:
-            raw = data.get(key) or []
-            if not isinstance(raw, list) or not all(isinstance(item, str) for item in raw):
-                raise ValueError(f"{HYGIENE_CONFIG_PATH}: {key} must be a list of strings")
-            if key == "allowed_terms":
-                values[key] = [item.strip() for item in raw if item.strip()]
-            else:
-                values[key] = [_normalize_pattern(item) for item in raw]
-        return cls(**values)
+        list_values: Dict[str, List[str]] = {}
+        for key in list_keys:
+            list_values[key] = _normalize_string_list(
+                data.get(key),
+                key,
+                strip_only=(key == "allowed_terms"),
+            )
+        raw_limit = data.get("max_file_lines")
+        max_file_lines: Optional[int] = None
+        if raw_limit is not None:
+            if isinstance(raw_limit, bool) or not isinstance(raw_limit, int) or raw_limit <= 0:
+                raise ValueError(
+                    f"{HYGIENE_CONFIG_PATH}: max_file_lines must be a positive integer"
+                )
+            max_file_lines = raw_limit
+        raw_rules = data.get("forbidden_patterns")
+        forbidden_patterns: List[ForbiddenPatternRule] = []
+        if raw_rules is not None:
+            if not isinstance(raw_rules, list):
+                raise ValueError(f"{HYGIENE_CONFIG_PATH}: forbidden_patterns must be a list")
+            forbidden_patterns = [
+                _parse_forbidden_rule(index, entry) for index, entry in enumerate(raw_rules)
+            ]
+        return cls(
+            max_file_lines=max_file_lines,
+            forbidden_patterns=forbidden_patterns,
+            **list_values,
+        )
 
 
 def _normalize_pattern(pattern: str) -> str:
@@ -437,10 +530,13 @@ def hygiene_problems(
     artifacts: bool = True,
     language: bool = True,
     pull_request: bool = True,
+    line_limits: bool = True,
+    patterns: bool = True,
 ) -> Tuple[List[str], List[str]]:
-    """Artifact-isolation and language errors for ``project_dir``.
+    """Repository hygiene errors for ``project_dir``.
 
-    ``pull_request`` also checks the PR title and body when
+    Checks artifact isolation, English-only text, optional ``max_file_lines``
+    and ``forbidden_patterns`` project rules, and PR title/body when
     ``GITHUB_EVENT_PATH`` points at a pull request event.
     """
     errors: List[str] = []
@@ -453,18 +549,36 @@ def hygiene_problems(
     for relpath in project_files(project_dir):
         if _matches_any(relpath, config.skip_paths):
             continue
+        is_factory = is_factory_surface(relpath)
+        is_i18n = is_i18n_path(relpath) or _matches_any(relpath, config.i18n_paths)
         check_refs = (
             artifacts
-            and not is_factory_surface(relpath)
+            and not is_factory
             and not _matches_any(relpath, config.artifact_reference_paths)
         )
         check_language = (
             language
-            and not is_i18n_path(relpath)
+            and not is_i18n
             and not is_language_exempt(relpath)
-            and not _matches_any(relpath, config.i18n_paths)
         )
-        if not (check_refs or check_language):
+        check_line_limit = (
+            line_limits
+            and config.max_file_lines is not None
+            and not is_factory
+            and not is_i18n
+            and not _matches_any(relpath, config.max_file_lines_skip_paths)
+        )
+        active_rules = (
+            [
+                rule
+                for rule in config.forbidden_patterns
+                if (not rule.paths or _matches_any(relpath, rule.paths))
+                and not _matches_any(relpath, rule.exclude_paths)
+            ]
+            if patterns and config.forbidden_patterns and not is_factory
+            else []
+        )
+        if not (check_refs or check_language or check_line_limit or active_rules):
             continue
         text = _read_text(project_dir / relpath)
         if text is None:
@@ -484,15 +598,39 @@ def hygiene_problems(
                     )
                 )
         if check_language:
-            lines = vietnamese_lines(text, terms)
-            if lines:
+            vi_lines = vietnamese_lines(text, terms)
+            if vi_lines:
                 errors.append(
                     _format_hits(
                         relpath,
-                        [(number, repr(_snippet(line))) for number, line in lines],
+                        [(number, repr(_snippet(line))) for number, line in vi_lines],
                         "Vietnamese text outside i18n surfaces (write it in English)",
                     )
                 )
+        if check_line_limit or active_rules:
+            text_lines = text.splitlines()
+            if check_line_limit and config.max_file_lines is not None:
+                line_count = len(text_lines)
+                if line_count > config.max_file_lines:
+                    errors.append(
+                        f"file exceeds max_file_lines ({line_count} > {config.max_file_lines}): "
+                        f"{relpath}"
+                    )
+            for rule in active_rules:
+                compiled = rule.compiled or re.compile(rule.pattern)
+                matches = [
+                    (number, repr(_snippet(line)))
+                    for number, line in enumerate(text_lines, start=1)
+                    if compiled.search(line)
+                ]
+                if matches:
+                    errors.append(
+                        _format_hits(
+                            relpath,
+                            matches,
+                            f"forbidden pattern ({rule.message})",
+                        )
+                    )
     if pull_request:
         errors.extend(github_event_pr_problems())
     return errors, warnings

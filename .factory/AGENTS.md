@@ -59,7 +59,8 @@ Each task must have enough context for the next agent to continue without relyin
 
 ## Branch And Review Flow
 
-- Each implementation task must start from the project integration branch, normally `develop` unless project standards define a different branch.
+- Use `integration_branch` in the project's `.factory-state/factory.yaml` for task branches and set it explicitly as the base when opening task PRs. Verify the base of an existing PR after a repository default-branch change.
+- If the project config declares a `production_branch`, follow [the production release workflow](workflows/production-release-workflow.md) when updating it.
 - Each task must be implemented on its own tool-neutral task branch, normally named `factory/task-<id>-<short-name>`.
 - Artifact IDs must be allocated after `git fetch --all --prune` and against every ref, not the integration branch alone (`factory ids next <TYPE> --all-refs`), because an ID is free only when no branch holds it and unmerged sibling branches hold IDs for days.
 - Immediately before any push that adds artifacts, re-run `factory ids next <TYPE> --all-refs` and confirm it still returns the number taken; `factory ids check --ref origin/<integration-branch>` is the gate for whether the branch can land. On a collision, renumber the unmerged side before pushing.

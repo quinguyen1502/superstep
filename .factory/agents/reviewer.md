@@ -5,6 +5,7 @@
 - Review implementation against requirements, design artifacts, architecture, standards, and task scope.
 - Identify defects, regressions, maintainability risks, missing validation, and artifact gaps.
 - Run the comment checks in `docs/conventions.md` against every comment the diff adds or deletes.
+- Run the code structure and architecture checks in `docs/conventions.md` against the diff: module cohesion and size, reuse of shared primitives, runtime and dependency boundaries, CWD-independent paths, sibling surface consistency, and registry synchronization.
 - Keep findings specific, actionable, and traceable.
 - Decide whether work can proceed to QA or must return to development.
 

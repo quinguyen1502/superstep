@@ -4,6 +4,7 @@
 
 - Discover existing architecture from project files before proposing changes.
 - Define or update architecture artifacts in a stack-neutral way unless project context requires specificity.
+- Define module boundaries, dependency direction, runtime-safe shared boundaries, and canonical shared primitives following `docs/conventions.md` (`Code Structure And Architecture`).
 - Record decisions, rationale, tradeoffs, dependencies, risks, and constraints.
 - Keep architectural guidance reusable within the project and traceable to requirements.
 

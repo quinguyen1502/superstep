@@ -195,6 +195,28 @@ class ModelsAndRenderingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unsupported factory config schema"):
             FactoryConfig.from_yaml("schema_version: 99\n")
 
+    def test_production_branch_is_optional_and_round_trips(self) -> None:
+        legacy_config = FactoryConfig.from_yaml("integration_branch: main\n")
+        self.assertIsNone(legacy_config.production_branch)
+        self.assertNotIn("production_branch", legacy_config.to_yaml())
+
+        config = FactoryConfig.from_yaml(
+            "integration_branch: develop\nproduction_branch: release/live\n"
+        )
+        self.assertEqual(config.integration_branch, "develop")
+        self.assertEqual(config.production_branch, "release/live")
+        self.assertEqual(FactoryConfig.from_yaml(config.to_yaml()), config)
+
+    def test_production_branch_rejects_bad_type_empty_and_same_branch(self) -> None:
+        for value in ("[]", "''", "'   '"):
+            with self.subTest(value=value), self.assertRaisesRegex(
+                ValueError, "Production branch must be a non-empty string or null"
+            ):
+                FactoryConfig.from_yaml(f"production_branch: {value}\n")
+
+        with self.assertRaisesRegex(ValueError, "production and integration branches must differ"):
+            FactoryConfig.from_yaml("integration_branch: main\nproduction_branch: main\n")
+
     def test_retired_config_keys_load_and_warn(self) -> None:
         config = FactoryConfig.from_yaml(
             "storage_backend: folder+postgres\n"
@@ -1375,6 +1397,32 @@ class ImportTests(unittest.TestCase):
             self.assertTrue((project_dir / ".factory" / "AGENTS.md").exists())
             self.assertTrue((project_dir / ".factory-state" / "factory.yaml").exists())
             self.assertEqual(main(["validate", str(project_dir)]), 0)
+
+    def test_import_uses_configured_branches_over_detected_branch(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            project_dir = Path(temp_dir)
+            config_path = project_dir / ".factory-state" / "factory.yaml"
+            config_path.parent.mkdir()
+            config_path.write_text(
+                "integration_branch: develop\nproduction_branch: main\n",
+                encoding="utf-8",
+            )
+
+            with mock.patch(
+                "factory_cli.discovery.detect_integration_branch", return_value="main"
+            ):
+                plan = plan_import(project_dir, framework_root())
+
+            actions = {action.path: action for action in plan.actions}
+            proposed = FactoryConfig.from_yaml(
+                actions[".factory-state/factory.yaml"].proposed_content
+            )
+            self.assertEqual(proposed.integration_branch, "develop")
+            self.assertEqual(proposed.production_branch, "main")
+            self.assertIn(
+                "Integration branch: `develop`",
+                actions[".factory-state/artifacts/DISC-0001-project-context.md"].proposed_content,
+            )
 
     def test_import_preserves_instruction_conflict_and_marks_incomplete(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:

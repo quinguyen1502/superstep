@@ -319,6 +319,14 @@ def plan_import(
         if not intake.commands.get(command_name):
             intake.commands[command_name] = command
     config = build_config(intake)
+    if (project_dir / FACTORY_CONFIG_PATH).is_file():
+        try:
+            existing_config = load_config(project_dir)
+        except FactoryError:
+            pass  # The import plan handles invalid existing config as a conflict.
+        else:
+            scan.integration_branch = existing_config.integration_branch
+            config.production_branch = existing_config.production_branch
     config.integration_branch = scan.integration_branch
     proposed = render_bundle(intake, config)
     proposed[".factory-state/artifacts/DISC-0001-project-context.md"] = render_import_assessment(

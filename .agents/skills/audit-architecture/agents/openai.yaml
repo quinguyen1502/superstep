@@ -1,0 +1,7 @@
+interface:
+  display_name: "Audit Architecture"
+  short_description: "Audit a project repository for modularity, DRY, KISS, shared primitives, runtime..."
+  default_prompt: "Use $audit-architecture to apply the Audit Architecture workflow."
+
+policy:
+  allow_implicit_invocation: false
