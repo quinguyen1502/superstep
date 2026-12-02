@@ -443,6 +443,8 @@
     "rows": "Dòng dữ liệu",
     "collapseCatalog": "Thu gọn danh sách tập dữ liệu",
     "expandCatalog": "Mở rộng danh sách tập dữ liệu",
+    "showNotice": "Xem đầy đủ thông báo",
+    "hideNotice": "Thu gọn thông báo",
     "gridView": "Dạng lưới",
     "filter": "Lọc",
     "sort": "Sắp xếp",

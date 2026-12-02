@@ -11,15 +11,10 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { AiOpinionNote, AiReviewPanel } from '@/components/approvals/ai-review-panel'
 import { ChannelLogo } from '@/components/approvals/channel-logo'
 import { HumanAnswer } from '@/components/human-answer'
-import { LanguageSwitcher } from '@/components/language-switcher'
-import { NotificationBell } from '@/components/notification-bell'
-import { PendingBadge } from '@/components/pending-badge'
-import { ThemeToggle } from '@/components/theme-toggle'
-import { UserMenu } from '@/components/user-menu'
+import { StudioHeader } from '@/components/studio-header'
 import { api } from '@/lib/api'
 import { INBOX_POLL_MS, type InboxItem } from '@/lib/approvals'
 import { fmtDate } from '@/lib/i18n'
-import { Logo } from '@/components/logo'
 import { AppMeta } from '@/components/app-meta'
 
 export function ApprovalsPage() {
@@ -40,11 +35,8 @@ export function ApprovalsPage() {
     catch (e: any) { setErr(e.message) } finally { setBusy(null); load() }
   }
   return <div className="flex min-h-dvh flex-col bg-background text-foreground">
-    <header className="flex h-14 items-center gap-3 border-b px-6">
-      <Link to="/workflows"><Logo /></Link>
-      <div className="ml-auto flex items-center gap-1"><PendingBadge /><NotificationBell /><LanguageSwitcher /><ThemeToggle /><UserMenu /></div>
-    </header>
-    <main className="mx-auto w-full max-w-3xl flex-1 space-y-4 p-6" id="approvals-page">
+    <StudioHeader />
+    <main className="mx-auto w-full max-w-3xl flex-1 space-y-4 p-4 md:p-6" id="approvals-page">
       <Button variant="ghost" size="sm" asChild className="-ml-2"><Link to="/workflows" id="approvals-back"><ArrowLeft />{t('settings.back')}</Link></Button>
       <div><h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">{t('inbox.title')}{!!items?.length && <Badge variant="secondary" id="inbox-count">{items.length}</Badge>}</h1>
         <p className="text-sm text-muted-foreground">{t('inbox.intro')}</p></div>

@@ -3,12 +3,11 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { useStorageEnabled } from '@/lib/storage'
-import { cn } from '@/lib/utils'
 
 export function StudioResourceNav({ active }: { active: 'workflows' | 'datasets' | 'storage' }) {
   const { t } = useTranslation()
   const showStorage = useStorageEnabled(active === 'storage')
-  return <nav aria-label={t('dataset.navigation')} className={cn("flex flex-wrap items-center gap-1", showStorage && "max-md:order-last max-md:basis-full")}>
+  return <nav aria-label={t('dataset.navigation')} className="flex flex-wrap items-center gap-1 max-md:order-last max-md:basis-full">
     <Button variant={active === 'workflows' ? 'secondary' : 'ghost'} asChild>
       <Link to="/workflows" aria-current={active === 'workflows' ? 'page' : undefined}><Workflow aria-hidden="true" />{t('list.title')}</Link>
     </Button>
