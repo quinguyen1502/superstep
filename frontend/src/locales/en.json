@@ -443,6 +443,8 @@
     "rows": "Rows",
     "collapseCatalog": "Collapse dataset list",
     "expandCatalog": "Expand dataset list",
+    "showNotice": "Show full notice",
+    "hideNotice": "Collapse notice",
     "gridView": "Grid view",
     "filter": "Filter",
     "sort": "Sort",

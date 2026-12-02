@@ -1,5 +1,6 @@
-import { test, expect, type Page } from '@playwright/test'
-import { login, newWorkflow, SIMPLE } from './helpers'
+import { test, expect, type Page, type TestInfo } from '@playwright/test'
+import { login, newWorkflow, signIn, SIMPLE } from './helpers'
+import { expectRowAligned } from './helpers/alignment'
 import { vt } from './catalog'
 // phones (below 768px). The pages never scroll sideways; the editor shows one pane at a time with a tab bar
 // at the bottom (Canvas · Nodes · Config · Run, plus Chat while it is open).
@@ -106,4 +107,144 @@ test('From 768px the editor keeps its side-by-side panels', async ({ page }) => 
   await expect(page.locator('#run-input')).toBeVisible()
   await expect(page.locator('#mobile-editor')).toHaveCount(0)
   await expect(page.locator('#step-btn')).toBeVisible()
+})
+
+async function captureTheme(page: Page, info: TestInfo, name: string) {
+  for (const theme of ['light', 'dark'] as const) {
+    await page.evaluate(active => document.documentElement.classList.toggle('dark', active === 'dark'), theme)
+    const path = info.outputPath(`${name}-${theme}.png`)
+    await page.screenshot({ path, animations: 'disabled' })
+    await info.attach(`${name}-${theme}`, { path, contentType: 'image/png' })
+  }
+}
+
+test('Sign-in demo button uses outline contrast in light and dark themes on mobile', async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.route('**/api/auth/options', route => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ success: true, data: { demo: false, reset: 'email', demo_mode: { email: 'demo@example.com', password: 'demo-password' } } }),
+  }))
+  await page.goto('/login')
+  const demoBtn = page.locator('#demo-try')
+  await expect(demoBtn).toBeVisible()
+  await expect(demoBtn).toHaveAttribute('data-variant', 'outline')
+  const borderColor = await demoBtn.evaluate(el => getComputedStyle(el).borderTopColor)
+  expect(borderColor).not.toBe('rgba(0, 0, 0, 0)')
+  await noSideScroll(page)
+  await captureTheme(page, info, 'mobile-auth-demo')
+})
+
+test('StudioHeader unifies utility controls, wrapping, and spacing across Studio pages on phones', async ({ page }, info) => {
+  await page.goto('/login')
+  await signIn(page, 'admin@example.com', 'admin123')
+  for (const viewport of [{ width: 375, height: 812 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport)
+    for (const [route, hasNav] of [['/workflows', true], ['/datasets', true], ['/storage', true], ['/approvals', false], ['/settings/profile', false]] as const) {
+      await page.goto(route)
+      const header = page.getByRole('banner')
+      await expect(header).toBeVisible()
+      await expect(header.locator('#pending-badge')).toBeVisible()
+      await expect(header.locator('#notify-bell')).toBeVisible()
+      const headerBounds = (await header.boundingBox())!
+      const logoBounds = (await header.getByRole('link', { name: 'Superstep' }).boundingBox())!
+      expect(logoBounds.y - headerBounds.y, `${route} top breathing room at ${viewport.width}px`).toBeGreaterThanOrEqual(8)
+      if (hasNav) {
+        const nav = header.getByRole('navigation', { name: vt('dataset.navigation') })
+        await expect(nav).toBeVisible()
+        const navBounds = (await nav.boundingBox())!
+        expect(headerBounds.y + headerBounds.height - navBounds.y - navBounds.height, `${route} bottom breathing room at ${viewport.width}px`).toBeGreaterThanOrEqual(8)
+      }
+      await noSideScroll(page)
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/workflows')
+  await expect(page.locator('#new-wf')).toBeVisible()
+  await captureTheme(page, info, 'mobile-workflows-header')
+})
+
+test('Datasets on mobile auto-collapses catalog, compacts controls, and maximizes table viewport', async ({ page, browser }, info) => {
+  await page.goto('/login')
+  const viewerEmail = `dsmobviewer${Date.now().toString(36)}@example.com`
+  expect((await page.request.post('/api/auth/register', { data: { email: viewerEmail, password: 'secret12' } })).ok()).toBeTruthy()
+  const viewerId = (await (await page.request.post('/api/auth/login', { data: { email: viewerEmail, password: 'secret12' } })).json()).data.user.id
+  const headers = { Authorization: `Bearer ${await signIn(page, 'admin@example.com', 'admin123')}` }
+  const teamId = (await (await page.request.post('/api/teams', { headers, data: { name: `MobView ${Date.now().toString(36)}` } })).json()).data.id
+  for (const email of ['admin@example.com', viewerEmail]) {
+    expect((await page.request.post(`/api/teams/${teamId}/members`, { headers, data: { email } })).ok()).toBeTruthy()
+  }
+  expect((await page.request.patch(`/api/admin/users/${viewerId}`, { headers, data: { role: 'viewer' } })).ok()).toBeTruthy()
+
+  const created = await page.request.post('/api/datasets', { headers, data: {
+    name: 'Support tickets mobile',
+    description: 'Sample tickets for trying filters, grouping, summaries, and paging.',
+    team_id: teamId,
+    columns: [
+      { key: 'ticket_id', label: 'Ticket ID', kind: 'number', unique: true },
+      { key: 'subject', label: 'Subject', kind: 'text' },
+      { key: 'priority', label: 'Priority', kind: 'text' },
+    ],
+  } })
+  expect(created.ok()).toBeTruthy()
+  const dataset = (await created.json()).data
+  const imported = await page.request.post('/api/datasets/csv/import', { headers, data: {
+    text: 'Ticket ID,Subject,Priority\n' + Array.from({ length: 20 }, (_, i) => `${i + 1},Ticket ${i + 1},High`).join('\n'),
+    dataset_id: dataset.id, schema_revision: dataset.revision, mapping: ['ticket_id', 'subject', 'priority'],
+  } })
+  expect(imported.ok()).toBeTruthy()
+
+  const editorCtx = await browser.newContext({ baseURL: info.project.use.baseURL, viewport: { width: 390, height: 844 } })
+  try {
+    const editor = await editorCtx.newPage()
+    await editor.goto('/login')
+    await signIn(editor, 'admin@example.com', 'admin123')
+    await editor.goto(`/datasets/${dataset.id}`)
+    await expect(editor.getByTestId('dataset-row')).toHaveCount(20)
+
+    const expandCatalog = editor.getByRole('button', { name: vt('dataset.expandCatalog') })
+    await expect(expandCatalog).toHaveAttribute('aria-expanded', 'false')
+    await expect(editor.getByRole('button', { name: vt('shortcuts.title') })).toBeHidden()
+    await expect(editor.getByRole('button', { name: vt('dataset.filter'), exact: true })).toBeVisible()
+    await expect(editor.getByRole('button', { name: vt('dataset.sort'), exact: true })).toBeVisible()
+    await expect(editor.getByRole('button', { name: vt('dataset.visibleColumns') })).toBeVisible()
+    await expect(editor.getByRole('searchbox', { name: vt('dataset.searchRows') })).toBeVisible()
+    const layoutBtn = editor.getByRole('button', { name: vt('dataset.gridLayout') })
+    await expect(layoutBtn).toBeVisible()
+
+    const containerHeight = await editor.locator('[data-slot="table-container"]').evaluate(el => el.getBoundingClientRect().height)
+    expect(containerHeight).toBeGreaterThanOrEqual(320)
+    await noSideScroll(editor)
+    await captureTheme(editor, info, 'mobile-datasets-editor')
+
+    await layoutBtn.click()
+    const popover = editor.getByRole('dialog', { name: vt('dataset.gridLayout') })
+    await expect(popover.getByLabel(vt('dataset.groupBy'))).toBeVisible()
+    await expect(popover.getByRole('button', { name: vt('dataset.summary') })).toBeVisible()
+    await expect(popover.getByLabel(vt('dataset.rowHeight'))).toBeVisible()
+    await expect(popover.getByLabel(vt('dataset.freezeColumns'))).toBeVisible()
+    await editor.keyboard.press('Escape')
+  } finally {
+    await editorCtx.close()
+  }
+
+  const viewerCtx = await browser.newContext({ baseURL: info.project.use.baseURL, viewport: { width: 390, height: 844 } })
+  try {
+    const viewer = await viewerCtx.newPage()
+    await viewer.goto('/login')
+    await signIn(viewer, viewerEmail, 'secret12')
+    await viewer.goto(`/datasets/${dataset.id}`)
+    await expect(viewer.getByTestId('dataset-row')).toHaveCount(20)
+    await expect(viewer.locator('#dataset-view-only')).toHaveText(vt('dataset.viewOnlyReason'))
+    const showBtn = viewer.getByRole('button', { name: vt('dataset.showNotice') })
+    await expect(showBtn).toHaveAttribute('aria-expanded', 'false')
+    const noticeRow = viewer.locator('#dataset-view-only').locator('..')
+    await expectRowAligned([noticeRow.locator('svg').first(), viewer.locator('#dataset-view-only'), showBtn], { sameHeight: false, label: 'mobile view-only notice' })
+    await noSideScroll(viewer)
+    await captureTheme(viewer, info, 'mobile-datasets-viewer')
+    await showBtn.click()
+    await expect(viewer.getByRole('button', { name: vt('dataset.hideNotice') })).toHaveAttribute('aria-expanded', 'true')
+  } finally {
+    await viewerCtx.close()
+  }
 })

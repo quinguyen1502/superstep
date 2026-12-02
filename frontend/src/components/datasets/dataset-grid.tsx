@@ -7,21 +7,17 @@ import {
   type ColumnOrderState, type ColumnSizingState, type PaginationState, type RowSelectionState, type SortingState, type Updater,
 } from '@tanstack/react-table'
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
-import { CircleAlert, ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Clipboard, Keyboard, Pin, PinOff, Plus, Rows2, Rows3, Rows4, Search, Settings2, Sigma, Ungroup, WifiOff, X } from 'lucide-react'
+import { CircleAlert, ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Plus, WifiOff, X } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Checkbox } from '@/components/ui/checkbox'
-import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
-import { Label } from '@/components/ui/label'
-import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useConfirmDelete } from '@/components/use-confirm-delete'
-import { ShortcutCheatsheet } from '@/components/shortcut-cheatsheet'
 import { api, ApiError } from '@/lib/api'
-import { datasetFormulaError, DATASET_QUERY_LIMIT, datasetGroupable, datasetSummaryFunctions, datasetReadOnly, datasetTextKind, datasetUrl, deleteRowName, displayColumnValue, displayValue, emptyDatasetFilters, keepDatasetFilterFields, type DatasetFilters, type DatasetGroupsPage, type DatasetRowGroup, type CellValue, type Dataset, type DatasetColumn, type DatasetColumnSummaries, type DatasetSummaryResult, type DatasetKind, type DatasetRow, type DatasetRowPage, type DatasetRowResult } from '@/lib/datasets'
+import { datasetFormulaError, DATASET_QUERY_LIMIT, datasetGroupable, datasetSummaryFunctions, datasetReadOnly, datasetUrl, deleteRowName, displayColumnValue, displayValue, emptyDatasetFilters, keepDatasetFilterFields, type DatasetFilters, type DatasetGroupsPage, type DatasetRowGroup, type CellValue, type Dataset, type DatasetColumn, type DatasetColumnSummaries, type DatasetSummaryResult, type DatasetKind, type DatasetRow, type DatasetRowPage, type DatasetRowResult } from '@/lib/datasets'
 import { errorText, type ApiErrorBody } from '@/lib/i18n'
 import { datasetClipboardRows, datasetClipboardText, datasetClipboardValue, type DatasetBatchResult, type DatasetBatchRow } from '@/lib/dataset-clipboard'
 import { cn } from '@/lib/utils'
@@ -30,10 +26,10 @@ import type { Shortcut } from '@/lib/shortcuts'
 import { DatasetColumnSummary } from './dataset-column-summary'
 import { DatasetActionsMenu } from './dataset-actions-menu'
 import { DatasetRowDialog } from './dataset-dialogs'
-import { DatasetColumnControls, DatasetUniqueBadge } from './dataset-column-controls'
+import { DatasetUniqueBadge } from './dataset-column-controls'
 import { DatasetFieldIcon } from './dataset-field-icon'
 import { DatasetValueField } from './dataset-fields'
-import { DatasetQueryControls } from './dataset-query-controls'
+import { DatasetGridToolbar, type GridRowHeight } from './dataset-grid-toolbar'
 import { DatasetRelationPicker } from './dataset-relation-picker'
 import { useDatasetRelationLabels } from './use-dataset-relations'
 import { isDatasetAccessError, useDatasetLive } from './use-dataset-live'
@@ -55,9 +51,7 @@ const MAX_COLUMN_WIDTH = 4096
 const ROW_NUMBER_WIDTH = 56
 const ROW_ID_WIDTH = 112
 const ROW_ACTIONS_WIDTH = 80
-const HEIGHTS = { short: 32, medium: 40, tall: 56 }
-const ROW_HEIGHT_ICONS = { short: Rows4, medium: Rows3, tall: Rows2 }
-type GridRowHeight = keyof typeof HEIGHTS
+const HEIGHTS: Record<GridRowHeight, number> = { short: 32, medium: 40, tall: 56 }
 const DEFAULT_WIDTH: Record<DatasetKind, number> = { text: 200, number: 120, boolean: 104, date: 152, datetime: 216, email: 232, select: 160, long_text: 320, url: 250, created_time: 216, updated_time: 216, multi_select: 240, auto_number: 140, relation: 200 }
 const PAGE_SIZES = [25, 50, 100]
 const SHORTCUT_HELP: Shortcut[] = [{ id: 'cheatsheet', keys: ['?', 'mod+/'], group: 'general' }]
@@ -1171,93 +1165,63 @@ export function DatasetGrid({ dataset, editable, reloadDataset, readDataset, onA
   }
 
   return <div>
-    <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="toolbar" size="icon" aria-label={t('dataset.clipboardMenu')} data-dataset-clipboard="" disabled={editing}><Clipboard /></Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" data-dataset-clipboard="">
-            <DropdownMenuItem disabled={!table.getSelectedCellCount()} onSelect={() => copyRanges()}>{t('dataset.clipboardCopy')}</DropdownMenuItem>
-            <DropdownMenuItem disabled={!editable || !table.getFocusedCell()} onSelect={() => {
-              void navigator.clipboard.readText().then(pasteText).catch(() => setBatchError(t('dataset.clipboardPermission')))
-            }}>{t('dataset.clipboardPaste')}</DropdownMenuItem>
-            <DropdownMenuItem disabled={!editable || table.getSelectedCellCount() < 2} onSelect={() => fill('down')}>{t('dataset.clipboardFillDown')}</DropdownMenuItem>
-            <DropdownMenuItem disabled={!editable || table.getSelectedCellCount() < 2} onSelect={() => fill('right')}>{t('dataset.clipboardFillRight')}</DropdownMenuItem>
-            <DropdownMenuItem disabled={!editable || !undo} onSelect={() => { if (undo) void applyBatch(undo.rows, true) }}>{t('dataset.clipboardUndo')}</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <span className="sr-only" role="status">{t('dataset.clipboardSelection', { count: table.getSelectedCellCount() })}</span>
-        <ShortcutCheatsheet open={shortcutsOpen} onOpenChange={setShortcutsOpen}
-          list={editable ? DATASET_EDIT_SHORTCUTS : DATASET_VIEW_SHORTCUTS} intro={t('dataset.shortcutIntro')}
-          trigger={<Button variant="toolbar" size="icon" disabled={editing} aria-label={t('shortcuts.title')}><Keyboard /></Button>} />
-        <Popover>
-          <PopoverTrigger asChild><Button variant="toolbar" size="icon" data-active={rowHeight !== 'medium' || !!pinning.start?.length} disabled={editing} aria-label={t('dataset.gridLayout')}><Settings2 /></Button></PopoverTrigger>
-          <PopoverContent align="start" className="grid gap-2">
-            <div className="grid gap-1.5">
-              <Label htmlFor={`${editId}-row-height`}>{t('dataset.rowHeight')}</Label>
-              <Select value={rowHeight} disabled={editing} onValueChange={value => {
-                setRowHeight(value as GridRowHeight)
-                virtualizer.measure()
-              }}>
-                <SelectTrigger id={`${editId}-row-height`} className="w-full"><SelectValue /></SelectTrigger>
-                <SelectContent>{(Object.keys(HEIGHTS) as GridRowHeight[]).map(size => {
-                  const Icon = ROW_HEIGHT_ICONS[size]
-                  return <SelectItem value={size} key={size}><Icon aria-hidden="true" />{t(`dataset.rowHeights.${size}`)}</SelectItem>
-                })}</SelectContent>
-              </Select>
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor={`${editId}-freeze-columns`}>{t('dataset.freezeColumns')}</Label>
-              <Select value={String(pinning.start?.length ?? 0)} disabled={editing} onValueChange={value => {
-                table.setColumnPinning({ start: orderedVisible.slice(0, Number(value)).map(column => column.id), end: [] })
-              }}>
-                <SelectTrigger id={`${editId}-freeze-columns`} className="w-full"><SelectValue /></SelectTrigger>
-                <SelectContent>{[0, 1, 2, 3].map(count =>
-                  <SelectItem value={String(count)} key={count} disabled={count > orderedVisible.length}>
-                    {count ? <Pin aria-hidden="true" /> : <PinOff aria-hidden="true" />}{t('dataset.frozenCount', { count })}
-                  </SelectItem>)}</SelectContent>
-              </Select>
-            </div>
-          </PopoverContent>
-        </Popover>
-        <Select value={groupColumn?.key ?? '$none'} disabled={editing} onValueChange={field => {
-          table.setGrouping(field === '$none' ? [] : [field])
-          table.setExpanded({})
-          setGroupOffset(0)
-          setSelection({})
-          resetPaging()
-          setPage(null)
-        }}>
-          <SelectTrigger variant="toolbar" data-active={!!groupColumn} aria-label={t('dataset.groupBy')}><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="$none"><Ungroup aria-hidden="true" />{t('dataset.noGrouping')}</SelectItem>
-            {dataset.columns.filter(column => datasetGroupable(column.kind)).map(column =>
-              <SelectItem value={column.key} key={column.key}><DatasetFieldIcon kind={column.formula ? 'formula' : column.kind} /><span className="truncate">{column.label}</span></SelectItem>)}
-          </SelectContent>
-        </Select>
-        <Button variant="toolbar" aria-pressed={showSummaries} disabled={editing}
-          onClick={() => setShowSummaries(value => !value)}><Sigma />{t('dataset.summary')}</Button>
-        <DatasetQueryControls dataset={dataset} disabled={editing} filters={filters} sorting={sorting}
-          onFilters={applyFilters} onSorting={changeSorting} />
-        <DatasetColumnControls columns={layout.orderedFields} visibleKeys={new Set(layout.fields.map(column => column.key))}
-          disabled={editing} onMove={moveColumn} onVisibility={(key, visible) => table.getColumn(key)?.toggleVisibility(visible)} />
-      </div>
-      <div className="contents sm:ml-auto sm:flex sm:items-center sm:gap-2">
-        <InputGroup className="order-last sm:order-none sm:w-44">
-          <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
-          <InputGroupInput type="search" aria-label={t('dataset.searchRows')} placeholder={t('dataset.searchRows')}
-            value={searchText} maxLength={120} disabled={editing || !dataset.columns.some(column => datasetTextKind(column.kind))}
-            onChange={event => setSearchText(event.target.value)} />
-        </InputGroup>
-        <Button ref={addButton} className="ml-auto sm:ml-0" disabled={editing || !editable} aria-describedby={editable ? undefined : viewOnlyId}
-          onClick={() => {
-            setActive(null)
-            setDraft(Object.fromEntries(dataset.columns.map(column => [column.key, column.default])))
-            setNotice('')
-          }}><Plus />{t('dataset.addRow')}</Button>
-      </div>
-    </div>
+    <DatasetGridToolbar
+      dataset={dataset}
+      editId={editId}
+      editable={editable}
+      editing={editing}
+      viewOnlyId={viewOnlyId}
+      addButton={addButton}
+      shortcuts={editable ? DATASET_EDIT_SHORTCUTS : DATASET_VIEW_SHORTCUTS}
+      shortcutsOpen={shortcutsOpen}
+      onShortcutsOpenChange={setShortcutsOpen}
+      rowHeight={rowHeight}
+      onRowHeightChange={value => {
+        setRowHeight(value)
+        virtualizer.measure()
+      }}
+      pinningCount={pinning.start?.length ?? 0}
+      orderedVisibleCount={orderedVisible.length}
+      onPinColumnsChange={count => {
+        table.setColumnPinning({ start: orderedVisible.slice(0, count).map(column => column.id), end: [] })
+      }}
+      groupColumn={groupColumn}
+      onGroupChange={field => {
+        table.setGrouping(field === '$none' ? [] : [field])
+        table.setExpanded({})
+        setGroupOffset(0)
+        setSelection({})
+        resetPaging()
+        setPage(null)
+      }}
+      showSummaries={showSummaries}
+      onToggleSummaries={() => setShowSummaries(value => !value)}
+      filters={filters}
+      sorting={sorting}
+      onFilters={applyFilters}
+      onSorting={changeSorting}
+      orderedFields={layout.orderedFields}
+      visibleColumnKeys={new Set(layout.fields.map(column => column.key))}
+      onMoveColumn={moveColumn}
+      onToggleColumnVisibility={(key, visible) => table.getColumn(key)?.toggleVisibility(visible)}
+      searchText={searchText}
+      onSearchTextChange={setSearchText}
+      selectedCellCount={table.getSelectedCellCount()}
+      canPaste={editable && !!table.getFocusedCell()}
+      canUndo={!!undo}
+      onCopy={() => copyRanges()}
+      onPaste={() => {
+        void navigator.clipboard.readText().then(pasteText).catch(() => setBatchError(t('dataset.clipboardPermission')))
+      }}
+      onFillDown={() => fill('down')}
+      onFillRight={() => fill('right')}
+      onUndo={() => { if (undo) void applyBatch(undo.rows, true) }}
+      onAddRow={() => {
+        setActive(null)
+        setDraft(Object.fromEntries(dataset.columns.map(column => [column.key, column.default])))
+        setNotice('')
+      }}
+    />
     {loadError && <Alert variant="destructive"><AlertDescription>{loadError}<Button variant="outline" onClick={reload}>{t('common.retry')}</Button></AlertDescription></Alert>}
     {batchError && <Alert variant="destructive"><AlertDescription>{batchError}</AlertDescription></Alert>}
     <div ref={gridViewport} onCopy={event => { if (!editing) copyRanges(event) }} onPaste={event => {
@@ -1265,7 +1229,7 @@ export function DatasetGrid({ dataset, editable, reloadDataset, readDataset, onA
         event.preventDefault()
         pasteText(event.clipboardData.getData('text/plain'))
       }
-    }} onScrollCapture={loadMoreOnScroll} className="border-t [&>[data-slot=table-container]]:max-h-[max(12rem,var(--dataset-scroll-height,100dvh))] [&>[data-slot=table-container]]:overflow-auto">
+    }} onScrollCapture={loadMoreOnScroll} className="border-t [&>[data-slot=table-container]]:max-h-[max(12rem,var(--dataset-scroll-height,100dvh))] max-md:[&>[data-slot=table-container]]:max-h-[max(60dvh,var(--dataset-scroll-height,100dvh))] [&>[data-slot=table-container]]:overflow-auto">
       <Table aria-label={t('dataset.gridView')} aria-busy={groupColumn ? !groups && !groupError : !page && !loadError}
         className="table-fixed border-separate border-spacing-0 [&_tr:not([aria-hidden=true])>:is(td,th)]:border-b [&_tbody>tr:last-child>:is(td,th)]:border-b-0" style={{ width: layout.width }}>
         <colgroup>

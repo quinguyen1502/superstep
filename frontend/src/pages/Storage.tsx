@@ -2,14 +2,10 @@ import { useCallback, useEffect, useState } from 'react'
 import { FolderOpen, PanelLeftClose, PanelLeftOpen, Plus, TriangleAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { LanguageSwitcher } from '@/components/language-switcher'
-import { Logo } from '@/components/logo'
 import { StorageCollectionPanel } from '@/components/storage/storage-collection-panel'
 import { StorageCreateDialog } from '@/components/storage/storage-create-dialog'
-import { StudioResourceNav } from '@/components/studio-resource-nav'
-import { ThemeToggle } from '@/components/theme-toggle'
+import { StudioHeader } from '@/components/studio-header'
 import { Tip } from '@/components/tip'
-import { UserMenu } from '@/components/user-menu'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
@@ -29,7 +25,11 @@ export function StorageLibraryPage() {
   const navigate = useNavigate()
   const requestedTab = searchParams.get('tab') === 'access' ? 'access' : 'files'
   const grantWorkflow = searchParams.get('workflow') ?? undefined
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(SIDEBAR_KEY) === '1')
+  const [collapsed, setCollapsed] = useState(() => {
+    const stored = localStorage.getItem(SIDEBAR_KEY)
+    if (stored !== null) return stored === '1'
+    return Boolean(id) && window.matchMedia('(max-width: 767px)').matches
+  })
   const [catalog, setCatalog] = useState<StorageCatalog | null>(null)
   const [catalogError, setCatalogError] = useState<Error | null>(null)
   const [teams, setTeams] = useState<Team[] | null>(null)
@@ -88,11 +88,7 @@ export function StorageLibraryPage() {
   const createButton = <Button onClick={() => setCreating(true)}><Plus />{t('storage.createCollection')}</Button>
 
   return <div className="flex min-h-dvh flex-col bg-background text-foreground">
-    <header className="flex min-h-14 flex-wrap items-center gap-3 border-b px-4 max-md:py-2 md:px-6">
-      <Link to="/workflows"><Logo /></Link>
-      <StudioResourceNav active="storage" />
-      <div className="ml-auto flex items-center gap-1"><LanguageSwitcher /><ThemeToggle /><UserMenu /></div>
-    </header>
+    <StudioHeader active="storage" />
     <main className={cn('grid w-full flex-1 max-md:content-start', collapsed
       ? 'md:grid-cols-[3.25rem_minmax(0,1fr)]' : 'md:grid-cols-[13rem_minmax(0,1fr)]')}>
       <aside aria-label={t('storage.collections')} className="min-w-0 border-b bg-sidebar text-sidebar-foreground md:border-r md:border-b-0">
@@ -108,7 +104,7 @@ export function StorageLibraryPage() {
               {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
             </Button>
           </Tip>
-          <h1 className={cn('min-w-0 flex-1 truncate text-sm font-semibold', collapsed && 'sr-only')}>
+          <h1 className={cn('min-w-0 flex-1 truncate text-sm font-semibold', collapsed && 'md:sr-only')}>
             <Link to="/storage">{t('storage.title')}</Link>
           </h1>
           {catalog?.can_create && !!catalog.items.length && <Tip tip={t('storage.createCollection')}>
@@ -131,7 +127,8 @@ export function StorageLibraryPage() {
               const entry = <Button key={collection.id} asChild size={collapsed ? 'icon' : 'default'}
                 variant={collection.id === id ? 'secondary' : 'ghost'}
                 className={cn('min-w-0', !collapsed && 'justify-start')}>
-                <Link to={storagePath(collection.id)} aria-label={collection.name} aria-current={collection.id === id ? 'page' : undefined}>
+                <Link to={storagePath(collection.id)} aria-label={collection.name} aria-current={collection.id === id ? 'page' : undefined}
+                  onClick={() => { if (window.matchMedia('(max-width: 767px)').matches) setCollapsed(true) }}>
                   <FolderOpen aria-hidden="true" />{!collapsed && <span className="truncate">{collection.name}</span>}
                 </Link>
               </Button>
