@@ -1,6 +1,6 @@
 #!/bin/sh
 # Install the superstep command.
-#   curl -fsSL https://raw.githubusercontent.com/quinguyen1502/superstep/develop/scripts/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/quinguyen1502/superstep/main/scripts/install.sh | sh
 # Native Windows is refused (use WSL). When uv is missing, this installs uv, then
 # `uv tool install 'superstep[cli]==<version>'`. SUPERSTEP_VERSION overrides the pin.
 set -eu

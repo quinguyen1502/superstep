@@ -14,7 +14,7 @@ writes a Compose project for the all-in-one image or the full stack. The
 platform buttons below stay as they are.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/quinguyen1502/superstep/develop/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/quinguyen1502/superstep/main/scripts/install.sh | sh
 superstep install
 ```
 

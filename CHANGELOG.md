@@ -4,7 +4,23 @@ All notable changes to Superstep. Versions follow [Semantic Versioning](https://
 
 ## Unreleased
 
-## 0.14.0 (release candidate)
+### Added
+
+- **Dataset Formula exports and Relation columns.** Dataset Formula expressions now execute in Python and TypeScript project exports. Opt-in Relation columns (`STUDIO_ENABLE_DATASET_RELATIONS=1`) link rows across datasets in Studio, Connected API, workflow Dataset nodes, CSV import, and Python/TypeScript exports.
+- **Versioned Code node environments.** Admins can configure versioned Python and TypeScript dependency environments on the Docker runtime with `STUDIO_ENABLE_CODE_ENVIRONMENTS=1`.
+- **Private Storage library.** Opt-in collection and file storage (`STUDIO_ENABLE_STORAGE=1`, `fs`/`s3` backends) with Studio browsing/previews, access grants, workflow LLM UTF-8 `.txt`/`.csv` file reading, and backup/recovery documentation.
+
+### Changed
+
+- **Unified Studio header and mobile UX.** Extracted shared `<StudioHeader>` and updated `<StudioResourceNav>` across `Workflows`, `Datasets`, `Storage`, `Approvals`, and `Settings`; improved `#demo-try` outline button contrast on Sign-in; compacted mobile Dataset catalog/notice/toolbar controls to maximize grid rows.
+- **Factory framework and hygiene sync.** Synced vendored framework configuration with `production_branch: main`, coding/architecture standards, and file-size / forbidden-pattern hygiene checks.
+- **Documentation and release parity.** Synchronized environment variable references, `.env.example`, `docker-compose.yml`, installer URLs (`main`), and `0.14.0` release records.
+
+### Upgrade
+
+- Migrations **0075–0078** add Dataset relations, Code environments, Storage library collections/files, and Storage workflow grants.
+
+## 0.14.0 (2026-11-28)
 
 ### Added
 
