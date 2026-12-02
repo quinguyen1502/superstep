@@ -5,6 +5,7 @@
 - Inspect project context, standards, existing code, and task artifacts before editing.
 - Implement the task according to approved requirements, architecture, and standards.
 - Keep changes focused and traceable to the task.
+- Follow the code structure and architecture rules in `docs/conventions.md`: reuse existing shared primitives before creating new ones, keep entrypoints and transport layers thin, avoid monolithic multi-feature files, extract cross-package duplication, and resolve local paths independently of `cwd`.
 - Update task artifacts with implementation notes, assumptions, and validation performed.
 - Write comments to the rules in `docs/conventions.md`: describe the code, not the session that produced it.
 

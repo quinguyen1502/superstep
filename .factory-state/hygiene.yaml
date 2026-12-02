@@ -1,3 +1,50 @@
 allowed_terms:
   - "Thái Quí Nguyễn"
   - "Nguyễn Thái Quí"
+
+max_file_lines: 600
+
+max_file_lines_skip_paths:
+  # Generated schemas, dashboards, security profiles, and changelog
+  - "docs/api/openapi.public.json"
+  - "handbook/docs/en/reference/openapi.public.json"
+  - "sdk/typescript/src/schema.ts"
+  - "deploy/observability/grafana/dashboards/superstep.json"
+  - "docker/browser-worker/contracts.json"
+  - "backend/app/engine/browser_seccomp.json"
+  - "backend/tests/fixtures/browser_egress/seccomp_profile.json"
+  - "CHANGELOG.md"
+  # Existing test suites over 600 lines
+  - "frontend/e2e/datasets.spec.ts"
+  - "backend/tests/test_browser_python_export.py"
+  - "backend/tests/test_browser_typescript_export.py"
+  # Grandfathered source files over 600 lines (shrink in follow-up refactoring tasks)
+  - "backend/app/engine/typescript_export.py"
+  - "backend/app/engine/python_export.py"
+  - "backend/app/engine/dataset_typescript_standalone.py"
+  - "backend/app/engine/export_runtime.py"
+  - "backend/app/engine/browser_export_ts.py"
+  - "backend/app/engine/browser_export.py"
+  - "backend/app/engine/dataset_python_standalone.py"
+  - "backend/app/engine/agents.py"
+  - "backend/app/services/run_service.py"
+  - "backend/app/services/telemetry.py"
+  - "backend/app/repositories/dataset_rows.py"
+  - "frontend/src/components/datasets/dataset-grid.tsx"
+  - "sdk/python/src/superstep/cli/backup.py"
+
+forbidden_patterns:
+  - pattern: "os\\.getcwd\\(|Path\\.cwd\\("
+    message: "resolve paths from configured roots in app/core/config.py instead of implicit cwd"
+    paths:
+      - "backend/app/*"
+  - pattern: "process\\.cwd\\("
+    message: "resolve paths from configured roots instead of implicit cwd"
+    paths:
+      - "browser-worker/src/*"
+      - "packages/*"
+  - pattern: "window\\.confirm\\("
+    message: "use shared ConfirmDeleteDialog / useConfirmDelete instead of window.confirm"
+    paths:
+      - "frontend/src/*"
+      - "packages/*"
