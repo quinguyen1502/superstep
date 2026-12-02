@@ -8,7 +8,7 @@
 - Status: done
 - Owner: Thái Quí Nguyễn
 - Created: 2026-11-22
-- Updated: 2026-11-22
+- Updated: 2026-11-28
 - Priority: P1
 - Size: S
 
@@ -50,3 +50,5 @@ After approval and checked integration into develop, prepare a checked promotion
 - 2026-11-22: Candidate prepared. Local package, documentation and migration checks passed. See [REV-0362](../../artifacts/REV-0362-TASK-0373-release-0-14-0.md) and [QA-0362](../../artifacts/QA-0362-TASK-0373-release-0-14-0.md). Awaiting integration CI and owner review.
 
 - 2026-11-22: The owner approved merging [PR #433](https://github.com/quinguyen1502/superstep/pull/433) into develop. All 25 test and verification checks passed on reviewed head `4380c98d`. GHCR publication and handbook deployment were skipped for the pull request. The final state-only head must also pass CI before merge.
+
+- 2026-11-28: Final CI confirmed all 25 checks passed on the integrated candidate, and PR #433 landed in develop at `5c97622b`. The owner approved merging [PR #434](https://github.com/quinguyen1502/superstep/pull/434) into main and publishing 0.14.0 with the TypeScript SDK and React toolkit. Publication remains gated by the final promotion CI and verified registry artifacts.

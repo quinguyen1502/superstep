@@ -111,6 +111,8 @@ Khởi động lại các tiến trình sau khi đổi cấu hình.
 | --- | --- | --- |
 | `STUDIO_ENABLE_DATASET_FORMULAS` | chưa đặt/`0` | `1` cho phép soạn cột Công thức |
 | `STUDIO_ENABLE_DATASET_RELATIONS` | chưa đặt/`0` | `1` cho phép soạn cột Liên kết và gán liên kết trong Studio, workflow, Connected và nhập CSV |
+| `STUDIO_PUBLIC_DATASET_RATE_IP` | `120` | Số request xem chia sẻ tập dữ liệu công khai chỉ đọc mỗi IP mỗi phút |
+| `STUDIO_PUBLIC_DATASET_RATE_LINK` | `300` | Số request xem chia sẻ tập dữ liệu công khai chỉ đọc mỗi link chia sẻ mỗi phút |
 
 Xem [sao lưu và nâng cấp tập dữ liệu](../guide/datasets.md#backup-upgrade-and-limits)
 trước khi bật xem trước trong môi trường dùng chung.
@@ -152,6 +154,7 @@ Xem [sao lưu và khôi phục Kho lưu trữ](../guide/storage.md#backup-and-re
 | Biến | Mặc định | Nghĩa |
 | --- | --- | --- |
 | `STUDIO_ENABLE_CODE_NODES` | `0` | Bật chế độ Code |
+| `STUDIO_ENABLE_CODE_ENVIRONMENTS` | `0` | Bật dựng môi trường phụ thuộc do admin quản lý trên runtime Docker |
 | `STUDIO_CODE_RUNTIME` | `docker` | `docker`, hoặc `subprocess` (chạy trực tiếp trên server, không có Docker giới hạn quyền) |
 | `STUDIO_CODE_IMAGE` | `studio-code:1` | Image sandbox |
 | `STUDIO_CODE_PACKAGES` | theo image | Package hiện trong trình soạn thảo |

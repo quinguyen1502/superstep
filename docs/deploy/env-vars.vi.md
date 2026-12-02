@@ -50,11 +50,21 @@ Các biến quan trọng với image all-in-one. Danh sách đầy đủ (kênh 
 | `STUDIO_STORAGE_S3_MULTIPART_MB` | `8` | Kích thước mỗi phần khi tải nhiều phần lên S3 (MiB), tối thiểu 5. |
 | `STUDIO_STORAGE_READ_MAX_KB` | `64` | Số KiB nội dung UTF-8 `.txt` hoặc `.csv` tối đa mà một node LLM đọc từ tệp Storage mỗi lần gọi. |
 
+## Tập dữ liệu
+
+| Biến | Mặc định trong image | Mục đích |
+|---|---|---|
+| `STUDIO_ENABLE_DATASET_FORMULAS` | `0` | `1` bật soạn cột Công thức trong Studio. |
+| `STUDIO_ENABLE_DATASET_RELATIONS` | `0` | `1` bật soạn cột Liên kết và gán liên kết trong Studio, workflow, Connected API và nhập CSV. |
+| `STUDIO_PUBLIC_DATASET_RATE_IP` | `120` | Số request xem chia sẻ tập dữ liệu công khai chỉ đọc mỗi IP mỗi phút. |
+| `STUDIO_PUBLIC_DATASET_RATE_LINK` | `300` | Số request xem chia sẻ tập dữ liệu công khai chỉ đọc mỗi link chia sẻ mỗi phút. |
+
 ## Node Code
 
 | Biến | Mặc định trong image | Mục đích |
 |---|---|---|
-| `STUDIO_ENABLE_CODE_NODES` | `1` | `0` để tắt chế độ Code. |
+| `STUDIO_ENABLE_CODE_ENVIRONMENTS` | `0` | `1` bật dựng môi trường phụ thuộc do admin quản lý khi chế độ Code chạy bằng Docker. API và worker cần dùng chung Docker daemon. |
+| `STUDIO_ENABLE_CODE_NODES` | `1` | `0` để tắt chế độ Code (mặc định ở backend và Compose là `0`). |
 | `STUDIO_CODE_RUNTIME` | `subprocess` | Chạy trực tiếp trên server: code chạy trực tiếp trên máy chủ, không có Docker giới hạn quyền. Chỉ nên dùng cho code tin cậy. Image không có Docker daemon nên `docker` không dùng được ở đây. `remote` gửi lời gọi Code tới [dịch vụ sandbox](sandbox.vi.md). |
 | `STUDIO_SANDBOX_URL`, `STUDIO_SANDBOX_TOKEN` | rỗng | Dịch vụ sandbox và token dùng chung (từ 16 ký tự), cho `STUDIO_CODE_RUNTIME=remote`. |
 | `STUDIO_CODE_NO_NETWORK` | rỗng (`1` trong image sandbox) | `1` = code Python bị từ chối socket, process mới và ctypes (audit hook bên trong trình thông dịch). |

@@ -50,12 +50,21 @@ The variables that matter for the all-in-one image. The full list, including cha
 | `STUDIO_STORAGE_S3_MULTIPART_MB` | `8` | S3 multipart part size in MiB, minimum 5. |
 | `STUDIO_STORAGE_READ_MAX_KB` | `64` | Maximum KiB of UTF-8 `.txt` or `.csv` content an LLM workflow node reads from a Storage file per call. |
 
+## Datasets
+
+| Variable | Default in the image | Purpose |
+|---|---|---|
+| `STUDIO_ENABLE_DATASET_FORMULAS` | `0` | `1` enables authoring Formula columns in Studio. |
+| `STUDIO_ENABLE_DATASET_RELATIONS` | `0` | `1` enables authoring Relation columns and assigning links in Studio, workflows, Connected API, and CSV import. |
+| `STUDIO_PUBLIC_DATASET_RATE_IP` | `120` | Public read-only Dataset share requests per client IP per minute. |
+| `STUDIO_PUBLIC_DATASET_RATE_LINK` | `300` | Public read-only Dataset share requests per share link per minute. |
+
 ## Code nodes
 
 | Variable | Default in the image | Purpose |
 |---|---|---|
 | `STUDIO_ENABLE_CODE_ENVIRONMENTS` | `0` | `1` enables admin-managed dependency builds when Code mode uses Docker. The API and workers need the same Docker daemon. |
-| `STUDIO_ENABLE_CODE_NODES` | `1` | `0` turns Code mode off. |
+| `STUDIO_ENABLE_CODE_NODES` | `1` | `0` turns Code mode off (backend and Compose default to `0`). |
 | `STUDIO_CODE_RUNTIME` | `subprocess` | Runs on host: code runs directly on the server, without Docker limiting its access. Use only for trusted code. There is no Docker daemon in the image, so `docker` does not work here. `remote` sends Code calls to the [sandbox service](sandbox.md). |
 | `STUDIO_SANDBOX_URL`, `STUDIO_SANDBOX_TOKEN` | empty | The sandbox service and its shared token (16+ characters), for `STUDIO_CODE_RUNTIME=remote`. |
 | `STUDIO_CODE_NO_NETWORK` | empty (`1` in the sandbox image) | `1` = Python Code refuses sockets, new processes and ctypes (an audit hook inside the interpreter). |

@@ -111,6 +111,8 @@ Restart the processes after changing the settings.
 | --- | --- | --- |
 | `STUDIO_ENABLE_DATASET_FORMULAS` | unset/`0` | `1` enables authoring Formula definitions |
 | `STUDIO_ENABLE_DATASET_RELATIONS` | unset/`0` | `1` enables authoring Relation definitions and assigning links in Studio, workflow, Connected and CSV import |
+| `STUDIO_PUBLIC_DATASET_RATE_IP` | `120` | Public read-only Dataset share requests per client IP per minute |
+| `STUDIO_PUBLIC_DATASET_RATE_LINK` | `300` | Public read-only Dataset share requests per share link per minute |
 
 See [Dataset backup and upgrade](../guide/datasets.md#backup-upgrade-and-limits)
 before enabling preview in shared environments.
@@ -152,6 +154,7 @@ See [Storage backup and recovery](../guide/storage.md#backup-and-recovery) befor
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `STUDIO_ENABLE_CODE_NODES` | `0` | Turn Code mode on |
+| `STUDIO_ENABLE_CODE_ENVIRONMENTS` | `0` | Enable admin-managed dependency builds on the Docker runtime |
 | `STUDIO_CODE_RUNTIME` | `docker` | `docker`, or `subprocess` (runs on host: no Docker limiting its access) |
 | `STUDIO_CODE_IMAGE` | `studio-code:1` | Sandbox image |
 | `STUDIO_CODE_PACKAGES` | the image's | Packages shown in the editor |

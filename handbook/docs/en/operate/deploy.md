@@ -6,7 +6,7 @@ On a Docker host, install the command and start an instance from the
 [CLI](cli.md):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/quinguyen1502/superstep/develop/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/quinguyen1502/superstep/main/scripts/install.sh | sh
 superstep install
 ```
 
