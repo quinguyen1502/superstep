@@ -115,6 +115,26 @@ Restart the processes after changing the settings.
 See [Dataset backup and upgrade](../guide/datasets.md#backup-upgrade-and-limits)
 before enabling preview in shared environments.
 
+## Storage preview {#storage-preview}
+
+Set these variables on both the API and worker processes. Storage is off by default and disabled in demo mode.
+
+| Variable | Default | Effect |
+| --- | --- | --- |
+| `STUDIO_ENABLE_STORAGE` | `0` | `1` enables the private Storage library and workflow file reader. |
+| `STUDIO_STORAGE_BACKEND` | `fs` | Where file bytes live: `fs` or `s3`. |
+| `STUDIO_STORAGE_FS_PATH` | `/data/storage` | Dedicated persistent directory for `fs` (must not overlap `STUDIO_DB` or `STUDIO_ATTACHMENT_FS_PATH`). |
+| `STUDIO_STORAGE_MAX_FILE_MB` | `10` | Maximum uploaded file size in MiB. |
+| `STUDIO_STORAGE_MAX_COLLECTION_MB` | `512` | Byte quota per collection in MiB. |
+| `STUDIO_STORAGE_MAX_COLLECTION_FILES` | `1000` | File count quota per collection. |
+| `STUDIO_STORAGE_S3_BUCKET`, `STUDIO_STORAGE_S3_PREFIX` | empty | Private S3 bucket and optional prefix (`storage-library/` is appended). |
+| `STUDIO_STORAGE_S3_ENDPOINT`, `STUDIO_STORAGE_S3_REGION`, `STUDIO_STORAGE_S3_PATH_STYLE` | empty | S3-compatible endpoint, region, and path-style toggle. |
+| `STUDIO_STORAGE_S3_ACCESS_KEY_ID`, `STUDIO_STORAGE_S3_SECRET_ACCESS_KEY` | empty | Explicit S3 credentials or default AWS credential chain. |
+| `STUDIO_STORAGE_S3_MULTIPART_MB` | `8` | Multipart threshold/chunk size in MiB (minimum 5). |
+| `STUDIO_STORAGE_READ_MAX_KB` | `64` | Maximum KiB of UTF-8 `.txt` or `.csv` content streamed into an LLM step. |
+
+See [Storage backup and recovery](../guide/storage.md#backup-and-recovery) before enabling in production.
+
 ## Tools, e-mail and MCP
 
 | Variable | Default | Meaning |

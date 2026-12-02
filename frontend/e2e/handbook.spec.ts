@@ -424,5 +424,70 @@ for (const lang of ['en', 'vi'] as Lang[]) {
       await expect(page.locator('#agent-tool-0-url-source')).toBeVisible()
       await save('browser-agent-url-binding', page.locator('body'))
     })
+
+    // Private Storage library + LLM node workflow read. Run alone with `-g "storage"`.
+    test(`storage ${lang}`, async ({ page }) => {
+      await page.addInitScript(([l]) => { localStorage.setItem('lang', l); localStorage.setItem('theme', 'light') }, [lang])
+      await page.goto('/login'); await expect(page.locator('#auth-submit')).toBeVisible()
+      const H = { Authorization: `Bearer ${await signIn(page, 'admin@example.com', 'admin123')}` }
+      const existing = (await (await page.request.get('/api/storage/collections', { headers: H })).json()).data.items
+      for (const item of existing) {
+        const fileList = (await (await page.request.get(`/api/storage/collections/${item.id}/files`, { headers: H })).json()).data.items
+        for (const f of fileList) await page.request.delete(`/api/storage/collections/${item.id}/files/${f.id}`, { headers: H })
+        await page.request.delete(`/api/storage/collections/${item.id}`, { headers: H })
+      }
+
+      const viMode = lang === 'vi'
+      const collectionName = viMode ? vin('handbook.storage.collection') : 'Operations docs'
+      const cid = (await (await page.request.post('/api/storage/collections', { headers: H, data: { name: collectionName } })).json()).data.id as string
+      const csvFile = (await (await page.request.post(`/api/storage/collections/${cid}/files`, {
+        headers: { ...H, 'X-File-Name': encodeURIComponent('quarterly-report.csv'), 'Content-Type': 'text/csv' },
+        data: Buffer.from('region,total\nNorth,4200\nSouth,3150\n'),
+      })).json()).data
+      await page.request.post(`/api/storage/collections/${cid}/files`, {
+        headers: { ...H, 'X-File-Name': encodeURIComponent('meeting-notes.txt'), 'Content-Type': 'text/plain' },
+        data: Buffer.from('Quarterly summary action items\n'),
+      })
+      await page.request.post(`/api/storage/collections/${cid}/files`, {
+        headers: { ...H, 'X-File-Name': encodeURIComponent('workflow-config.json'), 'Content-Type': 'application/json' },
+        data: Buffer.from('{"model":"gpt-4o-mini","max_kb":64}\n'),
+      })
+
+      await page.goto(`/storage/${cid}`)
+      await expect(page.getByRole('row').filter({ hasText: 'quarterly-report.csv' })).toBeVisible()
+      await expect(page.getByRole('row').filter({ hasText: 'meeting-notes.txt' })).toBeVisible()
+      await expect(page.getByRole('row').filter({ hasText: 'workflow-config.json' })).toBeVisible()
+      await shot(page, lang, 'storage-library')
+
+      const wf = {
+        name: viMode ? vin('handbook.storage.workflow') : 'Read quarterly report',
+        state: [{ name: 'message', type: 'string' }, { name: 'answer', type: 'string' }],
+        nodes: [
+          N('start', 'start', 40, { label: T[lang].start }, 180),
+          N('read', 'llm', 320, {
+            label: viMode ? vin('handbook.storage.node') : 'Read report',
+            model: 'gpt-4o-mini',
+            prompt: '{{state.message}}',
+            output_field: 'answer',
+            storage_file: { collection_id: cid, source: 'file', file_id: csvFile.id },
+          }, 180),
+          N('end', 'end', 600, { label: T[lang].end }, 180),
+        ],
+        edges: [{ id: '1', source: 'start', target: 'read' }, { id: '2', source: 'read', target: 'end' }],
+      }
+      const wid = (await (await page.request.post('/api/workflows', { headers: H, data: wf })).json()).data.id as string
+      await page.request.put(`/api/storage/collections/${cid}/access/grants/${wid}`, { headers: H })
+
+      await page.goto(`/workflows/${wid}`)
+      await expect(page.locator('.react-flow__node')).toHaveCount(3)
+      await fit(page)
+      await setInput(page, JSON.stringify({ message: viMode ? vin('handbook.storage.message') : 'Summarize totals by region' }, null, 2))
+      await run(page)
+      await page.locator('.react-flow__node[data-id="read"]').click()
+      await page.locator('#config-tab-settings').click()
+      await expect(page.locator('#llm-storage')).toBeVisible()
+      await page.locator('#llm-storage').scrollIntoViewIfNeeded()
+      await shot(page, lang, 'storage-workflow')
+    })
   })
 }

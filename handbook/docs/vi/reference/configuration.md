@@ -115,6 +115,26 @@ Khởi động lại các tiến trình sau khi đổi cấu hình.
 Xem [sao lưu và nâng cấp tập dữ liệu](../guide/datasets.md#backup-upgrade-and-limits)
 trước khi bật xem trước trong môi trường dùng chung.
 
+## Xem trước Kho lưu trữ {#storage-preview}
+
+Thiết lập các biến này trên cả tiến trình API và worker. Kho lưu trữ mặc định tắt và không khả dụng ở chế độ demo.
+
+| Biến | Mặc định | Tác dụng |
+| --- | --- | --- |
+| `STUDIO_ENABLE_STORAGE` | `0` | `1` bật thư viện Kho lưu trữ riêng tư và khả năng đọc tệp từ workflow. |
+| `STUDIO_STORAGE_BACKEND` | `fs` | Nơi lưu nội dung tệp: `fs` hoặc `s3`. |
+| `STUDIO_STORAGE_FS_PATH` | `/data/storage` | Thư mục lưu trữ bền vững riêng cho `fs` (không được trùng với `STUDIO_DB` hay `STUDIO_ATTACHMENT_FS_PATH`). |
+| `STUDIO_STORAGE_MAX_FILE_MB` | `10` | Dung lượng tối đa mỗi tệp tải lên (MiB). |
+| `STUDIO_STORAGE_MAX_COLLECTION_MB` | `512` | Hạn mức dung lượng mỗi bộ sưu tập (MiB). |
+| `STUDIO_STORAGE_MAX_COLLECTION_FILES` | `1000` | Số tệp tối đa mỗi bộ sưu tập. |
+| `STUDIO_STORAGE_S3_BUCKET`, `STUDIO_STORAGE_S3_PREFIX` | trống | Bucket S3 riêng tư và tiền tố tuỳ chọn (tự nối thêm `storage-library/`). |
+| `STUDIO_STORAGE_S3_ENDPOINT`, `STUDIO_STORAGE_S3_REGION`, `STUDIO_STORAGE_S3_PATH_STYLE` | trống | Endpoint, region và kiểu URL path cho dịch vụ tương thích S3. |
+| `STUDIO_STORAGE_S3_ACCESS_KEY_ID`, `STUDIO_STORAGE_S3_SECRET_ACCESS_KEY` | trống | Khoá truy cập S3 tường minh hoặc chuỗi credential mặc định của AWS. |
+| `STUDIO_STORAGE_S3_MULTIPART_MB` | `8` | Kích thước phần tải nhiều phần lên S3 (MiB), tối thiểu 5. |
+| `STUDIO_STORAGE_READ_MAX_KB` | `64` | Số KiB nội dung UTF-8 `.txt` hoặc `.csv` tối đa đọc vào một bước LLM. |
+
+Xem [sao lưu và khôi phục Kho lưu trữ](../guide/storage.md#backup-and-recovery) trước khi bật trên môi trường dùng chung.
+
 ## Tool, email và MCP
 
 | Biến | Mặc định | Nghĩa |

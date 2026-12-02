@@ -15,7 +15,7 @@ async function capture(page: Page, testInfo: TestInfo, name: string) {
   await testInfo.attach(name, { path, contentType: 'image/png' })
 }
 
-test('configures Storage file selection and input mapping on an LLM node, grants access, runs, and handles revocation', async ({ page, browser }, testInfo) => {
+test('reuses one Storage file across two workflows, enforces grants, and handles revocation', async ({ page, browser }, testInfo) => {
   await page.addInitScript(() => {
     localStorage.setItem('lang', 'en')
     localStorage.setItem('theme', 'light')
@@ -90,9 +90,32 @@ test('configures Storage file selection and input mapping on an LLM node, grants
   await capture(page, testInfo, 'storage-files-grid-en-light-desktop')
   await page.getByRole('button', { name: 'List' }).click()
 
-  const workflowName = `Storage reader ${Date.now().toString(36)}`
+  const suffix = Date.now().toString(36)
+  const workflowName = `Storage static reader ${suffix}`
+  const workflowTwoName = `Storage input reader ${suffix}`
   const wid = await newWorkflow(page, headers, {
     name: workflowName,
+    state: [
+      { name: 'message', type: 'string' },
+      { name: 'answer', type: 'string' },
+    ],
+    nodes: [
+      N('s', 'start', 40),
+      N('llm', 'llm', 300, {
+        label: 'Reader',
+        model: 'gpt-4o-mini',
+        prompt: '{{state.message}}',
+        output_field: 'answer',
+      }),
+      N('e', 'end', 560),
+    ],
+    edges: [
+      { id: 'e1', source: 's', target: 'llm' },
+      { id: 'e2', source: 'llm', target: 'e' },
+    ],
+  })
+  const wid2 = await newWorkflow(page, headers, {
+    name: workflowTwoName,
     state: [
       { name: 'message', type: 'string' },
       { name: 'doc_id', type: 'string' },
@@ -101,7 +124,7 @@ test('configures Storage file selection and input mapping on an LLM node, grants
     nodes: [
       N('s', 'start', 40),
       N('llm', 'llm', 300, {
-        label: 'Reader',
+        label: 'Dynamic reader',
         model: 'gpt-4o-mini',
         prompt: '{{state.message}}',
         output_field: 'answer',
@@ -134,6 +157,10 @@ test('configures Storage file selection and input mapping on an LLM node, grants
   await expect(page.locator('.rounded-md').filter({ hasText: workflowName })).toBeVisible()
   await capture(page, testInfo, 'storage-workflow-access-en-light-desktop')
 
+  await pick(page, page.getByRole('combobox', { name: 'Workflow' }), workflowTwoName)
+  await page.getByRole('button', { name: 'Grant read access' }).click()
+  await expect(page.locator('.rounded-md').filter({ hasText: workflowTwoName })).toBeVisible()
+
   const mobileContext = await browser.newContext({
     baseURL: testInfo.project.use.baseURL,
     viewport: { width: 390, height: 844 },
@@ -156,6 +183,7 @@ test('configures Storage file selection and input mapping on an LLM node, grants
     await mobileContext.close()
   }
 
+  // Workflow 1 picks quarterly-report.csv directly and runs.
   await page.goto(`/workflows/${wid}`)
   await page.locator('.react-flow__node[data-id="llm"]').click()
   await page.locator('#config-tab-settings').click()
@@ -175,24 +203,27 @@ test('configures Storage file selection and input mapping on an LLM node, grants
   const firstRun = (await (await page.request.get(`/api/workflows/${wid}/runs`, { headers })).json()).data[0]
   expect(firstRun.final_state.answer).toContain(`Attachments: document ${filename}`)
 
+  // Workflow 2 reuses the exact same CSV file via state field doc_id.
+  await page.goto(`/workflows/${wid2}`)
+  await page.locator('.react-flow__node[data-id="llm"]').click()
+  await page.locator('#config-tab-settings').click()
+  await page.locator('#llm-storage-enabled').click()
+  await pick(page, page.locator('#llm-storage-collection'), collectionName)
   await pick(page, page.locator('#llm-storage-source'), 'File ID from state field')
   await pick(page, page.locator('#llm-storage-field'), 'doc_id')
   await page.locator('#save-btn').click()
   await expect(page.locator('#unsaved-badge')).toHaveCount(0)
 
+  await page.locator('#run-tab').click()
   await page.locator('#run-input').fill(JSON.stringify({ message: 'read from input', doc_id: fileId }))
   await page.locator('#run-btn').click()
   await expect(page.locator('#trace-summary')).toHaveAttribute('data-status', 'ok', { timeout: 30_000 })
   await page.locator('#llm-storage').scrollIntoViewIfNeeded()
   await capture(page, testInfo, 'storage-workflow-input-en-light-desktop')
-  const secondRun = (await (await page.request.get(`/api/workflows/${wid}/runs`, { headers })).json()).data[0]
+  const secondRun = (await (await page.request.get(`/api/workflows/${wid2}/runs`, { headers })).json()).data[0]
   expect(secondRun.final_state.answer).toContain(`Attachments: document ${filename}`)
 
-  await pick(page, page.locator('#llm-storage-source'), 'Selected file')
-  await pick(page, page.locator('#llm-storage-file'), filename)
-  await page.locator('#save-btn').click()
-  await expect(page.locator('#unsaved-badge')).toHaveCount(0)
-
+  // Revoke Workflow 1 only; verify Workflow 1 fails cleanly while Workflow 2 keeps running.
   await page.goto(`/storage/${cid}?tab=access`)
   await page.getByRole('button', { name: `Revoke access for ${workflowName}` }).click()
   const confirm = page.getByRole('alertdialog', { name: 'Revoke workflow access' })
@@ -200,8 +231,23 @@ test('configures Storage file selection and input mapping on an LLM node, grants
   await expect(submit).toBeDisabled()
   await confirm.getByRole('textbox').fill(workflowName)
   await submit.click()
-  await expect(page.getByText('No workflow grants.')).toBeVisible()
+  await expect(page.locator('.rounded-md').filter({ hasText: workflowName })).toHaveCount(0)
+  await expect(page.locator('.rounded-md').filter({ hasText: workflowTwoName })).toBeVisible()
 
+  await page.goto(`/workflows/${wid}`)
+  await page.locator('#run-tab').click()
+  await page.locator('#run-input').fill('{"message": "after revoke"}')
+  await page.locator('#run-btn').click()
+  await expect(page.locator('#trace-summary')).toHaveAttribute('data-status', 'error', { timeout: 30_000 })
+  await expect(page.locator('#trace-timeline')).toContainText('The workflow does not have access to this Storage collection')
+
+  await page.goto(`/workflows/${wid2}`)
+  await page.locator('#run-tab').click()
+  await page.locator('#run-input').fill(JSON.stringify({ message: 'still authorized', doc_id: fileId }))
+  await page.locator('#run-btn').click()
+  await expect(page.locator('#trace-summary')).toHaveAttribute('data-status', 'ok', { timeout: 30_000 })
+
+  // Deleting the file leaves Workflow 1 showing recoverable unavailable hints in EN and VI.
   expect((await page.request.delete(`/api/storage/collections/${cid}/files/${fileId}`, { headers })).ok()).toBeTruthy()
   await page.goto(`/workflows/${wid}`)
   await page.locator('.react-flow__node[data-id="llm"]').click()

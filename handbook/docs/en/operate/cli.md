@@ -80,6 +80,8 @@ instance's `STUDIO_ATTACHMENT_STORAGE`. `--force` restores anyway and keeps the
 instance's own `STUDIO_ATTACHMENT_*` settings; the files go back to the backend
 their rows name, and `superstep attachments migrate` then moves them.
 
+Private Storage files (`STUDIO_ENABLE_STORAGE=1`) are backed up and restored separately alongside the database; see [Storage backup and recovery](../guide/storage.md#backup-and-recovery).
+
 ## Attachment storage
 
 ```bash
