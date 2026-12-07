@@ -26,10 +26,6 @@ max_file_lines_skip_paths:
   - "backend/app/engine/browser_export_ts.py"
   - "backend/app/engine/browser_export.py"
   - "backend/app/engine/dataset_python_standalone.py"
-  - "backend/app/engine/agents.py"
-  - "backend/app/services/telemetry.py"
-  - "backend/app/repositories/dataset_rows.py"
-  - "sdk/python/src/superstep/cli/backup.py"
 
 forbidden_patterns:
   - pattern: "os\\.getcwd\\(|Path\\.cwd\\("
