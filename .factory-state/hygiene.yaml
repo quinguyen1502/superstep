@@ -18,14 +18,6 @@ max_file_lines_skip_paths:
   - "frontend/e2e/datasets.spec.ts"
   - "backend/tests/test_browser_python_export.py"
   - "backend/tests/test_browser_typescript_export.py"
-  # Grandfathered source files over 600 lines (shrink in follow-up refactoring tasks)
-  - "backend/app/engine/typescript_export.py"
-  - "backend/app/engine/python_export.py"
-  - "backend/app/engine/dataset_typescript_standalone.py"
-  - "backend/app/engine/export_runtime.py"
-  - "backend/app/engine/browser_export_ts.py"
-  - "backend/app/engine/browser_export.py"
-  - "backend/app/engine/dataset_python_standalone.py"
 
 forbidden_patterns:
   - pattern: "os\\.getcwd\\(|Path\\.cwd\\("
