@@ -9,7 +9,7 @@ import { vt, vin } from './catalog'
 
 test.skip(!process.env.HANDBOOK_SHOTS, 'set HANDBOOK_SHOTS=1 to capture the quickstart')
 test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1.5 })
-test.setTimeout(240_000)
+test.setTimeout(300_000)
 
 type Lang = 'en' | 'vi'
 type Box = [number, number, number, number]
@@ -20,6 +20,7 @@ const T = {
     question: 'Send this reply to the customer?\n\n{{state.reply}}',
     message: 'My order A100 arrived broken. Can I get a refund?', token: 'billing-service', schedule: 'Weekday check', history: 'History', wfName: 'Workflow name',
     refund: 'Order A100 arrived broken, please refund it', kb: 'Refund policy',
+    dataset: 'Support tickets', subject: 'Printer jam', collection: 'Operations docs',
   },
   vi: {
     name: vin('quickstart.name'), draft: vin('quickstart.draft'), approve: vin('quickstart.approve'), label: vt('field.label'), output: vt('field.outputField'), addField: vt('editor.addField'),
@@ -28,6 +29,7 @@ const T = {
     message: vin('quickstart.message'), token: 'billing-service', schedule: vin('quickstart.schedule'), history: vt('editor.tabHistory'), wfName: vt('editor.nameLabel'),
     refund: 'Order A100 arrived broken, please refund it',  // the template's tools are in English: the mock agent picks one by shared words
     kb: vin('quickstart.kb'),
+    dataset: vin('handbook.names.dataset'), subject: vin('handbook.names.printer'), collection: vin('handbook.storage.collection'),
   },
 }
 // Frames that also illustrate the quickstart page
@@ -227,6 +229,64 @@ for (const lang of ['en', 'vi'] as Lang[]) {
       await page.locator('#mcp-enabled').click(); await expect(page.locator('#mcp-snippet')).toBeVisible()
       await snap('mcp', { enabled: page.locator('#mcp-enabled'), snippet: page.locator('#mcp-snippet') })
       await page.keyboard.press('Escape')
+
+      // TypeScript / Python export
+      await page.locator('#more-btn').click(); await page.locator('#code-btn').click()
+      await page.locator('#code-export-language').click(); await page.locator('#code-export-language-typescript').click()
+      await expect(page.locator('#code-view')).toHaveAttribute('data-language', 'typescript')
+      await expect(page.locator('#code-export-language')).toHaveText('TypeScript')
+      await snap('code-export', { lang: page.locator('#code-export-language'), code: page.locator('#code-view'), download: page.locator('#code-download-project') })
+
+      // Datasets with a Formula column
+      for (const item of (await (await page.request.get('/api/datasets', { headers: H })).json()).data.items as { id: string }[]) {
+        const rev = (await (await page.request.get(`/api/datasets/${item.id}`, { headers: H })).json()).data.revision
+        await page.request.delete(`/api/datasets/${item.id}?revision=${rev}`, { headers: H })
+      }
+      const createdDs = await page.request.post('/api/datasets', {
+        headers: H, data: {
+          name: s.dataset,
+          columns: [
+            { key: 'ticket', label: 'Ticket', kind: 'auto_number' },
+            { key: 'subject', label: 'Subject', kind: 'text', required: true },
+            { key: 'hours', label: 'Hours', kind: 'number' },
+            { key: 'rate', label: 'Rate', kind: 'number' },
+            { key: 'cost', label: 'Cost', kind: 'number', formula: { version: 1, expression: '[hours] * [rate]' } },
+          ],
+        },
+      })
+      expect(createdDs.ok(), await createdDs.text()).toBeTruthy()
+      const ds = (await createdDs.json()).data
+      for (const values of [{ subject: s.subject, hours: 4, rate: 37.5 }, { subject: 'New laptop', hours: 2, rate: 50 }, { subject: 'VPN access', hours: 1, rate: 45 }]) {
+        const row = await page.request.post(`/api/datasets/${ds.id}/rows`, { headers: H, data: { values } })
+        expect(row.ok(), await row.text()).toBeTruthy()
+      }
+      await page.goto(`/datasets/${ds.id}`)
+      await expect(page.getByTestId('dataset-row')).toHaveCount(3)
+      await snap('datasets', { grid: page.getByTestId('dataset-row').first() })
+
+      // Private Storage library
+      for (const item of (await (await page.request.get('/api/storage/collections', { headers: H })).json()).data.items as { id: string }[]) {
+        const fl = (await (await page.request.get(`/api/storage/collections/${item.id}/files`, { headers: H })).json()).data.items as { id: string }[]
+        for (const f of fl) await page.request.delete(`/api/storage/collections/${item.id}/files/${f.id}`, { headers: H })
+        await page.request.delete(`/api/storage/collections/${item.id}`, { headers: H })
+      }
+      const cid = (await (await page.request.post('/api/storage/collections', { headers: H, data: { name: s.collection } })).json()).data.id as string
+      for (const [name, type, text] of [
+        ['quarterly-report.csv', 'text/csv', 'region,total\nNorth,4200\nSouth,3150\n'],
+        ['meeting-notes.txt', 'text/plain', 'Quarterly summary action items\n'],
+        ['workflow-config.json', 'application/json', '{"model":"gpt-4o-mini","max_kb":64}\n'],
+      ]) {
+        await page.request.post(`/api/storage/collections/${cid}/files`, { headers: { ...H, 'X-File-Name': encodeURIComponent(name), 'Content-Type': type }, data: Buffer.from(text) })
+      }
+      await page.goto(`/storage/${cid}`)
+      await expect(page.getByRole('row').filter({ hasText: 'quarterly-report.csv' })).toBeVisible()
+      await snap('storage', { list: page.getByRole('row').filter({ hasText: 'quarterly-report.csv' }) })
+
+      // Usage & observability dashboard
+      await page.goto('/settings/usage')
+      await expect(page.locator('#usage-workflows-table')).toBeVisible()
+      await snap('usage', { table: page.locator('#usage-workflows-table') })
+
       // The phone layout: the same signed-in session at 390x844, saved as phone-*.png (shown in a phone frame)
       const phone = await browser.newContext({ storageState: await page.context().storageState(), viewport: { width: 390, height: 844 },
         deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: lang === 'en' ? 'en-US' : 'vi-VN' })

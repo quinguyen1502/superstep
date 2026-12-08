@@ -17,6 +17,18 @@ có phiên bản, thay đổi bổ sung và thời gian hỗ trợ.
 
     Envelope, xác thực, socket chạy run và mọi endpoint.
 
+-   :material-code-json:{ .lg .middle } **[Tham chiếu API công khai](public-api.md)**
+
+    ---
+
+    Chạy workflow công khai, route Tập dữ liệu, lịch chạy và spec OpenAPI.
+
+-   :material-check-decagram-outline:{ .lg .middle } **[Tương thích Chat API](compatibility.md)**
+
+    ---
+
+    Đường dẫn có phiên bản, đảm bảo trường bổ sung và thời gian hỗ trợ.
+
 -   :material-alert-circle-outline:{ .lg .middle } **[Mã lỗi](errors.md)**
 
     ---

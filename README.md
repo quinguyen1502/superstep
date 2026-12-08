@@ -43,8 +43,8 @@
     <td width="50%" valign="top"><b>Triggers</b><br>HTTP API with tokens, signed webhooks, cron schedules, chat commands</td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><b>Python & TypeScript code</b><br>Code nodes in a locked Docker sandbox; any model, MCP and pgvector</td>
-    <td width="50%" valign="top"><b>Workflow export</b><br>Inspect and export LangGraph code in Python or TypeScript</td>
+    <td width="50%" valign="top"><b>Python & TypeScript code</b><br>Code nodes in a locked Docker sandbox with versioned environments; any model, MCP and pgvector</td>
+    <td width="50%" valign="top"><b>Workflow export</b><br>Inspect and export LangGraph code in Python or TypeScript with Dataset bindings</td>
   </tr>
 </table>
 
@@ -81,47 +81,60 @@ docker compose up --build   # http://localhost:8080
    and Code nodes. Start from a template and use typed state, reducers,
    and `{{state.field}}` references that Studio checks before a run.
 2. **Datasets.** Create personal or team tables with typed columns, validation,
-   scoped access, and CSV import and export. Combine nested filters, grouping,
-   pinned columns, and column summaries. Paste or fill cells as a batch, with undo.
-   Dataset nodes and Agent tools can read, write, and aggregate rows within
-   their workflow's grants.
+   scoped access, and CSV import and export. Configure Formula and
+   opt-in Relation columns, browse live-updating grids, share read-only links,
+   or integrate through the typed Python and TypeScript Dataset SDKs.
+   Combine nested filters, grouping, pinned columns, and column summaries;
+   paste or fill cells as a batch with undo. Dataset nodes and Agent tools
+   can read, write, and aggregate rows within their workflow's grants.
    [Datasets guide](https://quinguyen1502.github.io/superstep/guide/datasets/)
-3. **Run traces:** duration, tokens and cost per node, the input, output and
+3. **Private Storage.** Opt-in collection and file library (`fs` or S3
+   backends) with Studio previews, scoped workflow access grants, and bounded
+   UTF-8 `.txt`/`.csv` reading directly inside LLM nodes.
+   [Storage guide](https://quinguyen1502.github.io/superstep/guide/storage/)
+4. **Run traces:** duration, tokens and cost per node, the input, output and
    state diff of every step, step-by-step and run-to-node debugging. Test
    cases check a workflow's results, and test runs can be compared.
-4. **Agent node:** a model picks and calls the tools you allow (MCP server
-   tools, HTTP requests, built-in functions, knowledge base search) until it
-   answers, with a round limit and an approval before the tools you mark.
-   Agents hand the conversation off to each other, a chat continues with the
-   agent that answered last, and the Help desk template shows the pattern.
-5. **Human in the loop:** a Human node pauses a run from a checkpoint; approve
+5. **Agent node:** a model picks and calls the tools you allow (MCP server
+   tools, HTTP requests, managed Google Drive/Sheets actions, Browser tools,
+   built-in functions, knowledge base search) until it answers, with a round
+   limit and an approval before the tools you mark. Agents hand the
+   conversation off to each other, a chat continues with the agent that
+   answered last, and the Help desk template shows the pattern.
+   [Browser tools guide](https://quinguyen1502.github.io/superstep/guide/browser/)
+6. **Human in the loop:** a Human node pauses a run from a checkpoint; approve
    in the studio's Approvals inbox, or from Slack, Telegram, WhatsApp, email
    or Teams; deadlines send reminders, escalate or expire a waiting run. AI
    review can suggest an answer or approve automatically under rules, with a
    daily cap, kill switches and a notice to the run owner.
-6. **Chat:** chat with a workflow in the studio, on a published page or in a
-   widget; people attach images and documents, which reach LLM and Agent
-   nodes. Files are stored in the database, a folder or an S3 bucket, and
-   `superstep attachments migrate` moves them between backends.
-7. **Triggers and schedules.** Start a sync or async run with a workflow
+7. **Chat & embed SDKs:** chat with a workflow in Studio, on a published
+   page, with the `@superstep/react` toolkit, or in a programmable script
+   widget; people edit/regenerate branches and attach images and documents
+   reaching LLM and Agent nodes. Authenticate end users via signed
+   third-party tokens; store files in the database, a folder or an S3 bucket,
+   and migrate backends with `superstep attachments migrate`.
+8. **Triggers and schedules.** Start a sync or async run with a workflow
    token, or trigger a run from Slack or Telegram. Configure signed result
    webhooks with retries. Set cron schedules with time zones in Studio, or
    manage and preview them through the Python and TypeScript SDKs.
    [Public schedule API](https://quinguyen1502.github.io/superstep/run/public-api/#schedules)
-8. **Reliability:** checkpoints in the database, leased worker jobs, and
+9. **Reliability:** checkpoints in the database, leased worker jobs, and
    effectively-once side effects through idempotency keys and a result ledger.
-9. **Models and tools:** OpenAI, Anthropic, OpenRouter, Ollama, LM Studio and
-   OpenAI-compatible servers; pgvector knowledge bases; MCP servers; Python
-   and TypeScript code in a locked Docker container.
-10. **Operations and observability.** Track tokens and estimated cost by
+10. **Models and tools:** OpenAI, Anthropic, OpenRouter, Ollama, LM Studio and
+    OpenAI-compatible servers; pgvector knowledge bases; MCP servers; Python
+    and TypeScript code nodes with versioned runtime dependency environments
+    in a locked Docker container.
+    [Code runtime guide](https://quinguyen1502.github.io/superstep/operate/code-runtime/)
+11. **Operations and observability.** Track tokens and estimated cost by
     model, user, and team. Set monthly budgets with notifications, monitor run
     success and API availability, and collect metrics and traces with
     OpenTelemetry. Studio includes roles, an audit log, and workflow version
     history. The CLI installs, upgrades, backs up, and checks instances.
     [Observability guide](https://quinguyen1502.github.io/superstep/operate/observability/)
-11. **Workflow export.** Use the Code tab to inspect generated LangGraph code
-    for the selected node. Export supported workflows as a Python or TypeScript
-    file or project with Dataset bindings where applicable.
+12. **Workflow export.** Use the Code tab to inspect generated LangGraph code
+    for the selected node. Export supported workflows as a standalone Python or
+    TypeScript (LangGraph.js) file or runnable project with Dataset Formula and
+    Relation bindings where applicable.
     [Export guide](https://quinguyen1502.github.io/superstep/guide/python-export/)
 
 ## How it works
@@ -161,9 +174,9 @@ Fly.io, Railway, Zeabur, Northflank, Coolify and Dokploy (the full-feature path 
 | Topic | Handbook section |
 | --- | --- |
 | Install, quickstart, concepts | [Get started](https://quinguyen1502.github.io/superstep/start/) |
-| Editor, nodes, state, Agent node, hand-offs, Code mode, knowledge, MCP | [Build](https://quinguyen1502.github.io/superstep/guide/) |
-| Traces, tests, chat and attachments, human approval, AI review, API triggers, schedules, chat triggers | [Run](https://quinguyen1502.github.io/superstep/run/) |
-| Deployment, CLI, accounts, roles, providers, channels | [Operate](https://quinguyen1502.github.io/superstep/operate/) |
+| Editor, nodes, state, Agent node, Code mode, Browser tools, Datasets, Storage | [Build](https://quinguyen1502.github.io/superstep/guide/) |
+| Traces, tests, chat, React toolkit, widget, human approval, triggers, schedules | [Run](https://quinguyen1502.github.io/superstep/run/) |
+| Deployment, CLI, accounts, roles, providers, channels, Code runtime, observability | [Operate](https://quinguyen1502.github.io/superstep/operate/) |
 | Configuration, HTTP API, error codes, architecture | [Reference](https://quinguyen1502.github.io/superstep/reference/) |
 | Start workflows from other services: Python and TypeScript SDKs, public API reference | [Public API and SDKs](https://quinguyen1502.github.io/superstep/run/public-api/), [reference](https://quinguyen1502.github.io/superstep/reference/public-api/) |
 
@@ -184,6 +197,7 @@ npm run test:e2e
 | --- | --- |
 | `backend/app/` | FastAPI app: routers → services → repositories and the LangGraph engine ([layers](docs/backend-architecture.md)) |
 | `frontend/` | React, TypeScript, Vite, React Flow, Tailwind v4, shadcn/ui ([UI rules](docs/ui-conventions.md)) |
+| `packages/react/` | Shared React chat toolkit (`@superstep/react`) and programmable embed widget (`window.Superstep`) |
 | `handbook/` | The documentation site (Zensical) |
 | `sdk/` | Python (`superstep`) and TypeScript (`@superstep/sdk`) clients for the public API ([SDKs](sdk/README.md)); spec in `docs/api/openapi.public.json` |
 | `scripts/promo/` | The quickstart video renderer |

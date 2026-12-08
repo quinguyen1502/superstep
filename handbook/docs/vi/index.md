@@ -15,7 +15,7 @@ FastAPI kiểm tra, biên dịch nó thành `StateGraph` của LangGraph, rồi 
 sự kiện của từng node. Cùng một workflow có thể được khởi chạy qua HTTP, theo
 lịch cron, hoặc dừng lại chờ người quyết định.
 
-<video id="video" class="home-video" controls playsinline preload="none" poster="assets/video/studio-intro-vi.jpg" aria-label="Video bắt đầu nhanh: dựng, chạy, duyệt và gọi một workflow, rồi node Agent, du hành thời gian, tool MCP và giao diện điện thoại">
+<video id="video" class="home-video" controls playsinline preload="none" poster="assets/video/studio-intro-vi.jpg" aria-label="Video bắt đầu nhanh: dựng, chạy, duyệt và gọi một workflow, rồi node Agent, du hành thời gian, tool MCP, xuất mã Python và TypeScript, Tập dữ liệu, Kho lưu trữ, Bảng sử dụng và giao diện điện thoại">
   <source src="assets/video/studio-intro-vi.mp4" type="video/mp4">
 </video>
 
@@ -49,8 +49,11 @@ nó qua HTTP trong khoảng mười phút.
     [Trình soạn thảo](guide/editor.md) · [Các loại node](guide/nodes.md) ·
     [State và tham chiếu](guide/state.md) · [Chế độ Code](guide/code-mode.md) ·
     [Kho tri thức](guide/knowledge.md) · [Máy chủ MCP](guide/mcp.md) ·
+    [Công cụ Google Drive](guide/google-drive.md) · [Công cụ trình duyệt](guide/browser.md) ·
     [Node Agent](guide/agent.md) · [Chuyển giao giữa agent](guide/handoffs.md) ·
-    [Mẫu workflow](guide/templates.md) · [Phiên bản](guide/versions.md)
+    [Mẫu workflow](guide/templates.md) · [Phiên bản](guide/versions.md) ·
+    [Xuất ra Python & TypeScript](guide/python-export.md) · [Tập dữ liệu](guide/datasets.md) ·
+    [Kho lưu trữ](guide/storage.md)
 
 -   :material-play-circle-outline:{ .lg .middle } **Chạy**
 
@@ -58,7 +61,10 @@ nó qua HTTP trong khoảng mười phút.
 
     [Run và trace](run/traces.md) · [Duyệt bởi người](run/human-approval.md) ·
     [AI duyệt](run/ai-review.md) · [Chat và tệp đính kèm](run/chat.md) ·
-    [API trigger và webhook](run/api-triggers.md) · [Lịch chạy](run/schedules.md)
+    [Bộ giao diện React chat](run/chat-react.md) · [Widget chat](run/chat-widget.md) ·
+    [API trigger và webhook](run/api-triggers.md) · [API công khai và SDK](run/public-api.md) ·
+    [Workflow làm công cụ MCP](run/mcp-server.md) · [Lịch chạy](run/schedules.md) ·
+    [Chạy từ chat](run/chat-triggers.md) · [Kiểm thử workflow](run/tests.md)
 
 -   :material-server-outline:{ .lg .middle } **Vận hành**
 
@@ -66,14 +72,16 @@ nó qua HTTP trong khoảng mười phút.
 
     [Triển khai bằng Compose](operate/deploy.md) · [CLI](operate/cli.md) · [Tài khoản](operate/accounts.md) ·
     [Vai trò và chia sẻ](operate/access.md) · [Nhà cung cấp LLM](operate/providers.md) ·
-    [Kênh duyệt](operate/channels.md) · [Môi trường chạy Code](operate/code-runtime.md) ·
-    [Quan sát hệ thống](operate/observability.md) · [Import repo](operate/import.md)
+    [Kênh duyệt](operate/channels.md) · [Mở studio cục bộ ra internet](operate/expose-local.md) ·
+    [Môi trường chạy Code](operate/code-runtime.md) · [Quan sát hệ thống](operate/observability.md) ·
+    [Import repo](operate/import.md)
 
 -   :material-book-open-variant:{ .lg .middle } **Tham chiếu**
 
     ---
 
     [Cấu hình](reference/configuration.md) · [HTTP API](reference/api.md) ·
+    [Tham chiếu API công khai](reference/public-api.md) · [Tương thích Chat API](reference/compatibility.md) ·
     [Mã lỗi](reference/errors.md) · [Kiến trúc](reference/architecture.md) ·
     [Phím tắt](reference/shortcuts.md) · [Phát triển](reference/development.md) ·
     [Câu hỏi thường gặp](reference/faq.md)
@@ -88,8 +96,8 @@ nó qua HTTP trong khoảng mười phút.
 | API | FastAPI, SQLAlchemy, Alembic | Lưu workflow và phiên bản, kiểm tra và biên dịch, phục vụ REST và WebSocket |
 | Engine | `StateGraph` của LangGraph | Chạy graph theo superstep và lưu checkpoint state sau mỗi superstep |
 | Worker | Hàng đợi trong bộ nhớ hoặc Redis | Chạy run gọi qua API, run theo lịch, run được khôi phục, và gửi webhook |
-| Lưu trữ | SQLite, hoặc Postgres có pgvector | Workflow, run, checkpoint, credential và vector của kho tri thức |
-| Sandbox | Docker | Python trong node Tool và các repo LangGraph được import |
+| Lưu trữ | SQLite, hoặc Postgres có pgvector; tuỳ chọn hệ thống tệp/S3 | Workflow, Tập dữ liệu, Kho lưu trữ riêng tư, run, checkpoint, credential và vector của kho tri thức |
+| Sandbox | Docker | Node code Python & TypeScript (tuỳ chọn môi trường có phiên bản) và repo LangGraph được import |
 | Telemetry | OpenTelemetry | Mỗi run một trace, mỗi node một span, gửi tới OTLP hoặc LangSmith |
 
 Xem [Kiến trúc](reference/architecture.md) để biết đường đi của request và các

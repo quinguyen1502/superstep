@@ -41,11 +41,17 @@ accounts, access, providers, channels and the optional runtimes.
 
     Slack, Telegram, WhatsApp, e-mail and Microsoft Teams.
 
+-   :material-tunnel:{ .lg .middle } **[Expose a local studio](expose-local.md)**
+
+    ---
+
+    Route channel and approval callbacks to a local studio through a tunnel.
+
 -   :material-language-python:{ .lg .middle } **[Code runtime](code-runtime.md)**
 
     ---
 
-    Turn on Code mode, build the image, set limits.
+    Turn on Code mode, build the image, configure versioned Python/TypeScript environments and set limits.
 
 -   :material-chart-timeline-variant:{ .lg .middle } **[Observability](observability.md)**
 
