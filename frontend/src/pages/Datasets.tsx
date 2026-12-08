@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ChevronDown, ChevronRight, Download, Info, PanelLeftClose, PanelLeftOpen, Pencil, Plus, SearchX, Settings, Table2, Trash2, Upload, UserRoundCog } from 'lucide-react'
+import { ArrowLeft, ChevronDown, ChevronRight, Download, Info, PanelLeftClose, PanelLeftOpen, Pencil, Plus, SearchX, Settings, Table2, Trash2, Upload, UserRoundCog } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -25,6 +25,7 @@ import { Tip } from '@/components/tip'
 import { api, ApiError } from '@/lib/api'
 import { canManageDataset, datasetUrl, displayValue, emptyDatasetFilters, type DatasetFilters, type Dataset, type DatasetColumn, type DatasetPage, type DatasetSummary, type DatasetTeam } from '@/lib/datasets'
 import { can, useMe } from '@/lib/rbac'
+import { useIsMobile } from '@/lib/use-viewport-width'
 import { useLoadWhen } from '@/lib/use-when'
 import { cn } from '@/lib/utils'
 
@@ -51,11 +52,11 @@ export function DatasetsPage() {
   const confirm = useConfirmDelete()
   const datasetMenu = useRef<HTMLButtonElement>(null)
   const lostDataset = useRef<string | null>(null)
-  const [collapsed, setCollapsed] = useState(() => {
-    const stored = localStorage.getItem(SIDEBAR_KEY)
-    if (stored !== null) return stored === '1'
-    return Boolean(id) && window.matchMedia('(max-width: 767px)').matches
-  })
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(SIDEBAR_KEY) === '1')
+  const mobile = useIsMobile()
+  const mobileDetail = mobile && Boolean(id)
+  const mobileList = mobile && !id
+  const sidebarCollapsed = !mobile && collapsed
   const [viewOnlyOpen, setViewOnlyOpen] = useState(false)
   const [catalog, setCatalog] = useState<DatasetPage<DatasetSummary> | null>(null)
   const [catalogError, setCatalogError] = useState('')
@@ -192,66 +193,94 @@ export function DatasetsPage() {
     else groups.set(key, [item])
   }
 
+  const mobileEmpty = mobileList && Boolean(catalog && !catalog.items.length)
+  const viewOnlyNotice = viewOnly ? <div className={cn('flex gap-2 px-4 pt-2 text-xs text-muted-foreground md:items-start md:px-6 md:pt-4 md:text-sm',
+    mobileDetail && 'px-3 py-2', viewOnlyOpen ? 'items-start' : 'items-center')}>
+    <Info className="size-4 shrink-0 md:mt-0.5" aria-hidden="true" />
+    <p id="dataset-view-only" className={cn('min-w-0 flex-1', !viewOnlyOpen && 'max-md:line-clamp-1')}>{viewOnly}</p>
+    <Button type="button" variant="ghost" size="icon-xs" className={cn('shrink-0 md:hidden', viewOnlyOpen && '-mt-1')}
+      aria-expanded={viewOnlyOpen} aria-controls="dataset-view-only"
+      aria-label={t(viewOnlyOpen ? 'dataset.hideNotice' : 'dataset.showNotice')}
+      onClick={() => setViewOnlyOpen(open => !open)}>
+      <ChevronDown className={cn('transition-transform', viewOnlyOpen && 'rotate-180')} />
+    </Button>
+  </div> : null
+  const datasetActionsMenu = current ? <DatasetActionsMenu size="icon" icon={Settings} label={t('dataset.datasetActions')} triggerRef={datasetMenu}
+    edit={{ label: t('dataset.editDataset'), onSelect: () => setDatasetDialog('edit'), disabled: !manageable }}
+    actions={[
+      { icon: Upload, label: t('dataset.importCsv'), onSelect: () => setCsv({ dataset: current }), disabled: !editable },
+      { icon: Download, label: t('dataset.exportCsv'), onSelect: () => { void exportCsv(current) } },
+      ...(current.team_id && can(me, 'org.manage') ? [{ icon: UserRoundCog, label: t('dataset.transferOwner'), onSelect: () => setOwnerId(current.id) }] : []),
+    ]}
+    note={datasetNote}
+    remove={{ label: t('dataset.deleteDataset'), onSelect: () => askDeleteDataset(current), disabled: !manageable }} /> : null
+
   return <div className="flex min-h-dvh flex-col bg-background text-foreground">
-    <StudioHeader active="datasets" />
-    <main className={cn('grid w-full flex-1 max-md:content-start', collapsed
+    {!mobileDetail && <StudioHeader active="datasets" />}
+    <main className={cn('grid w-full flex-1 max-md:content-start', sidebarCollapsed
       ? 'md:grid-cols-[3.25rem_minmax(0,1fr)]' : 'md:grid-cols-[13rem_minmax(0,1fr)]')}>
-      <aside aria-label={t('dataset.catalog')} className="min-w-0 border-b bg-sidebar text-sidebar-foreground md:border-r md:border-b-0">
-        <div className={cn('flex items-center gap-1 p-2', collapsed && 'md:flex-col')}>
-          <Tip tip={t(collapsed ? 'dataset.expandCatalog' : 'dataset.collapseCatalog')}>
-            <Button type="button" variant="ghost" size="icon" aria-label={t(collapsed ? 'dataset.expandCatalog' : 'dataset.collapseCatalog')}
-              aria-controls="dataset-catalog-list" aria-expanded={!collapsed} onClick={() => {
+      {!(mobileDetail || mobileEmpty) && <aside aria-label={t('dataset.catalog')}
+        className={cn('min-w-0 border-b bg-sidebar text-sidebar-foreground md:border-r md:border-b-0',
+          mobileList && 'max-md:border-b-0 max-md:bg-background max-md:text-foreground')}>
+        <div className={cn('flex items-center gap-1 p-2', sidebarCollapsed && 'md:flex-col', mobileList && 'gap-2 px-4 py-3')}>
+          {!mobile && <Tip tip={t(sidebarCollapsed ? 'dataset.expandCatalog' : 'dataset.collapseCatalog')}>
+            <Button type="button" variant="ghost" size="icon" aria-label={t(sidebarCollapsed ? 'dataset.expandCatalog' : 'dataset.collapseCatalog')}
+              aria-controls="dataset-catalog-list" aria-expanded={!sidebarCollapsed} onClick={() => {
                 setCollapsed(!collapsed)
                 localStorage.setItem(SIDEBAR_KEY, collapsed ? '0' : '1')
-              }}>{collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}</Button>
-          </Tip>
-          <h1 className={cn('min-w-0 flex-1 truncate text-sm font-semibold', collapsed && 'md:sr-only')}>{t('dataset.title')}</h1>
+              }}>{sidebarCollapsed ? <PanelLeftOpen /> : <PanelLeftClose />}</Button>
+          </Tip>}
+          <h1 className={cn('min-w-0 flex-1 truncate font-semibold', mobileList ? 'text-base' : 'text-sm', sidebarCollapsed && 'md:sr-only')}>{t('dataset.title')}</h1>
           <Tip tip={viewOnly ?? t('dataset.createDataset')}>
-            <span className={cn('inline-flex', collapsed && 'ml-auto md:ml-0')} tabIndex={viewOnly ? 0 : undefined}>
+            <span className={cn('inline-flex', sidebarCollapsed && 'ml-auto md:ml-0')} tabIndex={viewOnly ? 0 : undefined}>
               <Button size="icon" variant="outline" disabled={!editable} aria-describedby={viewOnly ? 'dataset-view-only' : undefined}
                 aria-label={t('dataset.createDataset')} onClick={() => setDatasetDialog('create')}><Plus /></Button>
             </span>
           </Tip>
         </div>
-        <div id="dataset-catalog-list" className={cn('space-y-2 px-2 pb-2', collapsed && 'max-md:hidden')}>
-          {catalogError && !collapsed && <Alert variant="destructive"><AlertDescription>{catalogError}
+        {mobileList && !mobileEmpty && viewOnlyNotice}
+        <div id="dataset-catalog-list" className={cn('space-y-2 pb-2', mobileList ? 'px-4' : 'px-2', sidebarCollapsed && 'max-md:hidden')}>
+          {catalogError && !sidebarCollapsed && <Alert variant="destructive"><AlertDescription>{catalogError}
             <Button variant="outline" onClick={() => void loadCatalog()}>{t('common.retry')}</Button>
           </AlertDescription></Alert>}
-          {!catalog && !catalogError && !collapsed && <p className="text-sm text-muted-foreground">{t('common.loading')}</p>}
-          {catalog && !catalog.items.length && !collapsed && <p className="text-sm text-muted-foreground">{t('dataset.noDatasets')}</p>}
+          {!catalog && !catalogError && !sidebarCollapsed && <p className="text-sm text-muted-foreground">{t('common.loading')}</p>}
+          {catalog && !catalog.items.length && !sidebarCollapsed && <p className="text-sm text-muted-foreground">{t('dataset.noDatasets')}</p>}
           {Array.from(groups, ([scope, items]) => <div key={scope} className="grid gap-1">
-            {!collapsed && <span className="truncate px-2 text-xs font-medium text-muted-foreground">{scopeName(items[0])}</span>}
+            {!sidebarCollapsed && <span className="truncate px-2 text-xs font-medium text-muted-foreground">{scopeName(items[0])}</span>}
             {items.map(item => {
-              const entry = <Button key={item.id} asChild size={collapsed ? 'icon' : 'default'} variant={item.id === id ? 'secondary' : 'ghost'}
-                className={cn('min-w-0', !collapsed && 'justify-start')}>
-                <Link to={`/datasets/${item.id}`} aria-label={item.name} aria-current={item.id === id ? 'page' : undefined}
-                  onClick={() => { if (window.matchMedia('(max-width: 767px)').matches) setCollapsed(true) }}>
-                  <Table2 />{!collapsed && <span className="truncate">{item.name}</span>}
+              const entry = <Button key={item.id} asChild size={sidebarCollapsed ? 'icon' : 'default'} variant={item.id === id ? 'secondary' : 'ghost'}
+                className={cn('min-w-0', !sidebarCollapsed && 'justify-start')}>
+                <Link to={`/datasets/${item.id}`} aria-label={item.name} aria-current={item.id === id ? 'page' : undefined}>
+                  <Table2 />{!sidebarCollapsed && <span className="truncate">{item.name}</span>}
+                  {mobile && <ChevronRight aria-hidden="true" className="ml-auto text-muted-foreground" />}
                 </Link>
               </Button>
-              return collapsed ? <Tooltip key={item.id}>
+              return sidebarCollapsed ? <Tooltip key={item.id}>
                 <TooltipTrigger asChild>{entry}</TooltipTrigger>
                 <TooltipContent side="right" sideOffset={8}>{item.name}</TooltipContent>
               </Tooltip> : entry
             })}
           </div>)}
           {catalog?.next_offset != null && <Tip tip={t('dataset.moreDatasets')}>
-            <Button variant="outline" size={collapsed ? 'icon' : 'default'} aria-label={t('dataset.moreDatasets')}
-              onClick={() => void loadCatalog(catalog.next_offset!)}>{collapsed ? <Plus /> : t('dataset.moreDatasets')}</Button>
+            <Button variant="outline" size={sidebarCollapsed ? 'icon' : 'default'} aria-label={t('dataset.moreDatasets')}
+              onClick={() => void loadCatalog(catalog.next_offset!)}>{sidebarCollapsed ? <Plus /> : t('dataset.moreDatasets')}</Button>
           </Tip>}
         </div>
-      </aside>
-      <section className="min-w-0 space-y-2 md:space-y-3">
-        {viewOnly && <div className={cn('flex gap-2 px-4 pt-2 text-xs text-muted-foreground md:items-start md:px-6 md:pt-4 md:text-sm', viewOnlyOpen ? 'items-start' : 'items-center')}>
-          <Info className="size-4 shrink-0 md:mt-0.5" aria-hidden="true" />
-          <p id="dataset-view-only" className={cn('min-w-0 flex-1', !viewOnlyOpen && 'max-md:line-clamp-1')}>{viewOnly}</p>
-          <Button type="button" variant="ghost" size="icon-xs" className={cn('shrink-0 md:hidden', viewOnlyOpen && '-mt-1')}
-            aria-expanded={viewOnlyOpen} aria-controls="dataset-view-only"
-            aria-label={t(viewOnlyOpen ? 'dataset.hideNotice' : 'dataset.showNotice')}
-            onClick={() => setViewOnlyOpen(open => !open)}>
-            <ChevronDown className={cn('transition-transform', viewOnlyOpen && 'rotate-180')} />
-          </Button>
-        </div>}
+      </aside>}
+      {!(mobileList && !mobileEmpty) && <section className={cn('min-w-0', mobileDetail ? 'flex flex-col' : 'space-y-2 md:space-y-3')}>
+        {mobileDetail && <header data-testid="dataset-mobile-header" className="flex h-14 shrink-0 items-center gap-2 border-b bg-background px-2">
+          <Tip tip={t('dataset.backToDatasets')}>
+            <Button variant="ghost" size="icon" asChild>
+              <Link to="/datasets" id="dataset-back-btn" aria-label={t('dataset.backToDatasets')}><ArrowLeft /></Link>
+            </Button>
+          </Tip>
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-sm font-semibold">{current ? current.name : t('dataset.title')}</h1>
+            {current?.description && <p title={current.description} className="truncate text-xs text-muted-foreground">{current.description}</p>}
+          </div>
+          {datasetActionsMenu}
+        </header>}
+        {viewOnlyNotice}
         {missing && <Empty className="m-4 w-auto border" data-testid="dataset-not-found">
           <EmptyHeader>
             <EmptyMedia variant="icon"><SearchX /></EmptyMedia>
@@ -286,26 +315,18 @@ export function DatasetsPage() {
           {!id && catalog && <p className="text-sm text-muted-foreground">{t('dataset.selectDatasetDescription')}</p>}
         </Card>}
         {current && <>
-          <div className="flex items-start justify-between gap-2 px-4 pt-2 md:px-6 md:pt-4">
+          {!mobileDetail && <div className="flex items-start justify-between gap-2 px-4 pt-2 md:px-6 md:pt-4">
             <div className="min-w-0 space-y-0.5 md:space-y-1">
               <div className="hidden items-center gap-1 text-xs text-muted-foreground md:flex"><Link to="/datasets">{t('dataset.title')}</Link><ChevronRight aria-hidden="true" className="size-3" /><span aria-current="page">{current.name}</span></div>
               <h2 className="break-words text-lg font-semibold tracking-tight md:text-2xl">{current.name}</h2>
               {current.description && <p title={current.description} className="break-words text-xs text-muted-foreground max-md:line-clamp-1 md:text-sm">{current.description}</p>}
             </div>
-            <DatasetActionsMenu size="icon" icon={Settings} label={t('dataset.datasetActions')} triggerRef={datasetMenu}
-              edit={{ label: t('dataset.editDataset'), onSelect: () => setDatasetDialog('edit'), disabled: !manageable }}
-              actions={[
-                { icon: Upload, label: t('dataset.importCsv'), onSelect: () => setCsv({ dataset: current }), disabled: !editable },
-                { icon: Download, label: t('dataset.exportCsv'), onSelect: () => { void exportCsv(current) } },
-                ...(current.team_id && can(me, 'org.manage') ? [{ icon: UserRoundCog, label: t('dataset.transferOwner'), onSelect: () => setOwnerId(current.id) }] : []),
-              ]}
-              note={datasetNote}
-              remove={{ label: t('dataset.deleteDataset'), onSelect: () => askDeleteDataset(current), disabled: !manageable }} />
-          </div>
-          {csvError && <Alert variant="destructive" className="mx-4"><AlertDescription>{csvError}</AlertDescription></Alert>}
-          {csvNotice?.id === current.id && <p role="status" className="px-4 text-sm text-muted-foreground">{t('dataset.csvImported', { count: csvNotice.count })}</p>}
+            {datasetActionsMenu}
+          </div>}
+          {csvError && <Alert variant="destructive" className="mx-3 mt-2 md:mx-4"><AlertDescription>{csvError}</AlertDescription></Alert>}
+          {csvNotice?.id === current.id && <p role="status" className="px-3 pt-2 text-sm text-muted-foreground md:px-4">{t('dataset.csvImported', { count: csvNotice.count })}</p>}
           <Tabs value={tab} onValueChange={changeTab} className="gap-0">
-            <TabsList variant="panel" className="border-t" aria-label={t('dataset.title')}>
+            <TabsList variant="panel" className={cn((!mobileDetail || Boolean(viewOnly)) && 'border-t')} aria-label={t('dataset.title')}>
               <TabsTrigger value="rows" className="flex-none">{t('dataset.rows')}</TabsTrigger>
               <TabsTrigger value="schema" className="flex-none">{t('dataset.schema')}</TabsTrigger>
               <TabsTrigger value="access" className="flex-none">{t('dataset.access')}</TabsTrigger>
@@ -372,7 +393,7 @@ export function DatasetsPage() {
             </TabsContent>
           </Tabs>
         </>}
-      </section>
+      </section>}
     </main>
     {datasetDialog && (datasetDialog === 'create' || current) && <DatasetFormDialog dataset={datasetDialog === 'edit' ? current ?? undefined : undefined}
       teams={teams} onClose={() => setDatasetDialog(null)} onSave={saveDataset}

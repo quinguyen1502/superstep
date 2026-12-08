@@ -325,8 +325,13 @@ def _verify_core_mvp_loop(client: TestClient, db: Database, monkeypatch):
     monkeypatch.setenv("STUDIO_DEMO_MODE", "true")
     try:
         demo_evs = _ws_run(client, workflow_id=wf_static, inputs={"message": "demo mode"})
-        assert demo_evs[-1]["type"] == "error" and demo_evs[-1]["error"]["code"] == "STORAGE_DISABLED"
+        assert demo_evs[-1]["type"] == "error" and demo_evs[-1]["error"]["code"] == "STORAGE_TRIGGER_UNAVAILABLE"
+        monkeypatch.setenv("STUDIO_ENABLE_STORAGE", "0")
+        assert client.get("/api/health").json()["data"]["storage_enabled"] is False
+        disabled_demo_evs = _ws_run(client, workflow_id=wf_static, inputs={"message": "demo disabled"})
+        assert disabled_demo_evs[-1]["type"] == "error" and disabled_demo_evs[-1]["error"]["code"] == "STORAGE_DISABLED"
     finally:
+        monkeypatch.setenv("STUDIO_ENABLE_STORAGE", "1")
         monkeypatch.delenv("STUDIO_DEMO_MODE", raising=False)
 
     error(client.get(f"/api/workflows/{wf_static}/export/python", headers=auth("owner")), 400, "STORAGE_EXPORT_UNAVAILABLE")

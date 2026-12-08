@@ -38,7 +38,7 @@ Các biến quan trọng với image all-in-one. Danh sách đầy đủ (kênh 
 
 | Biến | Mặc định trong image | Mục đích |
 |---|---|---|
-| `STUDIO_ENABLE_STORAGE` | `0` | `1` bật [API Kho lưu trữ](../storage-library.md) riêng tư ngoài chế độ demo. |
+| `STUDIO_ENABLE_STORAGE` | `1` | Bật [API Kho lưu trữ](../storage-library.md) riêng tư và trình đọc tệp từ workflow (`0` để tắt). Khi `STUDIO_DEMO_MODE=true` chỉ cho phép duyệt tệp mẫu ở chế độ chỉ đọc. |
 | `STUDIO_STORAGE_BACKEND` | `fs` | Hệ thống tệp (`fs`) hoặc `s3`. Chia sẻ cùng vị trí lưu trữ giữa `api` và `worker`. |
 | `STUDIO_STORAGE_FS_PATH` | `/data/storage` trong container | Thư mục lưu trữ bền vững riêng biệt. Cài đặt cục bộ mặc định tại `storage/` trong thư mục dữ liệu ứng dụng. |
 | `STUDIO_STORAGE_MAX_FILE_MB` | `10` | Dung lượng tải lên tối đa mỗi tệp (MiB). |

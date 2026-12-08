@@ -117,13 +117,13 @@ Restart the processes after changing the settings.
 See [Dataset backup and upgrade](../guide/datasets.md#backup-upgrade-and-limits)
 before enabling preview in shared environments.
 
-## Storage preview {#storage-preview}
+## Storage {#storage-preview}
 
-Set these variables on both the API and worker processes. Storage is off by default and disabled in demo mode.
+Set these variables on both the API and worker processes. Storage is enabled by default (`STUDIO_ENABLE_STORAGE=1`, set `0` to disable) and exposes read-only sample collections when `STUDIO_DEMO_MODE=true`.
 
 | Variable | Default | Effect |
 | --- | --- | --- |
-| `STUDIO_ENABLE_STORAGE` | `0` | `1` enables the private Storage library and workflow file reader. |
+| `STUDIO_ENABLE_STORAGE` | `1` | Enables the private Storage library and workflow file reader (`0` disables it; read-only in demo mode). |
 | `STUDIO_STORAGE_BACKEND` | `fs` | Where file bytes live: `fs` or `s3`. |
 | `STUDIO_STORAGE_FS_PATH` | `/data/storage` | Dedicated persistent directory for `fs` (must not overlap `STUDIO_DB` or `STUDIO_ATTACHMENT_FS_PATH`). |
 | `STUDIO_STORAGE_MAX_FILE_MB` | `10` | Maximum uploaded file size in MiB. |
