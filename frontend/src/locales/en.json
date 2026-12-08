@@ -2370,6 +2370,10 @@
     "subtitle": "Start from a blank canvas or a template. Credentials and knowledge bases are never included — pick your own after creating.",
     "blank": "Blank workflow",
     "blankHint": "Start and End only",
+    "searchPlaceholder": "Search templates...",
+    "clearSearch": "Clear search",
+    "clearFilters": "Clear filters",
+    "noMatches": "No templates match the current filters.",
     "import": "Import template",
     "export": "Export",
     "useNamed": "Create a workflow from {{name}}",
@@ -2380,13 +2384,31 @@
     "deleteTitle": "Delete template",
     "deleteBody": "The template \"{{name}}\" will be removed. Workflows created from it are not affected.",
     "scope": {
+      "all": "All",
       "builtin": "Built-in",
       "user": "Only me",
       "org": "Organisation"
     },
+    "category": {
+      "all": "All categories",
+      "starter": "Starter",
+      "approvals": "Approvals",
+      "agents": "Agents",
+      "data": "Data & Storage",
+      "integrations": "Integrations & Code"
+    },
+    "requires": {
+      "knowledge": "Knowledge base",
+      "dataset": "Dataset",
+      "storage": "Storage",
+      "code": "Code runtime",
+      "mcp": "MCP server",
+      "ai_review": "AI review",
+      "channel": "Approval channel"
+    },
     "saveAs": "Save as template",
     "saveAsTitle": "Save as template",
-    "saveAsDesc": "Saves the last saved version as a reusable template. Credentials, knowledge bases, MCP servers, approval channel connections and approvers, subgraph links, headers and API keys are removed.",
+    "saveAsDesc": "Saves the last saved version as a reusable template. Credentials, knowledge bases, datasets, Storage files, Code environments, MCP servers, approval channel connections and approvers, subgraph links, headers and API keys are removed.",
     "saveAsConfirm": "Save template",
     "unsavedNote": "You have unsaved changes. The template uses the last saved version — save the workflow first to include them.",
     "name": "Name",
@@ -2453,6 +2475,26 @@
       "builtin-help-desk": {
         "name": "Help desk",
         "description": "A triage agent answers order questions and hands billing or technical questions to the agent for them. In a chat, the next message stays with the agent that answered."
+      },
+      "builtin-ticket-intake": {
+        "name": "Ticket intake to Dataset",
+        "description": "Classify incoming requests, write a summary, and insert a row into a Dataset."
+      },
+      "builtin-dataset-summary": {
+        "name": "Dataset weekly summary",
+        "description": "Aggregate numbers from a Dataset by category, draft a summary, and e-mail the team."
+      },
+      "builtin-storage-qa": {
+        "name": "Document Q&A from Storage",
+        "description": "Attach a text or CSV file from your Storage library to answer a question."
+      },
+      "builtin-code-transform": {
+        "name": "Data cleaner with Code",
+        "description": "Normalise multi-line text in a Python Code node, then summarise the structured result."
+      },
+      "builtin-managed-expense-review": {
+        "name": "Expense review & sheet log",
+        "description": "Review an expense with AI suggestions, ask Slack approval, and log approved claims via Managed MCP."
       }
     }
   },

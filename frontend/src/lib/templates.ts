@@ -1,9 +1,42 @@
-/** Template library: API types, the portable file helpers and the mini-preview geometry. */
+/** Template library: API types, portable file helpers, filtering, and mini-preview geometry. */
+export const TEMPLATE_SCOPES = ['all', 'builtin', 'user', 'org'] as const
+export type TemplateScopeFilter = typeof TEMPLATE_SCOPES[number]
+
+export const TEMPLATE_CATEGORIES = ['starter', 'approvals', 'agents', 'data', 'integrations'] as const
+export type TemplateCategory = typeof TEMPLATE_CATEGORIES[number]
+export type TemplateCategoryFilter = 'all' | TemplateCategory
+
 export type TplNode = { id: string; type: string; position: { x: number; y: number } }
-export type Template = { id: string; name: string; description: string; scope: 'builtin' | 'user' | 'org'; mine: boolean; deletable?: boolean
+export type Template = {
+  id: string; name: string; description: string; scope: 'builtin' | 'user' | 'org'; mine: boolean; deletable?: boolean
   tests: number  // test cases a workflow made from it gets (built-in templates, )
-  nodes: TplNode[]; edges: { source: string; target: string }[] }
+  category?: TemplateCategory | null; requires?: string[]
+  nodes: TplNode[]; edges: { source: string; target: string }[]
+}
 export const TEMPLATE_FORMAT = 'superstep/template'
+
+export type TemplateFilters = { query: string; scope: TemplateScopeFilter; category: TemplateCategoryFilter }
+
+function fold(value: string): string {
+  return value.normalize('NFKD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+}
+
+export function filterTemplates(
+  items: Template[],
+  filters: TemplateFilters,
+  textOf: (tp: Template) => { name: string; description: string },
+  reqLabelOf: (req: string) => string = req => req,
+): Template[] {
+  const q = fold(filters.query.trim())
+  return items.filter(tp => {
+    if (filters.scope !== 'all' && tp.scope !== filters.scope) return false
+    if (filters.category !== 'all' && tp.category !== filters.category) return false
+    if (!q) return true
+    const tx = textOf(tp)
+    const reqs = (tp.requires ?? []).map(r => `${r} ${reqLabelOf(r)}`).join(' ')
+    return fold(`${tx.name} ${tx.description} ${reqs}`).includes(q)
+  })
+}
 
 /** Fit node positions into a w×h box (keeping aspect, with padding); returns centre points per node id. */
 export function previewLayout(nodes: TplNode[], w = 240, h = 96, pad = 12): Record<string, { x: number; y: number }> {

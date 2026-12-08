@@ -2370,6 +2370,10 @@
     "subtitle": "Bắt đầu từ trang trống hoặc từ một mẫu. Mẫu không bao giờ chứa credential hay kho tri thức — hãy tự chọn sau khi tạo.",
     "blank": "Workflow trống",
     "blankHint": "Chỉ có Start và End",
+    "searchPlaceholder": "Tìm kiếm mẫu…",
+    "clearSearch": "Xoá tìm kiếm",
+    "clearFilters": "Xoá bộ lọc",
+    "noMatches": "Không có mẫu nào phù hợp với bộ lọc hiện tại.",
     "import": "Nhập mẫu",
     "export": "Xuất",
     "useNamed": "Tạo workflow từ {{name}}",
@@ -2380,13 +2384,31 @@
     "deleteTitle": "Xoá mẫu",
     "deleteBody": "Mẫu \"{{name}}\" sẽ bị xoá. Các workflow đã tạo từ mẫu không bị ảnh hưởng.",
     "scope": {
+      "all": "Tất cả",
       "builtin": "Có sẵn",
       "user": "Chỉ mình tôi",
       "org": "Toàn tổ chức"
     },
+    "category": {
+      "all": "Tất cả danh mục",
+      "starter": "Cơ bản",
+      "approvals": "Duyệt",
+      "agents": "Agent",
+      "data": "Dữ liệu & Lưu trữ",
+      "integrations": "Tích hợp & Code"
+    },
+    "requires": {
+      "knowledge": "Kho tri thức",
+      "dataset": "Tập dữ liệu",
+      "storage": "Kho lưu trữ",
+      "code": "Môi trường Code",
+      "mcp": "Máy chủ MCP",
+      "ai_review": "AI duyệt",
+      "channel": "Kênh duyệt"
+    },
     "saveAs": "Lưu thành mẫu",
     "saveAsTitle": "Lưu thành mẫu",
-    "saveAsDesc": "Lưu phiên bản gần nhất thành mẫu. Mẫu bỏ đi credential, kho tri thức, máy chủ MCP, kênh duyệt, người duyệt, liên kết subgraph, header và API key.",
+    "saveAsDesc": "Lưu phiên bản đã lưu gần nhất thành mẫu. Mẫu bỏ đi credential, kho tri thức, tập dữ liệu, tệp kho lưu trữ, môi trường Code, máy chủ MCP, kênh duyệt, người duyệt, liên kết subgraph, header và API key.",
     "saveAsConfirm": "Lưu mẫu",
     "unsavedNote": "Bạn có thay đổi chưa lưu. Mẫu dùng phiên bản đã lưu gần nhất — hãy lưu workflow trước để mẫu có các thay đổi đó.",
     "name": "Tên",
@@ -2453,6 +2475,26 @@
       "builtin-help-desk": {
         "name": "Bàn hỗ trợ",
         "description": "Agent phân loại trả lời câu hỏi về đơn hàng và chuyển câu hỏi thanh toán hoặc kỹ thuật cho agent phụ trách. Trong chat, tin nhắn tiếp theo ở lại với agent vừa trả lời."
+      },
+      "builtin-ticket-intake": {
+        "name": "Tiếp nhận yêu cầu vào Tập dữ liệu",
+        "description": "Phân loại yêu cầu đến, viết tóm tắt và thêm một dòng vào tập dữ liệu."
+      },
+      "builtin-dataset-summary": {
+        "name": "Tổng hợp tuần từ Tập dữ liệu",
+        "description": "Tổng hợp số liệu từ tập dữ liệu theo danh mục, soạn tóm tắt và gửi email cho nhóm."
+      },
+      "builtin-storage-qa": {
+        "name": "Hỏi đáp tài liệu từ Kho lưu trữ",
+        "description": "Đính kèm tệp văn bản hoặc CSV từ Kho lưu trữ để trả lời câu hỏi."
+      },
+      "builtin-code-transform": {
+        "name": "Chuẩn hoá dữ liệu bằng Code",
+        "description": "Chuẩn hoá văn bản nhiều dòng trong node Code Python rồi tóm tắt kết quả có cấu trúc."
+      },
+      "builtin-managed-expense-review": {
+        "name": "Duyệt chi phí & ghi bảng tính",
+        "description": "Kiểm tra khoản chi kèm gợi ý AI duyệt, hỏi duyệt trên Slack và ghi nhận các khoản được duyệt qua MCP được quản lý."
       }
     }
   },

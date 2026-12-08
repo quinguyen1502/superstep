@@ -29,8 +29,9 @@ class TemplateService:
 
     # ---- views ----
     @staticmethod
-    def _summary(tid, name, desc, scope, graph, *, mine=False, owner=None, tests: int = 0) -> dict:
+    def _summary(tid, name, desc, scope, graph, *, mine=False, owner=None, tests: int = 0, category: str | None = None) -> dict:
         return {"id": tid, "name": name, "description": desc or "", "scope": scope, "mine": mine, "owner": owner, "tests": tests,
+                "category": category, "requires": T.requirements_of(graph),
                 "nodes": [{"id": n["id"], "type": n["type"], "position": n.get("position") or {"x": 0, "y": 0}} for n in graph.get("nodes", [])],
                 "edges": [{"source": e["source"], "target": e["target"]} for e in graph.get("edges", [])]}
 
@@ -38,7 +39,7 @@ class TemplateService:
         return t.owner == uid if t.scope == "user" else self.access.can(uid, P.ORG_MANAGE)
 
     def list(self, uid: str) -> list[dict]:
-        out = [self._summary(b["id"], b["name"], b["description"], "builtin", b["workflow"], tests=len(b["tests"])) for b in T.BUILTINS]
+        out = [self._summary(b["id"], b["name"], b["description"], "builtin", b["workflow"], tests=len(b["tests"]), category=b.get("category")) for b in T.BUILTINS]
         for t in self.repo.visible(uid):
             s = self._summary(t.id, t.name, t.description, t.scope, json.loads(t.data), mine=t.owner == uid, owner=t.owner)
             s["deletable"] = self._can_delete(t, uid); out.append(s)
