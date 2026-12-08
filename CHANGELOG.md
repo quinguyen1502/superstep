@@ -4,6 +4,22 @@ All notable changes to Superstep. Versions follow [Semantic Versioning](https://
 
 ## Unreleased
 
+## 0.16.0 (2026-12-09)
+
+### Added
+
+- **Studio Authoring MCP (`/mcp/studio`) with OAuth 2.1 and PAT auth.** Non-destructive 18-tool MCP server allowing AI coding and chat clients (Claude Code, Cursor, Gemini CLI, Codex, ChatGPT, Claude Web) to discover, design, validate, and test workflows and datasets over Streamable HTTP or `superstep mcp --studio`. Includes OAuth 2.1 Authorization Code + PKCE (`S256`), RFC 9728/8414 metadata discovery, RFC 7591 dynamic client registration, RFC 7009 revocation, `/oauth/authorize` consent page, and Settings setup and connected-app management.
+- **Expanded Workflow Template Library.** Added 5 new built-in templates (20 total) with category filters, requirement badges, sanitize fixes, and Python/TypeScript export parity.
+
+### Changed
+
+- **Mobile Dataset detail screen and default-on Storage.** Added a dedicated full-height mobile Dataset detail screen (hiding the app header to maximize grid space) and enabled Private Storage by default (`STUDIO_ENABLE_STORAGE` defaults to `1`, including a read-only demo Storage seed).
+
+### Upgrade
+
+- The server, frontend, Python SDK, CLI, and installer use **0.16.0**. `@superstep/sdk` (**0.5.0**) and `@superstep/react` (**0.1.6**) are unchanged and are not republished.
+- Back up the database before upgrading. Migration **0079** adds OAuth 2.1 client, authorization code, and token tables (`oauth_clients`, `oauth_codes`, `oauth_tokens`) for `/mcp/studio`. Apply it before serving traffic.
+
 ## 0.15.0 (2026-12-08)
 
 ### Added
