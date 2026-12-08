@@ -4,6 +4,8 @@ All notable changes to Superstep. Versions follow [Semantic Versioning](https://
 
 ## Unreleased
 
+## 0.15.0 (release candidate)
+
 ### Added
 
 - **Dataset Formula exports and Relation columns.** Dataset Formula expressions now execute in Python and TypeScript project exports. Opt-in Relation columns (`STUDIO_ENABLE_DATASET_RELATIONS=1`) link rows across datasets in Studio, Connected API, workflow Dataset nodes, CSV import, and Python/TypeScript exports.
@@ -14,11 +16,13 @@ All notable changes to Superstep. Versions follow [Semantic Versioning](https://
 
 - **Unified Studio header and mobile UX.** Extracted shared `<StudioHeader>` and updated `<StudioResourceNav>` across `Workflows`, `Datasets`, `Storage`, `Approvals`, and `Settings`; improved `#demo-try` outline button contrast on Sign-in; compacted mobile Dataset catalog/notice/toolbar controls to maximize grid rows.
 - **Factory framework and hygiene sync.** Synced vendored framework configuration with `production_branch: main`, coding/architecture standards, and file-size / forbidden-pattern hygiene checks.
+- **Modular codebase refactoring.** Decomposed `DatasetGrid`, `RunService`, core backend/CLI modules (`dataset_rows`, `telemetry`, `agents`, CLI `backup`), and all export engine modules strictly under the 600-line hygiene ceiling.
 - **Documentation and release parity.** Synchronized environment variable references, `.env.example`, `docker-compose.yml`, installer URLs (`main`), and `0.14.0` release records.
 
 ### Upgrade
 
-- Migrations **0075–0078** add Dataset relations, Code environments, Storage library collections/files, and Storage workflow grants.
+- The server, frontend, Python SDK, CLI, and installer use **0.15.0**. The independently versioned TypeScript SDK **0.5.0** adds Dataset relation types, relation credentials, and relation error codes. React toolkit **0.1.6** accepts TypeScript SDK **0.2.x**, **0.3.x**, **0.4.x**, and **0.5.x**.
+- Back up the database before upgrading. Migrations **0075–0078** add Dataset relations, Code environments, Storage library collections/files, and Storage workflow grants. Apply them before serving traffic.
 
 ## 0.14.0 (2026-11-28)
 
