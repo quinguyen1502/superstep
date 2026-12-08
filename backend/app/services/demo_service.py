@@ -26,7 +26,7 @@ from ..models.database import Database
 from ..models.workflow_share import WorkflowShare
 from ..repositories import (ChatMessageRepository, ChatSessionRepository, ChatTriggerRepository, RunRepository, UserDataRepository, UserRepository,
                             WorkflowRepository, WorkflowShareRepository, WorkflowVersionRepository)
-from . import demo_dataset
+from . import demo_dataset, demo_storage
 from .rate_limit import RateLimiter
 
 log = get_logger("demo")
@@ -91,8 +91,12 @@ def seed(db: Database, owner: str, jobs=None) -> None:
             shares.upsert(WorkflowShare(workflow_id=wid, user_id=VISITOR_ID, role="viewer", created=time.time(), shared_by=owner))
     now = time.time()
     purge_expired(db, now, jobs=jobs)
+    visitors = users.ids_created_before(VISITOR_PREFIX, now)
     demo_dataset.seed(db, owner)
-    demo_dataset.share(db, users.ids_created_before(VISITOR_PREFIX, now), now)
+    demo_dataset.share(db, visitors, now)
+    if config.storage_enabled():
+        demo_storage.seed(db, owner)
+        demo_storage.share(db, visitors, now)
     log.info("Demo mode: %d sample workflows shared with %s", len(samples), VISITOR_EMAIL)
 
 
@@ -109,6 +113,8 @@ def start_visit(db: Database, now: Optional[float] = None, jobs=None) -> str:
         w = wfs.get(wid)
         if w is not None: shares.upsert(WorkflowShare(workflow_id=wid, user_id=vid, role=role, created=now, shared_by=w.owner))
     demo_dataset.share(db, [vid], now)
+    if config.storage_enabled():
+        demo_storage.share(db, [vid], now)
     return vid
 
 

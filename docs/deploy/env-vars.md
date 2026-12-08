@@ -38,7 +38,7 @@ The variables that matter for the all-in-one image. The full list, including cha
 
 | Variable | Default in the image | Purpose |
 |---|---|---|
-| `STUDIO_ENABLE_STORAGE` | `0` | `1` makes the private [Storage API](../storage-library.md) available outside demo mode. |
+| `STUDIO_ENABLE_STORAGE` | `1` | Private [Storage API](../storage-library.md) and workflow file reader (`0` disables it). Read-only sample browsing when `STUDIO_DEMO_MODE=true`. |
 | `STUDIO_STORAGE_BACKEND` | `fs` | Filesystem or `s3`. Share the storage location with the worker. |
 | `STUDIO_STORAGE_FS_PATH` | `/data/storage` in containers | Dedicated persistent directory. Local installs default to `storage/` under the app data home. |
 | `STUDIO_STORAGE_MAX_FILE_MB` | `10` | Maximum upload size in MiB. |

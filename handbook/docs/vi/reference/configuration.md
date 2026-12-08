@@ -117,13 +117,13 @@ Khởi động lại các tiến trình sau khi đổi cấu hình.
 Xem [sao lưu và nâng cấp tập dữ liệu](../guide/datasets.md#backup-upgrade-and-limits)
 trước khi bật xem trước trong môi trường dùng chung.
 
-## Xem trước Kho lưu trữ {#storage-preview}
+## Kho lưu trữ {#storage-preview}
 
-Thiết lập các biến này trên cả tiến trình API và worker. Kho lưu trữ mặc định tắt và không khả dụng ở chế độ demo.
+Thiết lập các biến này trên cả tiến trình API và worker. Kho lưu trữ được bật mặc định (`STUDIO_ENABLE_STORAGE=1`, đặt `0` để tắt) và cung cấp bộ sưu tập mẫu chỉ đọc khi `STUDIO_DEMO_MODE=true`.
 
 | Biến | Mặc định | Tác dụng |
 | --- | --- | --- |
-| `STUDIO_ENABLE_STORAGE` | `0` | `1` bật thư viện Kho lưu trữ riêng tư và khả năng đọc tệp từ workflow. |
+| `STUDIO_ENABLE_STORAGE` | `1` | Bật thư viện Kho lưu trữ riêng tư và khả năng đọc tệp từ workflow (`0` để tắt; chỉ đọc ở chế độ demo). |
 | `STUDIO_STORAGE_BACKEND` | `fs` | Nơi lưu nội dung tệp: `fs` hoặc `s3`. |
 | `STUDIO_STORAGE_FS_PATH` | `/data/storage` | Thư mục lưu trữ bền vững riêng cho `fs` (không được trùng với `STUDIO_DB` hay `STUDIO_ATTACHMENT_FS_PATH`). |
 | `STUDIO_STORAGE_MAX_FILE_MB` | `10` | Dung lượng tối đa mỗi tệp tải lên (MiB). |

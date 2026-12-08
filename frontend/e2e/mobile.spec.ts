@@ -164,7 +164,7 @@ test('StudioHeader unifies utility controls, wrapping, and spacing across Studio
   await captureTheme(page, info, 'mobile-workflows-header')
 })
 
-test('Datasets on mobile auto-collapses catalog, compacts controls, and maximizes table viewport', async ({ page, browser }, info) => {
+test('Datasets on mobile splits catalog list and dedicated detail screen, and maximizes table viewport', async ({ page, browser }, info) => {
   await page.goto('/login')
   const viewerEmail = `dsmobviewer${Date.now().toString(36)}@example.com`
   expect((await page.request.post('/api/auth/register', { data: { email: viewerEmail, password: 'secret12' } })).ok()).toBeTruthy()
@@ -199,11 +199,36 @@ test('Datasets on mobile auto-collapses catalog, compacts controls, and maximize
     const editor = await editorCtx.newPage()
     await editor.goto('/login')
     await signIn(editor, 'admin@example.com', 'admin123')
-    await editor.goto(`/datasets/${dataset.id}`)
+    await editor.goto('/datasets')
+
+    const listBanner = editor.getByRole('banner')
+    await expect(listBanner).toBeVisible()
+    await expect(listBanner.locator('#pending-badge')).toBeVisible()
+    const datasetLink = editor.getByRole('link', { name: 'Support tickets mobile' })
+    await expect(datasetLink).toBeVisible()
+    await expect(editor.getByRole('button', { name: vt('dataset.expandCatalog') })).toHaveCount(0)
+    await expect(editor.getByRole('button', { name: vt('dataset.collapseCatalog') })).toHaveCount(0)
+    await expect(editor.getByText(vt('dataset.selectDataset'))).toHaveCount(0)
+    await noSideScroll(editor)
+    await captureTheme(editor, info, 'mobile-datasets-list')
+
+    await datasetLink.click()
+    await expect(editor).toHaveURL(new RegExp(`/datasets/${dataset.id}$`))
     await expect(editor.getByTestId('dataset-row')).toHaveCount(20)
 
-    const expandCatalog = editor.getByRole('button', { name: vt('dataset.expandCatalog') })
-    await expect(expandCatalog).toHaveAttribute('aria-expanded', 'false')
+    await expect(editor.locator('#pending-badge')).toHaveCount(0)
+    await expect(editor.locator('#notify-bell')).toHaveCount(0)
+    await expect(editor.getByRole('navigation', { name: vt('dataset.navigation') })).toHaveCount(0)
+    await expect(editor.getByRole('complementary', { name: vt('dataset.catalog') })).toHaveCount(0)
+
+    const mobileHeader = editor.getByTestId('dataset-mobile-header')
+    await expect(mobileHeader).toBeVisible()
+    expect(Math.round((await mobileHeader.boundingBox())!.y)).toBe(0)
+    const backBtn = mobileHeader.locator('#dataset-back-btn')
+    const actionsBtn = mobileHeader.getByRole('button', { name: vt('dataset.datasetActions') })
+    await expect(mobileHeader.getByRole('heading', { name: 'Support tickets mobile' })).toBeVisible()
+    await expectRowAligned([backBtn, actionsBtn], { label: 'dataset mobile detail header' })
+
     await expect(editor.getByRole('button', { name: vt('shortcuts.title') })).toBeHidden()
     await expect(editor.getByRole('button', { name: vt('dataset.filter'), exact: true })).toBeVisible()
     await expect(editor.getByRole('button', { name: vt('dataset.sort'), exact: true })).toBeVisible()
@@ -213,7 +238,7 @@ test('Datasets on mobile auto-collapses catalog, compacts controls, and maximize
     await expect(layoutBtn).toBeVisible()
 
     const containerHeight = await editor.locator('[data-slot="table-container"]').evaluate(el => el.getBoundingClientRect().height)
-    expect(containerHeight).toBeGreaterThanOrEqual(320)
+    expect(containerHeight).toBeGreaterThanOrEqual(420)
     await noSideScroll(editor)
     await captureTheme(editor, info, 'mobile-datasets-editor')
 
@@ -224,6 +249,16 @@ test('Datasets on mobile auto-collapses catalog, compacts controls, and maximize
     await expect(popover.getByLabel(vt('dataset.rowHeight'))).toBeVisible()
     await expect(popover.getByLabel(vt('dataset.freezeColumns'))).toBeVisible()
     await editor.keyboard.press('Escape')
+
+    await backBtn.click()
+    await expect(editor).toHaveURL(/\/datasets$/)
+    await expect(editor.getByRole('banner').locator('#pending-badge')).toBeVisible()
+    await expect(editor.getByRole('link', { name: 'Support tickets mobile' })).toBeVisible()
+
+    await editor.goto('/datasets/nonexistent-mobile-id')
+    await expect(editor.getByTestId('dataset-mobile-header')).toBeVisible()
+    await expect(editor.locator('#dataset-back-btn')).toBeVisible()
+    await expect(editor.getByTestId('dataset-not-found')).toBeVisible()
   } finally {
     await editorCtx.close()
   }
@@ -235,6 +270,8 @@ test('Datasets on mobile auto-collapses catalog, compacts controls, and maximize
     await signIn(viewer, viewerEmail, 'secret12')
     await viewer.goto(`/datasets/${dataset.id}`)
     await expect(viewer.getByTestId('dataset-row')).toHaveCount(20)
+    await expect(viewer.locator('#pending-badge')).toHaveCount(0)
+    await expect(viewer.getByTestId('dataset-mobile-header')).toBeVisible()
     await expect(viewer.locator('#dataset-view-only')).toHaveText(vt('dataset.viewOnlyReason'))
     const showBtn = viewer.getByRole('button', { name: vt('dataset.showNotice') })
     await expect(showBtn).toHaveAttribute('aria-expanded', 'false')

@@ -26,6 +26,7 @@ servers, approval connections, creating workflows and every admin page. Demo mod
 | Rate limit | `STUDIO_DEMO_RUN_RATE_LIMIT` runs per client IP per minute (default 20; `RATE_LIMITED`). |
 | Samples | The example, Chatbot (the chat-style one: `message` in, `answer` out, with web chat on for the Chat panel), Router and Approval flow are created and shared with the visitor on every boot, because the free plan's SQLite file is wiped when the service sleeps. |
 | Sample dataset | In **Datasets**, open **Support tickets** to browse 125 fictional tickets and try search, filters, sorting, grouping and column summaries. Use **Export CSV** in the dataset actions to download the rows. The demo seeds this dataset at startup and visitors have read-only access in Studio. Dataset operations from workflows stay disabled in demo mode. |
+| Sample storage | Storage is enabled by default in demo mode with read-only access. Open **Storage** and select **Operations docs** to browse, search, preview, and download sample documents (`support-playbook.md`, `monthly-metrics.csv`, `release-checklist.txt`, `routing-rules.json`). Creating collections, uploading or deleting files, managing workflow grants, and workflow Storage reads stay disabled in demo mode. |
 | Banner | Every page shows a small notice: this is a demo, data resets, the first load may take about 30 s. |
 
 The admin (`STUDIO_ADMIN_EMAILS` with a fixed `STUDIO_ADMIN_PASSWORD`) is a normal account and
