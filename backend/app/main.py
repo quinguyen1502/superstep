@@ -21,6 +21,7 @@ from .api.openapi_public import install_public_docs
 from .api.asyncapi_public import install_asyncapi
 from .api.demo import install_demo_guard
 from .api.mcp_server import PATH as MCP_PATH, McpApp
+from .api.studio_mcp_server import PATH as STUDIO_MCP_PATH, StudioMcpApp
 from .core.security import check_secret
 from .engine import code_runtime
 from .schemas.envelope import EnvelopeResponse
@@ -57,6 +58,7 @@ def create_app() -> FastAPI:
         attachment_files().backfill_locations()
     except Exception as e: logging.getLogger(__name__).warning("attachment locations not recorded (%s)", type(e).__name__)
     mcp_app = McpApp()  # MCP server for workflow tokens
+    studio_mcp_app = StudioMcpApp()  # MCP server for Studio authoring (PAT / OAuth 2.1)
     @asynccontextmanager
     async def lifespan(_app):
         w = run_worker() if config.worker_enabled() else None  # executes queued API runs
@@ -65,7 +67,7 @@ def create_app() -> FastAPI:
             await w.recover_unfinished()  # in-memory queue: runs that were going when the server stopped
         get_telemetry().watch(get_probes(), w, product=lambda: usage_service().gauges(), pool=get_db().pool_status)  # metric gauges (no-op unless STUDIO_OTEL_METRICS is on)
         sweeper = asyncio.create_task(expire_waiting_loop())  # waiting runs past STUDIO_WAIT_TTL -> expired
-        async with mcp_app.running(): yield
+        async with mcp_app.running(), studio_mcp_app.running(): yield
         sweeper.cancel()
         if w: await w.stop()
 
@@ -83,6 +85,7 @@ def create_app() -> FastAPI:
     app.add_middleware(RequestContext)  # outermost: X-Request-ID for every log line of the request
     for r in ROUTERS: app.include_router(r)
     app.router.routes.append(Route(MCP_PATH, endpoint=mcp_app))  # Streamable HTTP, all methods
+    app.router.routes.append(Route(STUDIO_MCP_PATH, endpoint=studio_mcp_app))  # Studio authoring MCP
     install_asyncapi(app)  # GET /asyncapi.public.yaml: the chat socket protocol v1
     install_public_docs(app)  # GET /openapi.public.json + /docs/public: the workflow-trigger API only
     # all-in-one image: the built UI on the same origin, after the API routes; frame headers

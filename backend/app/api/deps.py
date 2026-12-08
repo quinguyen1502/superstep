@@ -9,7 +9,7 @@ from ..engine import activity, embeddings, llm
 from ..core.errors import AppError
 from ..services.notification_hub import NotificationHub, make_notification_hub
 from ..models.database import Database
-from ..repositories import AgentThreadRepository, ChatAttachmentRepository, ChatSessionRepository, CliDeviceRepository, CredentialRepository, PersonalAccessTokenRepository, RunRepository, UserRepository, WorkflowRepository, WorkflowTokenRepository, WorkflowVersionRepository, NotificationRepository, WebhookDeliveryRepository, NodeResultRepository, ApprovalRepository, KnowledgeRepository, McpServerRepository, WorkflowShareRepository, TeamRepository, AuditRepository, SettingsRepository, UserDataRepository, TemplateRepository, AuthSecurityRepository, ScheduleRepository, ChatTriggerRepository, ChatMessageRepository, WorkflowTestRepository, CredentialRepository as _Creds
+from ..repositories import AgentThreadRepository, ChatAttachmentRepository, ChatSessionRepository, CliDeviceRepository, CredentialRepository, OAuthRepository, PersonalAccessTokenRepository, RunRepository, UserRepository, WorkflowRepository, WorkflowTokenRepository, WorkflowVersionRepository, NotificationRepository, WebhookDeliveryRepository, NodeResultRepository, ApprovalRepository, KnowledgeRepository, McpServerRepository, WorkflowShareRepository, TeamRepository, AuditRepository, SettingsRepository, UserDataRepository, TemplateRepository, AuthSecurityRepository, ScheduleRepository, ChatTriggerRepository, ChatMessageRepository, WorkflowTestRepository, CredentialRepository as _Creds
 from ..services.audit_service import AuditService
 from ..services.code_service import CodeService
 from ..services.code_environment_service import CodeEnvironmentService
@@ -44,9 +44,11 @@ from ..services.identity_service import IdentityService
 from ..services.channel_service import ChannelService
 from ..services.approval_channels import ADAPTERS
 from ..services.auth_service import AuthService
+from ..services.oauth_service import OAuthService
 from ..services.pat_service import PatService
 from ..services.credential_service import CredentialService
 from ..services.import_service import ImportService
+from ..services.studio_mcp_service import StudioMcpService
 from ..services.run_bus import RunBus, make_run_bus
 from ..services.job_queue import JobQueue, make_job_queue
 from ..services.run_service import RunService
@@ -336,6 +338,11 @@ def share_service() -> ShareService:
 def pat_service() -> PatService:
     db = get_db(); return PatService(PersonalAccessTokenRepository(db), CliDeviceRepository(db), UserRepository(db), limiter=get_rate_limiter())
 
+
+def oauth_service() -> OAuthService:
+    db = get_db()
+    return OAuthService(OAuthRepository(db), UserRepository(db), limiter=get_rate_limiter(), audit=audit_service())
+
 def _auth() -> AuthService:
     db = get_db(); return AuthService(UserRepository(db), pats=PersonalAccessTokenRepository(db))
 
@@ -389,6 +396,21 @@ def mcp_service() -> McpService:
 
 def import_service() -> ImportService:
     return ImportService(workflow_service())
+
+def studio_mcp_service() -> StudioMcpService:
+    return StudioMcpService(
+        workflows=workflow_service(),
+        templates=template_service(),
+        tests=workflow_test_service(),
+        datasets=dataset_service(),
+        dataset_rows=dataset_row_service(),
+        dataset_access=dataset_access_service(),
+        credentials=credential_service(),
+        knowledge=knowledge_service(),
+        mcp=mcp_service(),
+        storage=storage_service(),
+        channels=channel_service(),
+    )
 
 
 bearer = HTTPBearer(auto_error=False)

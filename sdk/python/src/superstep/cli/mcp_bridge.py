@@ -32,6 +32,7 @@ def add_commands(commands, common, catalog: Catalog) -> None:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     mcp.add_argument("workflows", nargs="*", metavar="workflow", help=catalog.format("help.mcp_workflow"))
+    mcp.add_argument("--studio", action="store_true", help=catalog.format("help.mcp_studio"))
     mcp.add_argument("--url", help=catalog.format("help.url"))
     mcp.set_defaults(run=cmd_mcp)
 
@@ -43,8 +44,12 @@ def cmd_mcp(args, catalog: Catalog, json_mode: bool, client: Optional[httpx.Clie
         sys.stderr.write(catalog.format("error.usage", message="mcp does not accept --json") + "\n")
         return 2
     names = list(getattr(args, "workflows", None) or [])
-    if not names:
-        sys.stderr.write(catalog.format("error.usage", message="workflow is required") + "\n")
+    studio = bool(getattr(args, "studio", False))
+    if studio and names:
+        sys.stderr.write(catalog.format("error.mcp_studio_conflict") + "\n")
+        return 2
+    if not studio and not names:
+        sys.stderr.write(catalog.format("error.mcp_target") + "\n")
         return 2
     owned = client is None
     http = client or httpx.Client(timeout=120.0, trust_env=False)
@@ -55,11 +60,11 @@ def cmd_mcp(args, catalog: Catalog, json_mode: bool, client: Optional[httpx.Clie
                 raise SessionError("AUTH_REQUIRED", "error.login_required")
             if not url:
                 raise SessionError("URL_REQUIRED", "error.url_required")
-            workflows = resolve_workflows(http, url, token, names)
+            workflows = [] if studio else resolve_workflows(http, url, token, names)
         except SessionError as exc:
             return _fail(catalog, exc.code, exc.key, **exc.fmt)
         return serve(workflows, url, token, catalog, http, stdin if stdin is not None else sys.stdin.buffer,
-                     stdout if stdout is not None else sys.stdout.buffer)
+                     stdout if stdout is not None else sys.stdout.buffer, studio=studio)
     finally:
         if owned:
             http.close()
@@ -109,7 +114,8 @@ def _require_enabled(http: httpx.Client, url: str, token: str, wid: str, label: 
         raise SessionError("MCP_DISABLED", "error.mcp_disabled", name=label)
 
 
-def serve(workflows: list[dict], url: str, token: str, catalog: Catalog, http: httpx.Client, stdin, stdout) -> int:
+def serve(workflows: list[dict], url: str, token: str, catalog: Catalog, http: httpx.Client, stdin, stdout,
+          *, studio: bool = False) -> int:
     """Read stdio frames until EOF. `workflows` is already checked; this is the only place that reads stdin."""
     owners: dict[str, tuple[str, str]] = {}
     while True:
@@ -124,7 +130,7 @@ def serve(workflows: list[dict], url: str, token: str, catalog: Catalog, http: h
         if not isinstance(payload, dict):
             _log("invalid JSON")
             continue
-        response = _dispatch(payload, framed, workflows, url, token, catalog, http, owners)
+        response = _dispatch(payload, framed, workflows, url, token, catalog, http, owners, studio=studio)
         if response is None:
             continue
         message, framed_out = response
@@ -132,7 +138,7 @@ def serve(workflows: list[dict], url: str, token: str, catalog: Catalog, http: h
 
 
 def _dispatch(payload: dict, framed: bool, workflows: list[dict], url: str, token: str, catalog: Catalog,
-              http: httpx.Client, owners: dict) -> Optional[tuple[dict, bool]]:
+              http: httpx.Client, owners: dict, *, studio: bool = False) -> Optional[tuple[dict, bool]]:
     method = payload.get("method")
     req_id = payload.get("id")
     has_id = "id" in payload
@@ -142,14 +148,14 @@ def _dispatch(payload: dict, framed: bool, workflows: list[dict], url: str, toke
         return _result(req_id, {}), framed
     if method == "tools/list" and has_id:
         try:
-            tools = _listed(http, url, token, workflows, owners)
+            tools = _listed_studio(http, url, token) if studio else _listed(http, url, token, workflows, owners)
         except SessionError as exc:
             _log(catalog.format(exc.key, **exc.fmt))
             return _error(req_id, _INTERNAL, exc.code), framed
         return _result(req_id, {"tools": tools}), framed
     if method == "tools/call" and has_id:
         try:
-            result = _called(http, url, token, workflows, owners, payload.get("params") or {})
+            result = _called_studio(http, url, token, payload.get("params") or {}) if studio else _called(http, url, token, workflows, owners, payload.get("params") or {})
         except SessionError as exc:
             _log(catalog.format(exc.key, **exc.fmt))
             return _error(req_id, _INTERNAL, exc.code), framed
@@ -178,6 +184,27 @@ def _listed(http, url, token, workflows, owners) -> list[dict]:
     owners.clear()
     owners.update(found)
     return exposed
+
+
+def _listed_studio(http, url, token) -> list[dict]:
+    payload = _post_path(http, url, token, "/mcp/studio", {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}})
+    if isinstance(payload.get("result"), dict):
+        tools = payload["result"].get("tools") or []
+        return tools if isinstance(tools, list) else []
+    raise SessionError("BAD_RESPONSE", "error.bad_response", url=url)
+
+
+def _called_studio(http, url, token, params) -> dict:
+    name = str((params or {}).get("name") or "")
+    arguments = (params or {}).get("arguments") or {}
+    payload = _post_path(http, url, token, "/mcp/studio", {
+        "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": {"name": name, "arguments": arguments},
+    })
+    if "result" in payload:
+        result = payload["result"]
+        return result if isinstance(result, dict) else {"content": [{"type": "text", "text": json.dumps(result)}], "isError": False}
+    return {"content": [{"type": "text", "text": _remote_message(payload)}], "isError": True}
 
 
 def _called(http, url, token, workflows, owners, params) -> dict:
@@ -243,15 +270,17 @@ def _merge(groups: list[tuple[str, str, list]]) -> tuple[list[dict], dict[str, t
     return exposed, owners
 
 
-def _post(http: httpx.Client, url: str, token: str, wid: str, message: dict) -> dict:
+def _post_path(http: httpx.Client, url: str, token: str, path: str, message: dict,
+               wid: Optional[str] = None) -> dict:
     headers = {
         "Authorization": "Bearer " + token,
         "Accept": _MCP_ACCEPT,
         "Content-Type": "application/json",
-        _HEADER: wid,
     }
+    if wid is not None:
+        headers[_HEADER] = wid
     try:
-        response = http.post(url.rstrip("/") + "/mcp", json=message, headers=headers)
+        response = http.post(url.rstrip("/") + path, json=message, headers=headers)
     except httpx.HTTPError:
         raise SessionError("CONNECTION_FAILED", "error.connection", url=url) from None
     try:
@@ -261,6 +290,10 @@ def _post(http: httpx.Client, url: str, token: str, wid: str, message: dict) -> 
     if not isinstance(payload, dict):
         raise SessionError("BAD_RESPONSE", "error.bad_response", url=url)
     return payload
+
+
+def _post(http: httpx.Client, url: str, token: str, wid: str, message: dict) -> dict:
+    return _post_path(http, url, token, "/mcp", message, wid)
 
 
 def _remote_message(payload: dict) -> str:
