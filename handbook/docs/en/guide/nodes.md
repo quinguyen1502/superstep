@@ -60,6 +60,7 @@ deleted or copied. Start receives the run input as the initial state.
 | Model | Picked from the provider's model list, or typed. |
 | Prompt template | Text with `{{state.field}}` references and filters. |
 | Output field | The state field that receives the reply. |
+| Read Storage file | Streams a bounded UTF-8 `.txt` or `.csv` file from an authorized collection into this model call only. See [Storage](../guide/storage.md#workflows). |
 | Include attachments | Sends the chat's files in the files field (`files` by default) to the model: documents as text after the prompt, images as images when the model can see them (other models get a note naming the image). See [Attachments](../run/chat.md#attachments). |
 
 While a run is going, token deltas arrive as `node_token` events and show in

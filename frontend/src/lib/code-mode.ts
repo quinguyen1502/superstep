@@ -4,7 +4,7 @@ import { languageInfo, type CodeRuntime } from '@/lib/code-runtime'
 
 export type CodeLanguageId = 'python' | 'typescript'
 export type ToolModeValue = 'function' | 'http' | `code:${CodeLanguageId}`
-type ToolData = { mode?: string; language?: string; code?: string }
+type ToolData = { mode?: string; language?: string; code?: string; environment_version_id?: string | null }
 
 export const nodeLanguage = (d: ToolData): CodeLanguageId => (d.language === 'typescript' ? 'typescript' : 'python')
 
@@ -14,7 +14,7 @@ export function modeValue(d: ToolData): ToolModeValue {
 
 /** The Code languages to offer: those the server reports as available, plus the node's own (so it still shows). */
 export function codeChoices(rt: CodeRuntime | null, d: ToolData): CodeLanguageId[] {
-  const offered = rt?.languages ? rt.languages.filter(l => l.available).map(l => l.id) : ['python' as const]
+  const offered = rt?.languages ? rt.languages.filter(l => l.available || l.managed).map(l => l.id) : ['python' as const]
   return d.mode === 'code' && !offered.includes(nodeLanguage(d)) ? [nodeLanguage(d), ...offered] : offered
 }
 
@@ -28,6 +28,7 @@ export function applyMode(d: ToolData, value: ToolModeValue, rt: CodeRuntime | n
   const untouched = !code.trim() || code === languageInfo(rt, from)?.starter
   const starter = languageInfo(rt, to)?.starter
   if (d.mode === 'code' && to === from) return { patch: {}, kept: false }
-  if (untouched && starter !== undefined) return { patch: { mode: 'code', language: to, code: starter }, kept: false }
-  return { patch: { mode: 'code', language: to }, kept: !untouched && to !== from }
+  const reset = from !== to && d.environment_version_id ? { environment_version_id: null } : {}
+  if (untouched && starter !== undefined) return { patch: { mode: 'code', language: to, code: starter, ...reset }, kept: false }
+  return { patch: { mode: 'code', language: to, ...reset }, kept: !untouched && to !== from }
 }

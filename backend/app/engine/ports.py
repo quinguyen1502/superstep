@@ -5,6 +5,7 @@ testable with plain functions."""
 from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Tuple
+from .code_runtime import CodeEnvironmentResolver
 
 Retrieve = Callable[[str, str, int], List[Dict[str, Any]]]   # (knowledge_base_id, query, top_k) -> chunks
 McpCall = Callable[[str, str, Dict[str, Any]], Any]          # (server_id, tool, arguments) -> result
@@ -13,6 +14,7 @@ Cancelled = Callable[[], bool]                               # True once the run
 CodeAudit = Callable[[], None]                               # records that Code nodes ran without isolation
 # (call key, child workflow, its version, input, {workflow_id, label}) -> child run id; at most one child per key
 Attachment = Callable[[str], Optional[Tuple[str, bytes]]]  # chat attachment id -> (MIME, bytes) or None
+StorageRead = Callable[[Dict[str, Any], str], Dict[str, Any]]  # (binding, file_id) -> transient {name, content_type, size, text}
 StartChild = Callable[[str, Dict[str, Any], Optional[int], Dict[str, Any], Dict[str, Any]], str]
 
 
@@ -25,7 +27,9 @@ class Ports:
     email_quota: Optional[EmailQuota] = None
     cancelled: Optional[Cancelled] = None
     code_audit: Optional[CodeAudit] = None
+    code_environment: CodeEnvironmentResolver | None = None
     attachment: Optional[Attachment] = None  # image bytes of chat attachments, read at call time ( decision 2)
+    storage_read: Optional[StorageRead] = None  # private Storage file reader, bound per run by the service layer
     start_child: Optional[StartChild] = None  # workflow tools of Agent nodes; bound by the run service per run
     dataset_call: Optional[Callable[[dict, dict, Optional[str]], dict]] = None  # server-bound Dataset execution
     test: bool = False         # a workflow test run: Send email nodes do a dry run

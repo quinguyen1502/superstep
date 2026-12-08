@@ -102,6 +102,41 @@ root lists every variable Compose passes; this page groups them.
 | `STUDIO_WEBHOOK_BACKOFF_MAX` | `300` | Backoff cap (s) |
 | `STUDIO_SECRET_GRACE` | `86400` | Old signing secret stays valid after rotation (s) |
 
+## Dataset preview {#dataset-preview}
+
+Set these variables on the API and worker processes in the same environment.
+Restart the processes after changing the settings.
+
+| Variable | Default | Effect |
+| --- | --- | --- |
+| `STUDIO_ENABLE_DATASET_FORMULAS` | unset/`0` | `1` enables authoring Formula definitions |
+| `STUDIO_ENABLE_DATASET_RELATIONS` | unset/`0` | `1` enables authoring Relation definitions and assigning links in Studio, workflow, Connected and CSV import |
+| `STUDIO_PUBLIC_DATASET_RATE_IP` | `120` | Public read-only Dataset share requests per client IP per minute |
+| `STUDIO_PUBLIC_DATASET_RATE_LINK` | `300` | Public read-only Dataset share requests per share link per minute |
+
+See [Dataset backup and upgrade](../guide/datasets.md#backup-upgrade-and-limits)
+before enabling preview in shared environments.
+
+## Storage preview {#storage-preview}
+
+Set these variables on both the API and worker processes. Storage is off by default and disabled in demo mode.
+
+| Variable | Default | Effect |
+| --- | --- | --- |
+| `STUDIO_ENABLE_STORAGE` | `0` | `1` enables the private Storage library and workflow file reader. |
+| `STUDIO_STORAGE_BACKEND` | `fs` | Where file bytes live: `fs` or `s3`. |
+| `STUDIO_STORAGE_FS_PATH` | `/data/storage` | Dedicated persistent directory for `fs` (must not overlap `STUDIO_DB` or `STUDIO_ATTACHMENT_FS_PATH`). |
+| `STUDIO_STORAGE_MAX_FILE_MB` | `10` | Maximum uploaded file size in MiB. |
+| `STUDIO_STORAGE_MAX_COLLECTION_MB` | `512` | Byte quota per collection in MiB. |
+| `STUDIO_STORAGE_MAX_COLLECTION_FILES` | `1000` | File count quota per collection. |
+| `STUDIO_STORAGE_S3_BUCKET`, `STUDIO_STORAGE_S3_PREFIX` | empty | Private S3 bucket and optional prefix (`storage-library/` is appended). |
+| `STUDIO_STORAGE_S3_ENDPOINT`, `STUDIO_STORAGE_S3_REGION`, `STUDIO_STORAGE_S3_PATH_STYLE` | empty | S3-compatible endpoint, region, and path-style toggle. |
+| `STUDIO_STORAGE_S3_ACCESS_KEY_ID`, `STUDIO_STORAGE_S3_SECRET_ACCESS_KEY` | empty | Explicit S3 credentials or default AWS credential chain. |
+| `STUDIO_STORAGE_S3_MULTIPART_MB` | `8` | Multipart threshold/chunk size in MiB (minimum 5). |
+| `STUDIO_STORAGE_READ_MAX_KB` | `64` | Maximum KiB of UTF-8 `.txt` or `.csv` content streamed into an LLM step. |
+
+See [Storage backup and recovery](../guide/storage.md#backup-and-recovery) before enabling in production.
+
 ## Tools, e-mail and MCP
 
 | Variable | Default | Meaning |
@@ -119,6 +154,7 @@ root lists every variable Compose passes; this page groups them.
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `STUDIO_ENABLE_CODE_NODES` | `0` | Turn Code mode on |
+| `STUDIO_ENABLE_CODE_ENVIRONMENTS` | `0` | Enable admin-managed dependency builds on the Docker runtime |
 | `STUDIO_CODE_RUNTIME` | `docker` | `docker`, or `subprocess` (runs on host: no Docker limiting its access) |
 | `STUDIO_CODE_IMAGE` | `studio-code:1` | Sandbox image |
 | `STUDIO_CODE_PACKAGES` | the image's | Packages shown in the editor |

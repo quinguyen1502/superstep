@@ -34,11 +34,37 @@ Các biến quan trọng với image all-in-one. Danh sách đầy đủ (kênh 
 | `STUDIO_WORKER` | `1` | `0` = process web không nhận run trong hàng đợi (để worker xử lý). |
 | `STUDIO_AGENT_PARALLEL_TOOLS` | `4` | Số lời gọi công cụ trong một vòng của Agent được chạy cùng lúc. Kẹp trong 1..8. Giá trị không hợp lệ giữ ở 1. Một node Agent có thể tắt gọi song song. |
 
+## Kho lưu trữ
+
+| Biến | Mặc định trong image | Mục đích |
+|---|---|---|
+| `STUDIO_ENABLE_STORAGE` | `0` | `1` bật [API Kho lưu trữ](../storage-library.md) riêng tư ngoài chế độ demo. |
+| `STUDIO_STORAGE_BACKEND` | `fs` | Hệ thống tệp (`fs`) hoặc `s3`. Chia sẻ cùng vị trí lưu trữ giữa `api` và `worker`. |
+| `STUDIO_STORAGE_FS_PATH` | `/data/storage` trong container | Thư mục lưu trữ bền vững riêng biệt. Cài đặt cục bộ mặc định tại `storage/` trong thư mục dữ liệu ứng dụng. |
+| `STUDIO_STORAGE_MAX_FILE_MB` | `10` | Dung lượng tải lên tối đa mỗi tệp (MiB). |
+| `STUDIO_STORAGE_MAX_COLLECTION_MB` | `512` | Hạn mức dung lượng mỗi bộ sưu tập (MiB). |
+| `STUDIO_STORAGE_MAX_COLLECTION_FILES` | `1000` | Số tệp tối đa mỗi bộ sưu tập, gồm cả tệp đang tải lên và chờ dọn dẹp. |
+| `STUDIO_STORAGE_S3_BUCKET`, `STUDIO_STORAGE_S3_PREFIX` | rỗng | Bucket S3 riêng tư và tiền tố cài đặt tuỳ chọn. Kho lưu trữ tự nối thêm `storage-library/`. |
+| `STUDIO_STORAGE_S3_ENDPOINT`, `STUDIO_STORAGE_S3_REGION`, `STUDIO_STORAGE_S3_PATH_STYLE` | rỗng | Endpoint, region và kiểu địa chỉ cho dịch vụ tương thích S3. |
+| `STUDIO_STORAGE_S3_ACCESS_KEY_ID`, `STUDIO_STORAGE_S3_SECRET_ACCESS_KEY` | rỗng | Khoá truy cập S3 tường minh hoặc chuỗi credential mặc định của AWS. |
+| `STUDIO_STORAGE_S3_MULTIPART_MB` | `8` | Kích thước mỗi phần khi tải nhiều phần lên S3 (MiB), tối thiểu 5. |
+| `STUDIO_STORAGE_READ_MAX_KB` | `64` | Số KiB nội dung UTF-8 `.txt` hoặc `.csv` tối đa mà một node LLM đọc từ tệp Storage mỗi lần gọi. |
+
+## Tập dữ liệu
+
+| Biến | Mặc định trong image | Mục đích |
+|---|---|---|
+| `STUDIO_ENABLE_DATASET_FORMULAS` | `0` | `1` bật soạn cột Công thức trong Studio. |
+| `STUDIO_ENABLE_DATASET_RELATIONS` | `0` | `1` bật soạn cột Liên kết và gán liên kết trong Studio, workflow, Connected API và nhập CSV. |
+| `STUDIO_PUBLIC_DATASET_RATE_IP` | `120` | Số request xem chia sẻ tập dữ liệu công khai chỉ đọc mỗi IP mỗi phút. |
+| `STUDIO_PUBLIC_DATASET_RATE_LINK` | `300` | Số request xem chia sẻ tập dữ liệu công khai chỉ đọc mỗi link chia sẻ mỗi phút. |
+
 ## Node Code
 
 | Biến | Mặc định trong image | Mục đích |
 |---|---|---|
-| `STUDIO_ENABLE_CODE_NODES` | `1` | `0` để tắt chế độ Code. |
+| `STUDIO_ENABLE_CODE_ENVIRONMENTS` | `0` | `1` bật dựng môi trường phụ thuộc do admin quản lý khi chế độ Code chạy bằng Docker. API và worker cần dùng chung Docker daemon. |
+| `STUDIO_ENABLE_CODE_NODES` | `1` | `0` để tắt chế độ Code (mặc định ở backend và Compose là `0`). |
 | `STUDIO_CODE_RUNTIME` | `subprocess` | Chạy trực tiếp trên server: code chạy trực tiếp trên máy chủ, không có Docker giới hạn quyền. Chỉ nên dùng cho code tin cậy. Image không có Docker daemon nên `docker` không dùng được ở đây. `remote` gửi lời gọi Code tới [dịch vụ sandbox](sandbox.vi.md). |
 | `STUDIO_SANDBOX_URL`, `STUDIO_SANDBOX_TOKEN` | rỗng | Dịch vụ sandbox và token dùng chung (từ 16 ký tự), cho `STUDIO_CODE_RUNTIME=remote`. |
 | `STUDIO_CODE_NO_NETWORK` | rỗng (`1` trong image sandbox) | `1` = code Python bị từ chối socket, process mới và ctypes (audit hook bên trong trình thông dịch). |

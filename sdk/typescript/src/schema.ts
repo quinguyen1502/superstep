@@ -855,7 +855,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "text" | "number" | "boolean" | "date" | "datetime" | "email" | "select" | "long_text" | "url" | "created_time" | "updated_time" | "multi_select" | "auto_number";
+            kind: "text" | "number" | "boolean" | "date" | "datetime" | "email" | "select" | "long_text" | "url" | "created_time" | "updated_time" | "multi_select" | "auto_number" | "relation";
             /**
              * Required
              * @default false
@@ -875,6 +875,8 @@ export interface components {
             options?: string[];
             /** @default null */
             formula: components["schemas"]["DatasetFormula"] | null;
+            /** @default null */
+            relation: components["schemas"]["DatasetRelationDefinition"] | null;
             /** @default null */
             validation_rules: components["schemas"]["DatasetColumnRules"] | null;
         };
@@ -945,6 +947,23 @@ export interface components {
             version: 1;
             /** Expression */
             expression: string;
+        };
+        /** DatasetRelationCredential */
+        DatasetRelationCredential: {
+            /** Dataset Id */
+            dataset_id: string;
+            /**
+             * Token
+             * Format: password
+             */
+            token: string;
+        };
+        /** DatasetRelationDefinition */
+        DatasetRelationDefinition: {
+            /** Target Dataset Id */
+            target_dataset_id: string;
+            /** Display Key */
+            display_key: string;
         };
         /** DatasetRowIdentity */
         DatasetRowIdentity: {
@@ -1585,6 +1604,8 @@ export interface components {
             fields: string[];
             /** Operation Id */
             operation_id: string;
+            /** Relation Credentials */
+            relation_credentials?: components["schemas"]["DatasetRelationCredential"][];
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -1605,6 +1626,8 @@ export interface components {
             fields: string[];
             /** Operation Id */
             operation_id: string;
+            /** Relation Credentials */
+            relation_credentials?: components["schemas"]["DatasetRelationCredential"][];
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -3067,7 +3090,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description DATASET_TOKEN_SCOPE, DATASET_GRANT_DENIED */
+            /** @description DATASET_TOKEN_SCOPE, DATASET_GRANT_DENIED, DATASET_RELATION_DISABLED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3076,7 +3099,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description DATASET_ROW_NOT_FOUND */
+            /** @description DATASET_ROW_NOT_FOUND, DATASET_RELATION_TARGET_INVALID */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3085,7 +3108,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description DATASET_BINDING_SCHEMA_MISMATCH, DATASET_SCHEMA_CONFLICT, DATASET_RECEIPT_CONFLICT, DATASET_UNIQUE_CONFLICT, DATASET_ROW_LIMIT */
+            /** @description DATASET_BINDING_SCHEMA_MISMATCH, DATASET_SCHEMA_CONFLICT, DATASET_RELATION_REFERENCED, DATASET_RECEIPT_CONFLICT, DATASET_UNIQUE_CONFLICT, DATASET_ROW_LIMIT */
             409: {
                 headers: {
                     [name: string]: unknown;

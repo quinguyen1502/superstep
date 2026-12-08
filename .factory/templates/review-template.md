@@ -30,6 +30,8 @@ List files, artifacts, changes, and criteria reviewed.
 
 ## Standards And Architecture Alignment
 
+Record alignment with project standards and `docs/conventions.md` (`Code Comments` and `Code Structure And Architecture`: module cohesion/size, shared-primitive reuse, runtime/dependency boundaries, CWD-independent paths, sibling surface consistency, and registry synchronization).
+
 - 
 
 ## Design Alignment

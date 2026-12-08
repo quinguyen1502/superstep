@@ -64,7 +64,7 @@ To run an instance with Docker instead, install the `superstep` CLI (also
 `sstep`) and let it set one up:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/quinguyen1502/superstep/develop/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/quinguyen1502/superstep/main/scripts/install.sh | sh
 superstep install           # then: superstep doctor, upgrade, backup
 ```
 

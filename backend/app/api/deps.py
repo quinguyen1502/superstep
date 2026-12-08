@@ -12,6 +12,8 @@ from ..models.database import Database
 from ..repositories import AgentThreadRepository, ChatAttachmentRepository, ChatSessionRepository, CliDeviceRepository, CredentialRepository, PersonalAccessTokenRepository, RunRepository, UserRepository, WorkflowRepository, WorkflowTokenRepository, WorkflowVersionRepository, NotificationRepository, WebhookDeliveryRepository, NodeResultRepository, ApprovalRepository, KnowledgeRepository, McpServerRepository, WorkflowShareRepository, TeamRepository, AuditRepository, SettingsRepository, UserDataRepository, TemplateRepository, AuthSecurityRepository, ScheduleRepository, ChatTriggerRepository, ChatMessageRepository, WorkflowTestRepository, CredentialRepository as _Creds
 from ..services.audit_service import AuditService
 from ..services.code_service import CodeService
+from ..services.code_environment_service import CodeEnvironmentService
+from ..repositories.code_environments import CodeEnvironmentRepository
 from ..services.inbox_service import InboxService
 from ..services.policy_service import PolicyService
 from ..repositories.dataset_access import DatasetAccessRepository
@@ -64,6 +66,9 @@ from ..services.chat_session_service import ChatSessionService
 from ..services.public_chat_service import PublicChatService
 from ..services.chat_attachment_service import ChatAttachmentService
 from ..services.attachment_files import AttachmentFiles
+from ..services.storage_library import StorageService
+from ..services.storage_runtime import StorageRuntimeService
+from ..repositories.storage_library import StorageRepository
 from ..services.browser_artifact_service import BrowserArtifactService
 from ..repositories.browser_artifacts import BrowserArtifactRepository
 from ..repositories.browser_sessions import BrowserSessionRepository
@@ -121,7 +126,8 @@ def get_job_queue() -> JobQueue:
 @lru_cache
 def run_worker() -> RunWorker:
     return RunWorker(get_job_queue(), run_service, delivery_service, schedule_service, approval_service, chat_run_service, langsmith_service,browser=browser_session_service,
-                     telemetry=get_telemetry(), expire_dataset_receipts=lambda: dataset_row_service().expire_receipts())
+                     telemetry=get_telemetry(), expire_dataset_receipts=lambda: dataset_row_service().expire_receipts(),
+                     sweep_storage=lambda: storage_service().sweep())
 
 
 @lru_cache
@@ -175,6 +181,14 @@ def _attachment_stores(db) -> storage.Stores:
 
 def attachment_files() -> AttachmentFiles:
     db = get_db(); return AttachmentFiles(ChatAttachmentRepository(db), _attachment_stores(db))
+
+def storage_service() -> StorageService:
+    return StorageService(StorageRepository(get_db()), access_service())
+
+
+def storage_runtime_service() -> StorageRuntimeService:
+    return StorageRuntimeService(storage_service(), audit_service())
+
 
 def attachment_migration():
     """Moving files between backends; used by the admin route and `app.admin_cmd`."""
@@ -247,13 +261,18 @@ def workflow_service() -> WorkflowService:
                                           teams=TeamRepository(db), audit=audit_service(), tests=WorkflowTestRepository(db),
                                           chat_triggers=ChatTriggerRepository(db), chat_sessions=ChatSessionRepository(db),
                                           jobs=get_job_queue(), export_resources=mcp_service().check_export,
-                                          dataset_runtime=dataset_runtime_service())
+                                          dataset_runtime=dataset_runtime_service(), storage_runtime=storage_runtime_service(),
+                                          code_environment=code_environment_service().resolve)
 
 def template_service() -> TemplateService:
     return TemplateService(TemplateRepository(get_db()), workflow_service(), access_service(), tests=workflow_test_service)
 
+def code_environment_service() -> CodeEnvironmentService:
+    return CodeEnvironmentService(CodeEnvironmentRepository(get_db()), access_service(), audit_service())
+
+
 def code_service() -> CodeService:
-    return CodeService(access_service(), get_rate_limiter(), audit_service())
+    return CodeService(access_service(), get_rate_limiter(), audit_service(), code_environment_service().resolve)
 
 def access_service() -> AccessService:
     db = get_db(); return AccessService(UserRepository(db), WorkflowRepository(db), WorkflowShareRepository(db), TeamRepository(db))
@@ -332,7 +351,8 @@ def run_service() -> RunService:
                       knowledge=knowledge_service(), mcp=mcp_service(), access=access_service(),
                       policy=policy_service(), quota=get_counter(), audit=audit_service(), tests=workflow_test_service, chat=chat_run_service,
                       jobs=get_job_queue,browser=browser_session_service() if config.browser_runtime_enabled() else None,
-                      usage=RunUsageRepository(db), budgets=usage_budget_service(), dataset_runtime=dataset_runtime_service())
+                      usage=RunUsageRepository(db), budgets=usage_budget_service(), dataset_runtime=dataset_runtime_service(),
+                      storage_runtime=storage_runtime_service(), code_environment=code_environment_service().resolve)
 
 def langsmith_service() -> LangSmithService:
     db = get_db(); return LangSmithService(SettingsRepository(db), access_service(), WorkflowTestRepository(db), WorkflowRepository(db),

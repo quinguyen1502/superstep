@@ -9,8 +9,8 @@ from ..core.dataset_types import INVALID_TEXT, MAX_COLUMNS, MAX_ROW_BYTES, Datas
 from ..core.errors import AppError
 from ..models.dataset import DatasetColumn
 from ..repositories.dataset_rows import DatasetRowRepository
-from .dataset_rows import _row_values, _active_columns, _normalize
-from .dataset_service import DatasetService, _detail
+from .dataset_rows import _has_relations, _row_values, _active_columns, _normalize
+from .dataset_service import DatasetService, _detail, require_relation_enabled
 
 MAX_CSV_BYTES = 1_048_576
 MAX_CSV_RECORDS = 1_000
@@ -149,6 +149,8 @@ class DatasetCsvService:
         self.datasets.access.require(uid, P.RESOURCES_MANAGE)
         if (dataset_id is not None and create is not None) or (commit and dataset_id is None and create is None):
             raise AppError("DATASET_CSV_MAPPING_INVALID")
+        if create and any(column["kind"] == "relation" for column in create["columns"]):
+            raise AppError("DATASET_CSV_MAPPING_INVALID")
         if commit and dataset_id is not None and schema_revision is None:
             raise AppError("DATASET_SCHEMA_CONFLICT")
         dataset = self.datasets.editable_definition(uid, dataset_id, schema_revision) if dataset_id else None
@@ -160,6 +162,11 @@ class DatasetCsvService:
             dataset = self.datasets.prepare_create(uid, **definition)
         columns = _active_columns(dataset)
         writable = {key: column for key, column in columns.items() if not column.read_only}
+        if mapping is not None and dataset_id is not None:
+            relations = {key: columns[key] for key in mapping if key in columns and columns[key].kind == "relation"}
+            if relations:
+                require_relation_enabled()
+                writable.update(relations)
         if mapping is None:
             mapping = _suggest_mapping(table.headers, list(writable.values())) if dataset_id or create else list(columns)
         mapped = [key for key in mapping if key is not None]
@@ -171,6 +178,7 @@ class DatasetCsvService:
         records = []
         keys = {key: {} for key, column in writable.items() if column.unique}
         key_values = {}
+        relation_lines: dict[DatasetColumn, dict[str, list[int]]] = {}
 
         def issue(line: int, error: AppError, field: str | None = None, value: object = None):
             invalid_rows.add(line)
@@ -202,6 +210,9 @@ class DatasetCsvService:
                     if digest in hashes:
                         issue(line, AppError("DATASET_UNIQUE_CONFLICT"), field, values[field])
                     hashes.setdefault(digest, []).append(line)
+            for field, column in writable.items():
+                if column.kind == "relation" and values[field] is not None:
+                    relation_lines.setdefault(column, {}).setdefault(values[field], []).append(line)
             records.append(values)
 
         if dataset_id:
@@ -209,6 +220,12 @@ class DatasetCsvService:
                 for digest in self.rows.matching_keys(dataset.id, field, set(hashes)):
                     for line in hashes[digest]:
                         issue(line, AppError("DATASET_UNIQUE_CONFLICT"), field, key_values.get((field, line)))
+        if relation_lines:
+            missing = self.rows.missing_relation_targets(uid, dataset, {column: set(ids) for column, ids in relation_lines.items()})
+            for column, ids in missing.items():
+                for target in sorted(ids):
+                    for line in relation_lines[column][target]:
+                        issue(line, AppError("DATASET_RELATION_TARGET_INVALID"), column.key, target)
         issues.sort(key=lambda item: item["row"])
         result = {
             "headers": table.headers, "columns": _detail(dataset)["columns"], "mapping": mapping,
@@ -249,7 +266,7 @@ class DatasetCsvService:
             if len(output) > MAX_EXPORT_BYTES:
                 raise AppError("DATASET_CSV_LIMIT", max=MAX_EXPORT_BYTES)
         append(_csv_value(column.label) for column in columns.values())
-        rows = self.rows.export_rows(uid, dataset.id)
+        rows = self.rows.export_rows(uid, dataset.id, include_relations=_has_relations(columns))
         try:
             for row in rows:
                 values = _row_values(row, columns)

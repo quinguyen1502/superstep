@@ -67,6 +67,12 @@
     "chat": {
       "title": "Hỗ trợ đơn hàng",
       "intro": "Hỏi về **đơn hàng** của bạn: đơn đang ở đâu, đổi trả, hoàn tiền."
+    },
+    "storage": {
+      "collection": "Tài liệu vận hành",
+      "workflow": "Đọc báo cáo quý",
+      "node": "Đọc báo cáo",
+      "message": "Tóm tắt tổng theo khu vực"
     }
   },
   "helpDesk": {

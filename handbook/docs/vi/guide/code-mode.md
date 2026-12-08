@@ -34,6 +34,18 @@ def main(state):
 Chạy thử đi qua `POST /api/code/test`, tối đa
 `STUDIO_CODE_TEST_PER_MINUTE` lần mỗi phút cho mỗi người (mặc định 20).
 
+## Chọn môi trường chạy
+
+Nếu quản trị viên đã tạo môi trường cho ngôn ngữ của node, chọn phiên bản ở
+**Cài đặt → Môi trường chạy** trong node. Danh sách gói hiện bên dưới trình
+soạn thảo. Nút sao chép cung cấp lệnh import cho TypeScript hoặc lệnh kiểm
+tra phiên bản gói Python. Với Python, dùng tên mô-đun theo tài liệu của gói.
+
+Lần chạy thử với dữ liệu mẫu và lần chạy workflow đã lưu đều dùng phiên
+bản đang chọn. Các node hiện tại tiếp tục dùng môi trường có sẵn cho tới
+khi bạn chọn một phiên bản khác. Khi xuất workflow, dùng các phiên bản node
+chạy với môi trường có sẵn.
+
 ## Quy ước
 
 | Quy tắc | Chi tiết |

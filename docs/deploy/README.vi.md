@@ -14,7 +14,7 @@ project Compose cho image all-in-one hoặc stack đầy đủ. Các nút nền 
 dưới giữ nguyên.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/quinguyen1502/superstep/develop/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/quinguyen1502/superstep/main/scripts/install.sh | sh
 superstep install
 ```
 

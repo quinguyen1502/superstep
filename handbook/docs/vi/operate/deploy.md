@@ -5,7 +5,7 @@
 Trên máy có Docker, cài lệnh rồi tạo instance từ trang [CLI](cli.md):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/quinguyen1502/superstep/develop/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/quinguyen1502/superstep/main/scripts/install.sh | sh
 superstep install
 ```
 

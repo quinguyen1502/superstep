@@ -34,11 +34,37 @@ The variables that matter for the all-in-one image. The full list, including cha
 | `STUDIO_WORKER` | `1` | `0` = the web process does not take queued runs (leave them to the worker). |
 | `STUDIO_AGENT_PARALLEL_TOOLS` | `4` | How many tool calls of one Agent round may run at once. Clamped to 1..8. An invalid value stays at 1. An Agent node can turn parallel calls off. |
 
+## Storage
+
+| Variable | Default in the image | Purpose |
+|---|---|---|
+| `STUDIO_ENABLE_STORAGE` | `0` | `1` makes the private [Storage API](../storage-library.md) available outside demo mode. |
+| `STUDIO_STORAGE_BACKEND` | `fs` | Filesystem or `s3`. Share the storage location with the worker. |
+| `STUDIO_STORAGE_FS_PATH` | `/data/storage` in containers | Dedicated persistent directory. Local installs default to `storage/` under the app data home. |
+| `STUDIO_STORAGE_MAX_FILE_MB` | `10` | Maximum upload size in MiB. |
+| `STUDIO_STORAGE_MAX_COLLECTION_MB` | `512` | Per-collection byte quota in MiB. |
+| `STUDIO_STORAGE_MAX_COLLECTION_FILES` | `1000` | Maximum number of files per collection, including pending uploads and cleanup. |
+| `STUDIO_STORAGE_S3_BUCKET`, `STUDIO_STORAGE_S3_PREFIX` | empty | Private S3 bucket and optional installation prefix. Storage appends `storage-library/`. |
+| `STUDIO_STORAGE_S3_ENDPOINT`, `STUDIO_STORAGE_S3_REGION`, `STUDIO_STORAGE_S3_PATH_STYLE` | empty | S3-compatible endpoint, region and addressing style. |
+| `STUDIO_STORAGE_S3_ACCESS_KEY_ID`, `STUDIO_STORAGE_S3_SECRET_ACCESS_KEY` | empty | Explicit S3 credentials or the default AWS credential chain. |
+| `STUDIO_STORAGE_S3_MULTIPART_MB` | `8` | S3 multipart part size in MiB, minimum 5. |
+| `STUDIO_STORAGE_READ_MAX_KB` | `64` | Maximum KiB of UTF-8 `.txt` or `.csv` content an LLM workflow node reads from a Storage file per call. |
+
+## Datasets
+
+| Variable | Default in the image | Purpose |
+|---|---|---|
+| `STUDIO_ENABLE_DATASET_FORMULAS` | `0` | `1` enables authoring Formula columns in Studio. |
+| `STUDIO_ENABLE_DATASET_RELATIONS` | `0` | `1` enables authoring Relation columns and assigning links in Studio, workflows, Connected API, and CSV import. |
+| `STUDIO_PUBLIC_DATASET_RATE_IP` | `120` | Public read-only Dataset share requests per client IP per minute. |
+| `STUDIO_PUBLIC_DATASET_RATE_LINK` | `300` | Public read-only Dataset share requests per share link per minute. |
+
 ## Code nodes
 
 | Variable | Default in the image | Purpose |
 |---|---|---|
-| `STUDIO_ENABLE_CODE_NODES` | `1` | `0` turns Code mode off. |
+| `STUDIO_ENABLE_CODE_ENVIRONMENTS` | `0` | `1` enables admin-managed dependency builds when Code mode uses Docker. The API and workers need the same Docker daemon. |
+| `STUDIO_ENABLE_CODE_NODES` | `1` | `0` turns Code mode off (backend and Compose default to `0`). |
 | `STUDIO_CODE_RUNTIME` | `subprocess` | Runs on host: code runs directly on the server, without Docker limiting its access. Use only for trusted code. There is no Docker daemon in the image, so `docker` does not work here. `remote` sends Code calls to the [sandbox service](sandbox.md). |
 | `STUDIO_SANDBOX_URL`, `STUDIO_SANDBOX_TOKEN` | empty | The sandbox service and its shared token (16+ characters), for `STUDIO_CODE_RUNTIME=remote`. |
 | `STUDIO_CODE_NO_NETWORK` | empty (`1` in the sandbox image) | `1` = Python Code refuses sockets, new processes and ctypes (an audit hook inside the interpreter). |

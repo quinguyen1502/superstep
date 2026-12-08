@@ -7,15 +7,11 @@ def dataset_operation_id(config: RunnableConfig) -> str:
     return hashlib.sha256(namespace.encode()).hexdigest() if isinstance(namespace, str) and namespace else uuid.uuid4().hex
 
 
-def dataset_call(binding: str, operation: str, fields: list[str], arguments: dict, operation_id: str | None = None) -> dict:
-    if binding not in DATASET_BINDINGS:
-        raise RuntimeError("DATASET_BINDING_MISSING: configure the Dataset in Studio before exporting")
-    backend = dataset_backend(binding)
-    if backend != "superstep":
-        return dataset_standalone(binding, backend, operation, fields, arguments, operation_id)
+def dataset_connected_binding(binding: str, *, require_token: bool):
     address, token, dataset_id = (os.getenv(f"{binding}_{suffix}") for suffix in ("API_URL", "API_TOKEN", "ID"))
-    if not address or not token or not dataset_id:
-        raise RuntimeError(f"DATASET_BINDING_MISSING: set {binding}_API_URL, {binding}_API_TOKEN and {binding}_ID")
+    if not address or not dataset_id or (require_token and not token):
+        token_setting = f", {binding}_API_TOKEN" if require_token else ""
+        raise RuntimeError(f"DATASET_BINDING_MISSING: set {binding}_API_URL{token_setting} and {binding}_ID")
     try:
         base = httpx.URL(address)
     except (httpx.InvalidURL, ValueError):
@@ -23,11 +19,42 @@ def dataset_call(binding: str, operation: str, fields: list[str], arguments: dic
     if (base.scheme not in ("http", "https") or not base.host or base.userinfo or base.query or base.fragment
             or not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", dataset_id)):
         raise RuntimeError(f"DATASET_BINDING_INVALID: check {binding}_API_URL and {binding}_ID")
-    url = str(base).rstrip("/") + "/api/datasets/" + dataset_id + "/connected"
-    request = {"version": 1, "operation": operation, "columns": DATASET_BINDINGS[binding]["columns"],
-               "fields": fields, "arguments": arguments}
+    return str(base).rstrip("/"), token, dataset_id
+
+
+def dataset_connected_contract(binding: str, *, writes=(), require_token: bool = False):
+    base, token, dataset_id = dataset_connected_binding(binding, require_token=require_token)
+    columns, credentials = [], {}
+    for column in DATASET_BINDINGS[binding]["columns"]:
+        relation = column.get("relation")
+        if relation is not None:
+            target = relation["target_binding"]
+            if target not in DATASET_BINDINGS or dataset_backend(target) != "superstep":
+                raise AppError("DATASET_BINDING_INVALID", setting=target)
+            target_base, target_token, target_id = dataset_connected_binding(target, require_token=column["key"] in writes)
+            if target_base != base or target_id == dataset_id:
+                raise AppError("DATASET_BINDING_INVALID", setting=target)
+            column = {**column, "relation": {"target_dataset_id": target_id, "display_key": relation["display_key"]}}
+            if column["key"] in writes:
+                credentials[target_id] = {"dataset_id": target_id, "token": target_token}
+        columns.append(column)
+    return base, token, dataset_id, columns, list(credentials.values())
+
+
+def dataset_call(binding: str, operation: str, fields: list[str], arguments: dict, operation_id: str | None = None) -> dict:
+    if binding not in DATASET_BINDINGS:
+        raise RuntimeError("DATASET_BINDING_MISSING: configure the Dataset in Studio before exporting")
+    backend = dataset_backend(binding)
+    if backend != "superstep":
+        return dataset_standalone(binding, backend, operation, fields, arguments, operation_id)
+    writes = (arguments.get("values") or {}) if operation in {"insert_row", "upsert_row"} else ()
+    base, token, dataset_id, columns, credentials = dataset_connected_contract(binding, writes=writes, require_token=True)
+    url = base + "/api/datasets/" + dataset_id + "/connected"
+    request = {"version": 1, "operation": operation, "columns": columns, "fields": fields, "arguments": arguments}
     if operation_id is not None:
         request["operation_id"] = operation_id
+    if credentials:
+        request["relation_credentials"] = credentials
     with httpx.Client(timeout=15, follow_redirects=False, trust_env=False) as client:
         for attempt in range(2):
             try:
@@ -134,28 +161,54 @@ async function datasetOperationId(config: unknown): Promise<string> {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export async function datasetCall(binding: string, operation: string, fields: string[], args: Record<string, unknown>, operationId?: string) {
-  const contract = DATASET_BINDINGS[binding];
-  if (!contract) throw new Error("DATASET_BINDING_MISSING: configure the Dataset in Studio before exporting");
-  const backend = env(binding + "_BACKEND");
-  if (!backend) throw new Error(`DATASET_BINDING_MISSING: setting=${binding}_BACKEND, choices=superstep, sqlite, postgresql`);
-  if (backend !== "superstep") {
-    if (backend !== "sqlite" && backend !== "postgresql") {
-      throw new Error(`DATASET_BINDING_INVALID: setting=${binding}_BACKEND, choices=superstep, sqlite, postgresql`);
-    }
-    return await datasetStandalone(binding, backend, operation, fields, args, operationId);
-  }
+function datasetConnectedBinding(binding: string, requireToken: boolean) {
   const address = env(binding + "_API_URL"), token = env(binding + "_API_TOKEN"), id = env(binding + "_ID");
-  if (!address || !token || !id) throw new Error(`DATASET_BINDING_MISSING: set ${binding}_API_URL, ${binding}_API_TOKEN and ${binding}_ID`);
+  if (!address || !id || (requireToken && !token)) {
+    const tokenSetting = requireToken ? `, ${binding}_API_TOKEN` : "";
+    throw new Error(`DATASET_BINDING_MISSING: set ${binding}_API_URL${tokenSetting} and ${binding}_ID`);
+  }
   let base: URL;
   try { base = new URL(address); }
   catch { throw new Error(`DATASET_BINDING_INVALID: invalid ${binding}_API_URL`); }
   if (!["http:", "https:"].includes(base.protocol) || base.username || base.password || base.search || base.hash || !/^[A-Za-z0-9_-]{1,100}$/.test(id)) {
     throw new Error(`DATASET_BINDING_INVALID: check ${binding}_API_URL and ${binding}_ID`);
   }
-  const url = base.href.replace(/\/+$/, "") + "/api/datasets/" + id + "/connected";
-  const body = JSON.stringify({ version: 1, operation, columns: contract.columns, fields, arguments: args,
-    ...(operationId === undefined ? {} : { operation_id: operationId }) });
+  return { baseUrl: base.href.replace(/\/+$/, ""), token, id };
+}
+
+function datasetConnectedContract(binding: string, writes: Record<string, unknown>, requireToken: boolean) {
+  const source = datasetConnectedBinding(binding, requireToken);
+  const credentials = new Map<string, { dataset_id: string; token: string }>();
+  const columns = datasetColumns(binding).map(column => {
+    const relation = column.relation;
+    if (!relation) return column;
+    const target = relation.target_binding;
+    if (!target || !DATASET_BINDINGS[target] || datasetBackend(target) !== "superstep") {
+      datasetFail("DATASET_BINDING_INVALID", { setting: target ?? column.key });
+    }
+    const writesRelation = Object.hasOwn(writes, column.key);
+    const destination = datasetConnectedBinding(target, writesRelation);
+    if (destination.baseUrl !== source.baseUrl || destination.id === source.id) {
+      datasetFail("DATASET_BINDING_INVALID", { setting: target });
+    }
+    if (writesRelation && destination.token) {
+      credentials.set(destination.id, { dataset_id: destination.id, token: destination.token });
+    }
+    return { ...column, relation: { target_dataset_id: destination.id, display_key: relation.display_key } };
+  });
+  return { ...source, columns, credentials: [...credentials.values()] };
+}
+
+export async function datasetCall(binding: string, operation: string, fields: string[], args: Record<string, unknown>, operationId?: string) {
+  if (!DATASET_BINDINGS[binding]) throw new Error("DATASET_BINDING_MISSING: configure the Dataset in Studio before exporting");
+  const backend = datasetBackend(binding);
+  if (backend !== "superstep") return await datasetStandalone(binding, operation, fields, args, operationId);
+  const writes = (operation === "insert_row" || operation === "upsert_row") && plainObject(args.values) ? args.values : {};
+  const { baseUrl, id, token, columns, credentials } = datasetConnectedContract(binding, writes, true);
+  const url = baseUrl + "/api/datasets/" + id + "/connected";
+  const body = JSON.stringify({ version: 1, operation, columns, fields, arguments: args,
+    ...(operationId === undefined ? {} : { operation_id: operationId }),
+    ...(credentials.length ? { relation_credentials: credentials } : {}) });
   const headers = { "Content-Type": "application/json", Authorization: `Bearer ${token}` };
   for (let attempt = 0; attempt < 2; attempt++) {
     let response: Response;

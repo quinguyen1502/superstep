@@ -201,7 +201,8 @@ export function DatasetCsvDialog({ dataset, teams, initial, onClose, onImported 
                       <SelectTrigger aria-label={t('dataset.csvMapColumn', { column: index + 1, name: header })} className="w-full min-w-36"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value={SKIP}>{t('dataset.csvSkip')}</SelectItem>
-                        {columns.filter(column => column.key && !datasetReadOnly(column)).map((column, columnIndex) =>
+                        {columns.filter(column => column.key && (!datasetReadOnly(column)
+                          || (column.kind === 'relation' && dataset?.relation_config_enabled))).map((column, columnIndex) =>
                           <SelectItem key={columnIndex} value={column.key} disabled={mapping.some((key, item) => item !== index && key === column.key)}>
                             <DatasetFieldIcon kind={column.kind} /><span className="truncate">{column.label}</span>
                           </SelectItem>)}

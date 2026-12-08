@@ -14,12 +14,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { api } from '@/lib/api'
 import { fmtDate as fmt } from '@/lib/i18n'
-import { LanguageSwitcher } from '@/components/language-switcher'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { ThemeToggle } from '@/components/theme-toggle'
-import { UserMenu } from '@/components/user-menu'
-import { PendingBadge } from '@/components/pending-badge'
-import { NotificationBell } from '@/components/notification-bell'
 import { ImportDialog } from '@/components/import-dialog'
 import { TemplateGallery } from '@/components/template-gallery'
 import { CredentialsDialog } from '@/components/credentials-dialog'
@@ -28,8 +23,7 @@ import { Label } from '@/components/ui/label'
 import { can, canEdit, useMe, type Access } from '@/lib/rbac'
 import { useLoadWhen } from '@/lib/use-when'
 import { Tip } from '@/components/tip'
-import { Logo } from '@/components/logo'
-import { StudioResourceNav } from '@/components/studio-resource-nav'
+import { StudioHeader } from '@/components/studio-header'
 import { AppMeta } from '@/components/app-meta'
 
 type W = { id: string; name: string; updated: number; node_count: number; last_run_status: string | null; last_run_at: number | null; access: Access; mine: boolean; owner_email: string | null }
@@ -78,11 +72,7 @@ export function WorkflowsPage() {
       <div className="rounded-full bg-muted p-3 text-muted-foreground">{icon}</div><div className="font-medium">{title}</div><div className="text-sm text-muted-foreground">{body}</div></div></TableCell></TableRow>
 
   return <div className="flex min-h-dvh flex-col bg-background text-foreground">
-    <header className="flex min-h-14 flex-wrap items-center gap-3 border-b px-4 md:px-6">
-      <Logo />
-      <StudioResourceNav active="workflows" />
-      <div className="ml-auto flex items-center gap-1"><PendingBadge /><NotificationBell /><LanguageSwitcher /><ThemeToggle /><UserMenu /></div>
-    </header>
+    <StudioHeader active="workflows" />
     <main className="mx-auto w-full max-w-6xl flex-1 space-y-4 p-4 md:p-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div><h1 className="text-2xl font-semibold tracking-tight">{t('list.title')}</h1><p className="text-sm text-muted-foreground" id="wf-count">{loading ? t('common.loading') : q.trim() ? t('list.filtered', { shown: shown.length, total: items.length }) : t('list.count', { count: items.length })}</p></div>

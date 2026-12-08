@@ -74,7 +74,8 @@ conventions.
   Claude Code is enabled.
 - `.factory/` — reusable factory framework assets.
 - `.factory-state/factory.yaml` — enabled AI coding tools, refiner, link
-  mode, integration branch.
+  mode, integration branch, optional production branch.
+- [Production release workflow](../workflows/production-release-workflow.md) — shared release procedure for projects that configure a production branch.
 - `.factory-state/intake/` — resumable project-spec input and
   provenance.
 - `.factory-state/scaffolding/` — source-generator provenance, managed
