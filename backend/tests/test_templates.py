@@ -34,17 +34,48 @@ SECRETY = {"name": "Secrety", "state": [{"name": "message", "type": "string"}, {
 
 
 def test_sanitize_strips_refs_secrets_and_runtime():
-    g = T.sanitize(SECRETY)
+    wf = json.loads(json.dumps(SECRETY))
+    wf["nodes"].append({"id": "doc", "type": "llm", "position": {"x": 200, "y": 100},
+                        "data": {"label": "Doc", "prompt": "hi", "output_field": "out",
+                                 "storage_file": {"source": "file", "collection_id": "col-1", "file_id": "file-1", "_x": 1}}})
+    wf["nodes"].append({"id": "din", "type": "llm", "position": {"x": 200, "y": 200},
+                        "data": {"label": "Din", "prompt": "hi", "output_field": "out",
+                                 "storage_file": {"source": "input", "collection_id": "col-2", "field": "doc_id"}}})
+    wf["nodes"].append({"id": "code", "type": "tool", "position": {"x": 200, "y": 300},
+                        "data": {"label": "Code", "mode": "code", "language": "python", "code": "def main(s):\n    return s\n",
+                                 "environment_version_id": "env-v1", "output_field": "out"}})
+    g = T.sanitize(wf)
     d = g["nodes"][1]["data"]
     assert d["credential_id"] == "" and "headers" not in d and "api_key" not in d and "_status" not in d
     assert d["url"] == "https://x.example" and "name" not in g and SECRETY["nodes"][1]["data"]["api_key"] == "sk-1"  # input untouched
+    assert g["nodes"][3]["data"]["storage_file"] == {"source": "file", "collection_id": "", "file_id": ""}
+    assert g["nodes"][4]["data"]["storage_file"] == {"source": "input", "collection_id": "", "field": "doc_id"}
+    assert "environment_version_id" not in g["nodes"][5]["data"]
+    assert wf["nodes"][3]["data"]["storage_file"]["collection_id"] == "col-1"
 
 
 def test_builtins_are_well_formed():
+    allowed_codes = {
+        "RETRIEVER_KB_MISSING", "DATASET_NODE_BINDING", "STORAGE_FILE_CONFIG_INVALID",
+        "MCP_SERVER_MISSING", "AUTO_APPROVAL_JUDGE_REQUIRED", "CODE_OFF", "CODE_UNAVAILABLE", "CODE_OFF_DEMO",
+    }
     for b in T.BUILTINS:
         assert T.problems(T.export_payload(b["name"], b["description"], b["workflow"])) == []
-        # only "pick your KB" may remain, and a workflow tool's workflow, which a helper fills in when used
-        assert all("knowledge base" in e or (b.get("helpers") and "choose a workflow" in e) for e in validate(b["workflow"]))
+        issues = validate(b["workflow"])
+        assert all(getattr(e, "code", None) in allowed_codes or "knowledge base" in e or (b.get("helpers") and "choose a workflow" in e) for e in issues), (
+            b["id"], [str(x) for x in issues]
+        )
+
+
+def test_requirements_and_categories():
+    for b in T.BUILTINS:
+        assert b["category"] in T.CATEGORIES
+        assert T.requirements_of(b["workflow"]) == T.requirements_of(T.sanitize(b["workflow"]))
+    reqs = {b["id"]: b for b in c.get("/api/templates", headers=H(register().token)).json()["data"]}
+    assert reqs["builtin-ticket-intake"]["category"] == "data" and reqs["builtin-ticket-intake"]["requires"] == ["dataset"]
+    assert reqs["builtin-storage-qa"]["requires"] == ["storage"]
+    assert reqs["builtin-code-transform"]["requires"] == ["code"]
+    assert reqs["builtin-managed-expense-review"]["requires"] == ["mcp", "ai_review", "channel"]
 
 
 def test_builtins_have_a_name_and_description_in_both_ui_languages():
@@ -57,7 +88,8 @@ def test_builtins_have_a_name_and_description_in_both_ui_languages():
 
 NEW = ["builtin-refund-approval", "builtin-leave-request", "builtin-social-post", "builtin-large-order", "builtin-expense-claim",
        "builtin-purchase-request", "builtin-support-escalation", "builtin-feedback-digest", "builtin-support-agent", "builtin-support-team",
-       "builtin-help-desk"]
+       "builtin-help-desk", "builtin-ticket-intake", "builtin-dataset-summary", "builtin-storage-qa", "builtin-code-transform",
+       "builtin-managed-expense-review"]
 FIRST_HUMAN = {"builtin-refund-approval": "finance", "builtin-leave-request": "manager", "builtin-social-post": "editor",
                "builtin-large-order": "manager", "builtin-expense-claim": "approver", "builtin-purchase-request": "lead"}
 INPUTS = {"request": "Refund order 1042, $80, the parcel arrived broken.", "message": "I'd like leave from 3 to 5 March for a family event.",
@@ -72,21 +104,27 @@ def test_builtin_order_and_channel_kinds():
     kinds = {b["id"]: [n["data"]["approval"] for n in b["workflow"]["nodes"] if n["type"] == "human" and "approval" in n["data"]] for b in T.BUILTINS}
     assert {i: [a["channel"] for a in v] for i, v in kinds.items() if v} == {
         "builtin-refund-approval": ["slack"], "builtin-leave-request": ["teams"], "builtin-social-post": ["telegram"],
-        "builtin-large-order": ["whatsapp"], "builtin-expense-claim": ["email"], "builtin-purchase-request": ["slack", "email"]}
-    assert all(list(a) == ["channel"] for v in kinds.values() for a in v)
+        "builtin-large-order": ["whatsapp"], "builtin-expense-claim": ["email"], "builtin-purchase-request": ["slack", "email"],
+        "builtin-managed-expense-review": ["slack"]}
+    assert all(set(a) <= {"channel", "auto"} for v in kinds.values() for a in v)
+    assert kinds["builtin-managed-expense-review"][0]["auto"]["judge"]["credential_id"] == ""
 
 
 def test_channel_templates_have_deadlines():
     """every Human node on a channel has a deadline that suits the process; only the social post approves on timeout."""
     from app.engine import deadlines
     due = {(b["id"], n["id"]): deadlines.parse(n["data"]) for b in T.BUILTINS for n in b["workflow"]["nodes"] if n["type"] == "human" and n["data"].get("approval")}
-    assert len(due) == 7 and all(due.values())
+    assert len(due) == 8 and all(due.values())
     assert {k for k, v in due.items() if v["on_timeout"] == "approve"} == {("builtin-social-post", "editor")}
     assert due[("builtin-leave-request", "manager")] == {"after": 172800.0, "remind_every": 86400.0, "on_timeout": "reject", "escalate_to": []}
 
 
-@pytest.mark.parametrize("tid", [i for i in NEW if i not in ("builtin-support-escalation", "builtin-support-agent", "builtin-support-team", "builtin-help-desk")])
-# those need a knowledge base, like builtin-rag, or child runs (test_workflow_tool_template.py)
+@pytest.mark.parametrize("tid", [i for i in NEW if i not in (
+    "builtin-support-escalation", "builtin-support-agent", "builtin-support-team", "builtin-help-desk",
+    "builtin-ticket-intake", "builtin-dataset-summary", "builtin-storage-qa", "builtin-code-transform",
+    "builtin-managed-expense-review",
+)])
+# those need a KB/Dataset/Storage/Code/MCP setup, or child runs (tested in test_builtin_test_cases_pass_in_mock_mode / test_workflow_tool_template.py)
 def test_new_builtins_run_offline(tid, monkeypatch):
     """Mock LLM and dry-run e-mail: each runs up to its first Human node, or to the end."""
     for k in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "TYPESAFE_API_KEY"): monkeypatch.delenv(k, raising=False)
@@ -199,26 +237,69 @@ def test_builtin_test_cases_are_valid():
 
 
 def test_builtin_test_cases_pass_in_mock_mode(monkeypatch):
-    """Every built-in template, used as a workflow, runs its own cases offline and passes them all. The two knowledge base
-    templates get a small FAQ first, as a user picks one."""
+    """Every built-in template, used as a workflow, runs its own cases offline and passes them all after binding
+    required resources (KB, Dataset, Storage, Credential, Managed MCP)."""
     from tests.test_workflow_tests import run_all
     for k in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "TYPESAFE_API_KEY"): monkeypatch.delenv(k, raising=False)
+    monkeypatch.setenv("STUDIO_ENABLE_CODE_NODES", "1")
+    monkeypatch.setenv("STUDIO_CODE_RUNTIME", "subprocess")
     with TestClient(app) as cl:  # the worker runs the test runs
-        u = register(); h = H(u.token)
+        u, au = register(), admin()
+        h, ah = H(u.token), H(au.token)
+        assert code(cl.post("/api/templates/builtin-code-transform/use", headers=h, json={})) == "CODE_WRITE_FORBIDDEN"
+
         kb = cl.post("/api/knowledge-bases", json={"name": "FAQ"}, headers=h).json()["data"]
         cl.post(f"/api/knowledge-bases/{kb['id']}/documents", files={"file": ("faq.txt", b"Laptops have a two-year warranty.")}, headers=h)
+        ds = cl.post("/api/datasets", json={"name": "Template tracker", "columns": [
+            {"key": "title", "label": "Title", "kind": "text"}, {"key": "priority", "label": "Priority", "kind": "text"},
+            {"key": "status", "label": "Status", "kind": "text"}, {"key": "amount", "label": "Amount", "kind": "number"},
+            {"key": "category", "label": "Category", "kind": "text"}]}, headers=h).json()["data"]
+        cl.post(f"/api/datasets/{ds['id']}/rows", json={"values": {"title": "Seed", "priority": "normal", "status": "open", "amount": 100, "category": "ops"}}, headers=h)
+        sc = cl.post("/api/storage/collections", json={"name": "SLA docs"}, headers=h).json()["data"]
+        sf = cl.post(f"/api/storage/collections/{sc['id']}/files", content=b"Support escalation SLA is 4 hours.",
+                     headers={**h, "X-File-Name": "sla.txt", "Content-Type": "text/plain"}).json()["data"]
+        cred = cl.post("/api/credentials", json={"name": "Judge", "provider": "openai", "api_key": "sk-test-judge"}, headers=h).json()["data"]
+        tool = {"name": "append_row", "method": "POST", "path": "/rows",
+                "input_schema": {"type": "object", "additionalProperties": False, "required": ["values"],
+                                 "properties": {"values": {"type": "array", "items": {"type": ["string", "number", "boolean"]}}}}}
+        srv = cl.post("/api/mcp/servers", headers=h, json={
+            "name": "Expense log", "transport": "managed", "adapter": "http_api",
+            "settings": {"base_url": "https://fixture.example.test/v1", "tools_json": json.dumps([tool])},
+            "secrets": {}}).json()["data"]
+
         for b in T.BUILTINS:
-            wid = cl.post(f"/api/templates/{b['id']}/use", headers=h, json={}).json()["data"]["id"]
-            cases = cl.get(f"/api/workflows/{wid}/tests", headers=h).json()["data"]["items"]
+            actor = au if b["id"] == "builtin-code-transform" else u
+            hdr = ah if b["id"] == "builtin-code-transform" else h
+            wid = cl.post(f"/api/templates/{b['id']}/use", headers=hdr, json={}).json()["data"]["id"]
+            cases = cl.get(f"/api/workflows/{wid}/tests", headers=hdr).json()["data"]["items"]
             assert [x["name"] for x in cases] == [x["name"] for x in b["tests"]], b["id"]
-            wf = cl.get(f"/api/workflows/{wid}", headers=h).json()["data"]
-            if any(n["type"] in ("retriever", "agent") for n in wf["nodes"]):
-                for n in wf["nodes"]:
-                    if n["type"] == "retriever": n["data"]["knowledge_base_id"] = kb["id"]
-                    for t in n["data"].get("tools") or []:  # an Agent node's knowledge base tools
-                        if t.get("source") == "knowledge": t["knowledge_base_id"] = kb["id"]
-                cl.post("/api/workflows", json=wf, headers=h)
-            suite = run_all(cl, {"token": u.token}, wid, mock=True)
+            wf = cl.get(f"/api/workflows/{wid}", headers=hdr).json()["data"]
+            changed = False
+            needs_ds = None
+            needs_storage = False
+            for n in wf["nodes"]:
+                d = n["data"]
+                if n["type"] == "retriever": d["knowledge_base_id"] = kb["id"]; changed = True
+                elif n["type"] == "agent":
+                    for t in d.get("tools") or []:
+                        if t.get("source") == "knowledge": t["knowledge_base_id"] = kb["id"]; changed = True
+                elif n["type"] == "dataset":
+                    d["dataset_id"] = ds["id"]; changed = True
+                    needs_ds = "read_write" if d.get("operation") in ("insert_row", "upsert_row", "delete_row") else "read"
+                elif n["type"] == "llm" and isinstance(d.get("storage_file"), dict):
+                    d["storage_file"]["collection_id"] = sc["id"]; d["storage_file"]["file_id"] = sf["id"]
+                    changed = True; needs_storage = True
+                elif n["type"] == "mcp":
+                    d["server_id"] = srv["id"]; changed = True
+                elif n["type"] == "human" and isinstance((d.get("approval") or {}).get("auto"), dict):
+                    d["approval"]["auto"]["judge"]["credential_id"] = cred["id"]; changed = True
+            if changed:
+                assert cl.post("/api/workflows", json=wf, headers=hdr).status_code == 200
+            if needs_ds:
+                assert cl.put(f"/api/datasets/{ds['id']}/access/grants/{wid}", json={"permission": needs_ds, "allow_delete": False}, headers=hdr).status_code == 200
+            if needs_storage:
+                assert cl.put(f"/api/storage/collections/{sc['id']}/access/grants/{wid}", headers=hdr).status_code == 200
+            suite = run_all(cl, {"token": actor.token}, wid, mock=True)
             assert {r["name"]: (r["status"], r["reason"], [ch for ch in r["checks"] if ch["passed"] is False]) for r in suite["results"]} == \
                    {x["name"]: ("passed", None, []) for x in b["tests"]}, b["id"]
 

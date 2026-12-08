@@ -227,14 +227,15 @@ def test_all_node_types_type_check(tmp_path, deno_env):
         assert p.returncode == 0, p.stderr[-3000:]
 
 
-def python_functions(n: dict) -> bool:
+def _needs_python_or_store(n: dict) -> bool:
     d = n.get("data") or {}
-    if n["type"] == "agent": return any(isinstance(t, dict) and t.get("source") == "builtin" for t in d.get("tools") or [])
-    return n["type"] == "tool" and d.get("mode", "function") == "function"
+    if n["type"] == "agent": return any(isinstance(t, dict) and t.get("source") in ("builtin", "dataset") for t in d.get("tools") or [])
+    if n["type"] == "tool": return d.get("mode", "function") == "function" or (d.get("mode") == "code" and d.get("language", "python") == "python")
+    return n["type"] == "dataset" or (n["type"] == "llm" and bool(d.get("storage_file")))
 
 
-RUNNABLE = [(b["id"], i) for b in BUILTINS for i in range(len(b["tests"]))  # TypeScript cannot run the server's Python functions,
-            if not any(python_functions(n) for g in [b["workflow"], *(h["workflow"] for h in b.get("helpers") or [])]  # in helpers neither
+RUNNABLE = [(b["id"], i) for b in BUILTINS for i in range(len(b["tests"]))  # TypeScript offline suite skips Python functions, Python code, Dataset, and Storage bindings
+            if not any(_needs_python_or_store(n) for g in [b["workflow"], *(h["workflow"] for h in b.get("helpers") or [])]
                        for n in g["nodes"])]
 
 

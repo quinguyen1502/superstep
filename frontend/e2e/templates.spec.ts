@@ -1,9 +1,14 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { login, newWorkflow, N, signIn, SIMPLE } from './helpers'
 import { confirmDelete } from './confirm'
 import { vt } from './catalog'
 // template gallery, save-as-template (sanitised), export → import → use → delete.
+
+async function shot(page: Page, name: string) {
+  const dir = process.env.TEMPLATE_SHOTS_DIR
+  if (dir) await page.screenshot({ path: `${dir}/${name}.png`, animations: 'disabled' })
+}
 
 test('blank and built-in templates from the New workflow gallery', async ({ page }) => {
   await login(page)
@@ -26,13 +31,46 @@ test('blank and built-in templates from the New workflow gallery', async ({ page
   await expect(page).toHaveURL(/\/workflows\/[^/]+$/); await expect(page.locator('.react-flow__node')).toHaveCount(2)
 })
 
-test('process templates: 13 built-ins, names in the UI language', async ({ page }) => {
+test('process templates: 20 built-ins, filters, badges, names in the UI language', async ({ page }) => {
   await login(page)
   await page.locator('#new-wf').click(); const g = page.locator('#template-gallery'); await expect(g).toBeVisible()
-  await expect(g.locator('[data-testid=tpl-card][data-id^=builtin-]')).toHaveCount(15)  // includes Support agent, Support team, and Help desk templates
+  await expect(g.locator('[data-testid=tpl-card][data-id^=builtin-]')).toHaveCount(20)  // includes new Dataset, Storage, Code, and Managed MCP templates
   await expect(g.locator('[data-id=builtin-support-agent]')).toBeVisible()
+  await expect(g.locator('[data-id=builtin-ticket-intake] [data-testid=tpl-req-dataset]')).toBeVisible()
+  await expect(g.locator('[data-id=builtin-storage-qa] [data-testid=tpl-req-storage]')).toBeVisible()
+  await expect(g.locator('[data-id=builtin-code-transform] [data-testid=tpl-req-code]')).toBeVisible()
   await expect(g.locator('[data-id=builtin-refund-approval]')).toContainText(vt('templates.builtin.builtin-refund-approval.name'))  // the e2e browser runs in Vietnamese
   await expect(g.locator('[data-channel-logo]')).toHaveCount(0)  // the owner chose names without channel logos on cards
+
+  // category and search filters
+  await g.locator('[data-testid=tpl-cat-data]').click()
+  await expect(g.locator('#tpl-blank')).toHaveCount(0)
+  await expect(g.locator('[data-testid=tpl-card][data-id^=builtin-]')).toHaveCount(4)
+  await expect(g.locator('[data-id=builtin-dataset-summary]')).toBeVisible()
+  await g.locator('#tpl-search').fill(vt('templates.builtin.builtin-storage-qa.name'))
+  await expect(g.locator('[data-testid=tpl-card][data-id^=builtin-]')).toHaveCount(1)
+  await expect(g.locator('[data-id=builtin-storage-qa]')).toBeVisible()
+  await g.locator('#tpl-search').fill('no-such-template-xyz')
+  await expect(g.locator('#tpl-filter-empty')).toBeVisible()
+  await g.locator('#tpl-filter-clear').click()
+  await expect(g.locator('#tpl-blank')).toBeVisible()
+  await expect(g.locator('[data-testid=tpl-card][data-id^=builtin-]')).toHaveCount(20)
+
+  // desktop & mobile gallery snapshots (light and dark, no horizontal overflow)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await g.locator('[data-testid=tpl-cat-data]').click()
+  await shot(page, 'template-gallery-desktop-light')
+  await page.evaluate(() => document.documentElement.classList.add('dark'))
+  await shot(page, 'template-gallery-desktop-dark')
+  await page.evaluate(() => document.documentElement.classList.remove('dark'))
+  await page.setViewportSize({ width: 390, height: 844 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await shot(page, 'template-gallery-mobile-light')
+  await page.evaluate(() => document.documentElement.classList.add('dark'))
+  await shot(page, 'template-gallery-mobile-dark')
+  await page.evaluate(() => document.documentElement.classList.remove('dark'))
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await g.locator('[data-testid=tpl-cat-all]').click()
   // a channel template opens with the Human node on that channel, not yet connected
   await g.locator('[data-id=builtin-social-post] button').first().click()
   await expect(page).toHaveURL(/\/workflows\/[^/]+$/); await expect(page.locator('.react-flow__node')).toHaveCount(7)

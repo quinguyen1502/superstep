@@ -7,12 +7,16 @@
 | Group | Contents |
 | --- | --- |
 | Blank workflow | Start and End only. |
-| Built-in | The thirteen templates below. |
+| Built-in | The twenty templates below, grouped by Starter, Approvals, Agents, Data & Storage, and Integrations & Code. |
 | Only me | Templates you saved. |
 | Organisation | Templates shared with everyone. |
 
-Each card has a preview of the graph. Creating from a template copies it into
-a new workflow you own. Built-in names and descriptions follow the UI language.
+Use the search bar and scope or category filters to narrow the gallery. Each
+card displays setup badges (such as **Knowledge base**, **Dataset**, **Storage**,
+**Code runtime**, **MCP server**, **AI review**, or **Approval channel**) when
+resources must be selected after creating the workflow. Each card has a preview
+of the graph. Creating from a template copies it into a new workflow you own.
+Built-in names and descriptions follow the UI language.
 
 ## Built-in templates
 
@@ -33,6 +37,11 @@ a new workflow you own. Built-in names and descriptions follow the UI language.
 | **Support agent** | An [Agent node](agent.md) looks up orders and the refund policy; a person approves each refund it requests. |
 | **Support team** | A supervisor agent hands each question to a specialist [workflow tool](agent.md#workflows-as-tools): the Order desk or the Refund desk. Using it creates all three workflows. |
 | **Help desk** | Triage answers order questions and [hands off](handoffs.md) billing questions to Billing and technical problems to Technical. In a chat, the next message stays with the agent that answered. |
+| **Ticket intake to Dataset** | Classifies priority, writes a concise title, and inserts a row into a [Dataset](datasets.md). |
+| **Dataset weekly summary** | Aggregates numeric metrics from a [Dataset](datasets.md) by category, drafts a report, and e-mails the team. |
+| **Document Q&A from Storage** | Reads an attached `.txt` or `.csv` file from the [Storage library](storage.md) in an LLM node to answer questions. |
+| **Data cleaner with Code** | Normalises multi-line input in a Python [Code node](code-mode.md) (requires `code.write`), then summarises the structured output. |
+| **Expense review & sheet log** | Checks an expense against policy with AI review suggestions, asks Slack approval, and logs approved claims through a [Managed MCP](mcp.md) connection. |
 
 A template with an approval channel names only the channel. After creating it, pick the
 connection, the target and the approvers on the Human node (see
@@ -40,7 +49,11 @@ connection, the target and the approvers on the Human node (see
 Human node and can be answered in the studio. **RAG Q&A**, **Support with
 escalation** and **Support agent** need a knowledge base before they run: the
 new workflow opens with that in the Run panel, and the node's knowledge base
-picker stays marked until you choose one.
+picker stays marked until you choose one. Likewise, Dataset templates need a
+Dataset and grant (**Ticket intake to Dataset** needs `read_write` when returning projected columns; **Dataset weekly
+summary** needs `read`), **Document Q&A from Storage** needs a Storage collection,
+file, and workflow grant, and **Expense review & sheet log** needs a judge
+credential for AI review plus a Managed MCP connection (`append_row` tool).
 
 Each built-in template comes with one to three test cases that show what it is
 for, for example "Approved leave" and "Rejected leave". A workflow made from it
@@ -58,10 +71,13 @@ says nothing within a day. Change or turn them off on the node.
 (save first to include unsaved edits). Choose a name, a description and who
 sees it. Organisation scope needs `org.manage`.
 
-Templates never carry credentials, knowledge bases, MCP servers, approval
-connections, targets or approvers, subgraph links, headers or API keys, also
-inside an Agent node's tools. Those fields are emptied, so pick your own after creating. A Human node keeps only
-the kind of channel it uses, and its deadline without the hand-over addresses.
+Templates never carry credentials, knowledge bases, datasets, Storage
+collection/file IDs, Code environments, MCP servers, approval connections,
+targets or approvers, subgraph links, headers or API keys, also inside an Agent
+node's tools. Those fields are emptied (and Code environment IDs are cleared to
+the default runtime), so pick your own after creating. A Human node keeps only
+the kind of channel it uses, AI review settings without the judge credential,
+and its deadline without the hand-over addresses.
 
 ## Export and import
 
