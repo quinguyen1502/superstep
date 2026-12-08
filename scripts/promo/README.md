@@ -1,12 +1,12 @@
 # Quickstart video
 
-Renders the 91 s video on the handbook home page. Its first five chapters follow the
+Renders the 103 s video on the handbook home page. Its first five chapters follow the
 [Quickstart](../../handbook/docs/en/start/quickstart.md) step by step: create a
 blank workflow, drag an LLM and a Human node, wire and configure them (the prompt on the Config **Settings** tab, the
 output field on **Data**), send the approval request to Slack, run and approve, read the state diff, create an API
-token, call it with `curl`, add a schedule, and open History. A sixth chapter, **New**, shows the Support agent
+token, call it with `curl`, add a schedule, and open History. A sixth chapter, **Platform**, shows the Support agent
 template's Agent node with an approved tool call and its rounds in the trace, time travel, the workflow as an MCP
-tool, and the phone layout.
+tool, TypeScript/Python code export, Datasets, Private Storage, the Usage dashboard, and the phone layout.
 
 The screens are real: `frontend/e2e/quickstart.spec.ts` does the quickstart in
 the UI and saves one frame per step, plus the box of every control the next

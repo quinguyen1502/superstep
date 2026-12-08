@@ -7,7 +7,7 @@
     "Configure",
     "Run",
     "Ship",
-    "New"
+    "Platform"
   ],
   "create": "Create a workflow: <b2>New workflow</b2> → <b2>Blank workflow</b2>",
   "drag": "Drag an <code>LLM</code> and a <code>Human</code> node from the palette",
@@ -27,11 +27,15 @@
   "curl": "That service starts a run over HTTP: <code>202 queued</code>",
   "cron": "Or run it on a cron schedule, in its own time zone",
   "history": "History lists both runs. The API run waits for approval",
-  "agent": "New: the <code>Agent</code> node. Start from the <b2>Support agent</b2> template",
+  "agent": "The <code>Agent</code> node: start from the <b2>Support agent</b2> template",
   "tools": "The model picks among the tools you allow. <b2>Needs approval</b2> guards one",
   "agentWait": "The refund call waits for a person, like a Human node",
   "rounds": "The trace shows each round: the model call, then the tool it chose",
   "travel": "<b2>Time travel</b2>: open a checkpoint, edit its state, fork a new run",
   "mcp": "Serve the workflow as an MCP tool to Cursor, Claude Desktop or Claude Code",
+  "export": "Export workflows as standalone <b2>Python</b2> or <b2>TypeScript</b2> projects",
+  "datasets": "<b2>Datasets</b2>: typed tables, formulas, relations and live sync",
+  "storage": "<b2>Private Storage</b2>: collections, previews and LLM file reading",
+  "usage": "<b2>Usage &amp; observability</b2>: runs, cost budgets and OpenTelemetry",
   "phone": "On a phone, the editor shows one pane at a time"
 }

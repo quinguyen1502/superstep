@@ -47,7 +47,7 @@ nav:
       - Browser tools: guide/browser.md
       - Workflow templates: guide/templates.md
       - Versions: guide/versions.md
-      - Export to Python: guide/python-export.md
+      - Export to Python & TypeScript: guide/python-export.md
       - Datasets: guide/datasets.md
       - Storage: guide/storage.md
   - Run:

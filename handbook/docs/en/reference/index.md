@@ -17,6 +17,18 @@ paths, additive changes and the support window.
 
     The envelope, authentication, the run socket and every endpoint.
 
+-   :material-code-json:{ .lg .middle } **[Public API reference](public-api.md)**
+
+    ---
+
+    Public workflow runs, Dataset routes, schedules and OpenAPI specs.
+
+-   :material-check-decagram-outline:{ .lg .middle } **[Chat API compatibility](compatibility.md)**
+
+    ---
+
+    Versioned paths, additive field guarantees and the support window.
+
 -   :material-alert-circle-outline:{ .lg .middle } **[Error codes](errors.md)**
 
     ---

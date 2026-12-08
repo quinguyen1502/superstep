@@ -33,7 +33,7 @@ node, nối state, và dùng lại công sức giữa các workflow.
 
     ---
 
-    Viết `main(state)` trong node Tool và chạy trong sandbox.
+    Viết `main(state)` bằng Python hoặc TypeScript trong node Tool và chạy trong sandbox Docker có phiên bản.
 
 -   :material-database-search:{ .lg .middle } **[Kho tri thức](knowledge.md)**
 
@@ -53,6 +53,12 @@ node, nối state, và dùng lại công sức giữa các workflow.
 
     Kết nối trình duyệt cách ly, whitelist, nguồn URL trên Agent và lượt chat đầu.
 
+-   :material-google-drive:{ .lg .middle } **[Công cụ Google Drive](google-drive.md)**
+
+    ---
+
+    Tìm, đọc và tạo tệp văn bản thuần trong các thư mục Google Drive được chia sẻ.
+
 -   :material-view-gallery-outline:{ .lg .middle } **[Mẫu workflow](templates.md)**
 
     ---
@@ -65,17 +71,17 @@ node, nối state, và dùng lại công sức giữa các workflow.
 
     Lịch sử mọi thay đổi, so sánh và khôi phục.
 
--   :material-language-python:{ .lg .middle } **[Xuất ra Python](python-export.md)**
+-   :material-language-python:{ .lg .middle } **[Xuất ra Python & TypeScript](python-export.md)**
 
     ---
 
-    Xem workflow dưới dạng code LangGraph, và chạy nó độc lập.
+    Xem workflow dưới dạng code LangGraph Python hoặc LangGraph.js TypeScript, và chạy nó độc lập.
 
 -   :material-table:{ .lg .middle } **[Tập dữ liệu](datasets.md)**
 
     ---
 
-    Bảng có kiểu, CSV, quyền của workflow, và xuất độc lập.
+    Bảng có kiểu, công thức, liên kết, link chia sẻ, CSV, quyền workflow và xuất độc lập.
 
 -   :material-folder-lock-outline:{ .lg .middle } **[Kho lưu trữ](storage.md)**
 

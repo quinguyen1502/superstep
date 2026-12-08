@@ -123,11 +123,11 @@
 <div id="phone" class="fx"><div class="scr"><img id="phone-a"><img id="phone-b"></div></div>
 
 <div class="center">
-  <div class="logo fx" data-a="119.0"><img src="../../handbook/docs/en/assets/logo.svg"></div>
-  <div class="word fx" data-a="119.4" style="font-size:96px">Superstep</div>
-  <div class="sub fx" data-a="120.0" data-t="outro"></div>
-  <div class="cmd fx" data-a="120.8"><span class="p">$ </span>git clone …/superstep &amp;&amp; ./dev.sh</div>
-  <div class="url2 fx" data-a="121.4">quinguyen1502.github.io/superstep</div>
+  <div class="logo fx" data-a="136.0"><img src="../../handbook/docs/en/assets/logo.svg"></div>
+  <div class="word fx" data-a="136.4" style="font-size:96px">Superstep</div>
+  <div class="sub fx" data-a="137.0" data-t="outro"></div>
+  <div class="cmd fx" data-a="137.8"><span class="p">$ </span>git clone …/superstep &amp;&amp; ./dev.sh</div>
+  <div class="url2 fx" data-a="138.4">quinguyen1502.github.io/superstep</div>
 </div>
 
 <div id="fade"></div>
@@ -179,7 +179,7 @@ cap('tidy', 1, 20.9, 23.1); show('wired', 21.5)
 camAt(21.7, 22.6, 1.6, (([x, y]) => [x + 150, y])(mid('wired', 'llm')))
 // 3 Configure
 move(mid('wired', 'llm'), 23.1, 23.9); click(24.1); show('llm-selected', 24.3)
-camAt(24.5, 25.5, 1.75, mid('llm-selected', 'prompt')); cap('prompt', 2, 24.5, 29.1)
+camAt(24.5, 25.5, 1.75, mid('llm-prompt', 'prompt')); cap('prompt', 2, 24.5, 29.1)
 show('llm-prompt', 27.1)
 move(mid('llm-config', 'tabs'), 28.2, 28.8); click(29.0); show('llm-config', 29.2)  // the middle tab: Data
 camAt(29.1, 30.1, 1.75, mid('llm-config', 'state')); cap('output', 2, 29.1, 32.7)
@@ -240,10 +240,24 @@ show('mcp', 109.2); cap('mcp', 5, 109.0, 113.4)
 move(mid('mcp', 'enabled'), 109.4, 110.0); click(110.2)
 camAt(110.4, 111.2, 1.4, mid('mcp', 'snippet'))
 camAt(112.8, 113.4, 1, home)
-cap('phone', 5, 113.4, 118.0); const PHONE = { tin: 113.4, swap: 114.9, tout: 118.2 }
-const WIN = { tin: 4.6, tout: 118.4 }, CURSOR = { tin: 5.4, tout: 113.2 }
+show('code-export', 113.4); cap('export', 5, 113.4, 117.6)
+move(mid('code-export', 'lang'), 113.6, 114.3); click(114.5)
+camAt(114.4, 115.1, 1.22, [720, 720])
+move(mid('code-export', 'download'), 116.0, 116.8)
+camAt(117.0, 117.6, 1, home)
+show('datasets', 117.6); cap('datasets', 5, 117.6, 122.0)
+camAt(117.9, 118.6, 1.15, [760, 320])
+camAt(121.4, 122.0, 1, home)
+show('storage', 122.0); cap('storage', 5, 122.0, 126.2)
+camAt(122.3, 123.0, 1.15, [720, 320])
+camAt(125.6, 126.2, 1, home)
+show('usage', 126.2); cap('usage', 5, 126.2, 130.4)
+camAt(126.5, 127.2, 1.15, [760, 360])
+camAt(129.8, 130.4, 1, home)
+cap('phone', 5, 130.4, 135.0); const PHONE = { tin: 130.4, swap: 131.9, tout: 135.2 }
+const WIN = { tin: 4.6, tout: 135.4 }, CURSOR = { tin: 5.4, tout: 130.2 }
 // The script is written in seconds at 1x; SPEED plays it faster (cursor, camera, captions and fades alike)
-const SPEED = 1.4, BASE = 127.2
+const SPEED = 1.4, BASE = 144.2
 window.SPEED = SPEED
 window.DURATION = +(BASE / SPEED).toFixed(2)
 window.POSTER_AT = 55.6 / SPEED  // the run waiting at the Human node, with the approval channels

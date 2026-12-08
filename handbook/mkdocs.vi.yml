@@ -46,7 +46,7 @@ nav:
       - Công cụ trình duyệt: guide/browser.md
       - Mẫu workflow: guide/templates.md
       - Phiên bản: guide/versions.md
-      - Xuất ra Python: guide/python-export.md
+      - Xuất ra Python & TypeScript: guide/python-export.md
       - Tập dữ liệu: guide/datasets.md
       - Kho lưu trữ: guide/storage.md
   - Chạy:

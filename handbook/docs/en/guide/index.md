@@ -33,7 +33,7 @@ configuring nodes, wiring state, and reusing work across workflows.
 
     ---
 
-    Write `main(state)` in a Tool node and run it in a sandbox.
+    Write Python or TypeScript `main(state)` in a Tool node and run it in a versioned Docker sandbox.
 
 -   :material-database-search:{ .lg .middle } **[Knowledge bases](knowledge.md)**
 
@@ -53,6 +53,12 @@ configuring nodes, wiring state, and reusing work across workflows.
 
     Isolated browser connections, whitelist, Agent URL sources and a first chat turn.
 
+-   :material-google-drive:{ .lg .middle } **[Google Drive tools](google-drive.md)**
+
+    ---
+
+    Read-only search, read, and plain-text creation in shared Google Drive folders.
+
 -   :material-view-gallery-outline:{ .lg .middle } **[Workflow templates](templates.md)**
 
     ---
@@ -65,17 +71,17 @@ configuring nodes, wiring state, and reusing work across workflows.
 
     History of every change, diffs and restore.
 
--   :material-language-python:{ .lg .middle } **[Export to Python](python-export.md)**
+-   :material-language-python:{ .lg .middle } **[Export to Python & TypeScript](python-export.md)**
 
     ---
 
-    See the workflow as LangGraph code, and run it on its own.
+    See the workflow as LangGraph Python or LangGraph.js TypeScript code, and run it on its own.
 
 -   :material-table:{ .lg .middle } **[Datasets](datasets.md)**
 
     ---
 
-    Typed tables, CSV, workflow access, and standalone export.
+    Typed tables, formulas, relations, share links, CSV, workflow access, and standalone export.
 
 -   :material-folder-lock-outline:{ .lg .middle } **[Storage](storage.md)**
 
