@@ -75,3 +75,35 @@ Requests without a valid token are refused before MCP with
 
 In the public demo the visitor account cannot create tokens or change
 settings, so it cannot expose a workflow.
+
+---
+
+# Studio Authoring MCP (`/mcp/studio`)
+
+Superstep also exposes a Studio-level MCP endpoint at `https://<your studio>/mcp/studio`
+so AI assistants (Claude Code, Cursor, Gemini CLI, Codex, ChatGPT, and Claude Web) can
+author workflows, apply starter templates, create structured datasets, grant non-destructive
+workflow access, and run workflow test suites directly.
+
+## Authentication options
+
+- **Personal Access Token (`pat_...`)**: Best for local agents and IDEs (Claude Code, Cursor,
+  Gemini CLI, Codex). Create a token under **Settings → Access tokens** and copy the ready
+  configuration snippet for your client, or run the local stdio bridge:
+
+  ```bash
+  superstep mcp --studio --url https://superstep.example.com
+  ```
+
+- **OAuth 2.1 + PKCE (`oat_...`)**: Best for ChatGPT and Claude Web remote connectors.
+  Superstep implements Protected Resource Metadata (`/.well-known/oauth-protected-resource/mcp/studio`),
+  Authorization Server Metadata (`/.well-known/oauth-authorization-server`), Dynamic Client
+  Registration (`/api/oauth/register`), PKCE `S256`, and refresh token rotation. You can review
+  and revoke active apps anytime under **Settings → Access tokens → Connected AI apps**.
+
+## Non-destructive guarantee
+
+Studio Authoring MCP exposes 18 discovery, authoring, validation, dataset, and test tools and
+intentionally omits all delete tools. Any workflow dataset grant created through MCP sets
+`allow_delete=false`, and raw credential secrets are never returned. Public demo visitors
+cannot run write tools or approve OAuth grants.

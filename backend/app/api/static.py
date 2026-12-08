@@ -11,7 +11,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 from starlette.staticfiles import StaticFiles
 
-API_PREFIXES = ("api/", "ws/")
+API_PREFIXES = ("api/", "ws/", ".well-known/")
 
 
 class SPAStaticFiles(StaticFiles):
@@ -23,7 +23,7 @@ class SPAStaticFiles(StaticFiles):
     async def get_response(self, path: str, scope):
         try: return await super().get_response(path, scope)
         except HTTPException as e:
-            if e.status_code != 404 or path.startswith(API_PREFIXES) or path in ("api", "ws"): raise
+            if e.status_code != 404 or path.startswith(API_PREFIXES) or path in ("api", "ws", ".well-known"): raise
             return await super().get_response("index.html", scope)
 
 

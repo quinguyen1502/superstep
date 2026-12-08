@@ -128,6 +128,12 @@
 | `CLI_DEVICE_INVALID` | 400 | This sign-in code is not valid |
 | `CLI_DEVICE_EXPIRED` | 400 | This sign-in code has expired |
 | `CLI_DEVICE_DENIED` | 400 | This sign-in was denied |
+| `OAUTH_CLIENT_INVALID` | 400 | Invalid OAuth client registration or identifier |
+| `OAUTH_REDIRECT_INVALID` | 400 | Invalid or unregistered OAuth redirect URI |
+| `OAUTH_REQUEST_INVALID` | 400 | Invalid OAuth authorization request |
+| `OAUTH_GRANT_INVALID` | 400 | Invalid or expired OAuth authorization code or refresh token |
+| `OAUTH_GRANT_NOT_FOUND` | 404 | Connected OAuth application not found |
+| `OAUTH_SCOPE_REQUIRED` | 403 | This OAuth token does not include the required scope ({scope}) |
 | `AUTH_TOKEN_EXPIRED` | 401 | Session expired, please sign in again |
 | `AUTH_INVALID_CREDENTIALS` | 401 | Incorrect email or password |
 | `AUTH_EMAIL_INVALID` | 400 | Invalid email address |

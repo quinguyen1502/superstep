@@ -25,6 +25,7 @@ from .template import WorkflowTemplate
 from .auth_security import LoginThrottle, PasswordReset
 from .personal_access_token import PersonalAccessToken
 from .cli_device import CliDevice
+from .oauth import OAuthClient, OAuthCode, OAuthToken
 from .workflow_schedule import WorkflowSchedule
 from .workflow_chat_trigger import ChatLogo, WorkflowChatTrigger
 from .chat_message import ChatMessage
@@ -34,7 +35,7 @@ from .workflow_test import WorkflowTest, WorkflowTestResult, WorkflowTestSuite
 from .agent_thread import AgentThread, AgentThreadRun
 from .approval import ApprovalAudit, ApprovalChannel, ApprovalRequest, ApprovalAutoQuota, ApprovalWait, ApprovalWaitApprover, ChannelIdentity
 
-__all__ = ["Base", "CodeEnvironment", "StorageCollection", "StorageFile", "StorageWorkflowGrant", "Dataset", "DatasetColumn", "DatasetRelationEdge", "DatasetRow", "DatasetRowKey", "DatasetApiToken", "DatasetWorkflowGrant", "DatasetWriteReceipt", "DatasetShare", "BrowserArtifact", "User", "Workflow", "Run", "Credential", "WorkflowToken", "WorkflowVersion", "Notification", "WebhookDelivery", "NodeResult", "ApprovalChannel", "ChannelIdentity", "ApprovalRequest", "ApprovalAudit", "ApprovalWait", "ApprovalWaitApprover", "ApprovalAutoQuota", "KnowledgeBase", "KbDocument", "KbChunk", "McpServer", "WorkflowShare", "Team", "TeamMember", "WorkflowTeamShare", "AuditEvent", "StudioSetting", "WorkflowTemplate", "LoginThrottle", "PasswordReset", "PersonalAccessToken", "CliDevice", "WorkflowSchedule", "WorkflowChatTrigger", "ChatLogo", "ChatMessage", "ChatAttachment", "ChatRating", "ChatSession", "ChatTurn", "ChatEdit", "WorkflowTest", "WorkflowTestSuite", "WorkflowTestResult", "AgentThread", "AgentThreadRun", "RunUsage", "UsageBudget", "UsageBudgetWarning"]
+__all__ = ["Base", "CodeEnvironment", "StorageCollection", "StorageFile", "StorageWorkflowGrant", "Dataset", "DatasetColumn", "DatasetRelationEdge", "DatasetRow", "DatasetRowKey", "DatasetApiToken", "DatasetWorkflowGrant", "DatasetWriteReceipt", "DatasetShare", "BrowserArtifact", "User", "Workflow", "Run", "Credential", "WorkflowToken", "WorkflowVersion", "Notification", "WebhookDelivery", "NodeResult", "ApprovalChannel", "ChannelIdentity", "ApprovalRequest", "ApprovalAudit", "ApprovalWait", "ApprovalWaitApprover", "ApprovalAutoQuota", "KnowledgeBase", "KbDocument", "KbChunk", "McpServer", "WorkflowShare", "Team", "TeamMember", "WorkflowTeamShare", "AuditEvent", "StudioSetting", "WorkflowTemplate", "LoginThrottle", "PasswordReset", "PersonalAccessToken", "CliDevice", "OAuthClient", "OAuthCode", "OAuthToken", "WorkflowSchedule", "WorkflowChatTrigger", "ChatLogo", "ChatMessage", "ChatAttachment", "ChatRating", "ChatSession", "ChatTurn", "ChatEdit", "WorkflowTest", "WorkflowTestSuite", "WorkflowTestResult", "AgentThread", "AgentThreadRun", "RunUsage", "UsageBudget", "UsageBudgetWarning"]
 
 from .browser_session import BrowserSession, BrowserCommand, BrowserIntent
 from .run_usage import RunUsage

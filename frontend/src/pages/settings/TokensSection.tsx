@@ -5,6 +5,8 @@ import { AlertCircle, KeyRound, Loader2, ShieldAlert } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { StudioMcpCard } from '@/components/studio-mcp-card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useConfirmDelete } from '@/components/use-confirm-delete'
@@ -13,14 +15,19 @@ import { fmtDate } from '@/lib/i18n'
 import { useMe } from '@/lib/rbac'
 
 type TokenRow = { id: string; name: string; prefix: string; created: number; last_used: number | null }
+type OAuthAppRow = { id: string; client_id: string; client_name: string; scopes: string[]; created: number; last_used: number | null }
 
 export function TokensSection() {
   const { t } = useTranslation(); const me = useMe(); const confirmDel = useConfirmDelete()
   const [items, setItems] = useState<TokenRow[] | null>(null)
+  const [oauthApps, setOauthApps] = useState<OAuthAppRow[] | null>(null)
   const [name, setName] = useState(''); const [secret, setSecret] = useState('')
   const [busy, setBusy] = useState(false); const [error, setError] = useState('')
   const readOnly = !!me?.read_only
-  const load = () => api<{ items: TokenRow[] }>('/api/me/tokens').then(r => setItems(r.items)).catch((e: any) => setError(e.message || ''))
+  const load = () => Promise.all([
+    api<{ items: TokenRow[] }>('/api/me/tokens').then(r => setItems(r.items)),
+    api<{ items: OAuthAppRow[] }>('/api/me/oauth-apps').then(r => setOauthApps(r.items)),
+  ]).catch((e: any) => setError(e.message || ''))
   useEffect(() => { load() }, [])
   const create = async (e: React.FormEvent) => {
     e.preventDefault(); setError(''); setBusy(true)
@@ -45,6 +52,25 @@ export function TokensSection() {
             <Input id="token-name" value={name} maxLength={80} placeholder={t('tokens.namePh')} disabled={busy || readOnly} onChange={e => setName(e.target.value)} /></div>
           <Button type="submit" id="token-create" disabled={busy || readOnly || !name.trim()}>{busy && <Loader2 className="animate-spin" />}{t('tokens.create')}</Button>
         </form>
+      </CardContent>
+    </Card>
+    <StudioMcpCard token={secret} readOnly={readOnly} />
+    <Card id="oauth-apps-card"><CardHeader><CardTitle>{t('studioMcp.connectedTitle')}</CardTitle></CardHeader>
+      <CardContent className="space-y-3">
+        {oauthApps?.length === 0 && <p className="text-sm text-muted-foreground" id="oauth-apps-empty">{t('studioMcp.connectedEmpty')}</p>}
+        {oauthApps?.map(app => <div key={app.id} id={`oauth-app-${app.id}`} className="flex flex-col gap-2 border-b py-3 last:border-0 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="truncate font-medium">{app.client_name}</p>
+              {app.scopes.map(scope => <Badge key={scope} variant="outline" className="font-mono text-xs">{scope}</Badge>)}
+            </div>
+            <p className="text-xs text-muted-foreground">{t('tokens.created')} {fmtDate(app.created)} · {t('studioMcp.connectedLastUsed')} {app.last_used ? fmtDate(app.last_used) : t('tokens.never')}</p>
+          </div>
+          <Button variant="outline" size="sm" id={`oauth-app-revoke-${app.id}`} disabled={readOnly} onClick={() => confirmDel.ask({
+            title: t('studioMcp.revokeTitle', { name: app.client_name }), name: app.client_name, description: t('studioMcp.revokeBody'), confirmLabel: t('studioMcp.revoke'),
+            onConfirm: async () => { await api(`/api/me/oauth-apps/${app.id}`, { method: 'DELETE' }); await load() },
+          })}>{t('studioMcp.revoke')}</Button>
+        </div>)}
       </CardContent>
     </Card>
     <Card id="token-list"><CardHeader><CardTitle>{t('settings.nav.tokens')}</CardTitle></CardHeader>
