@@ -4,7 +4,7 @@ All notable changes to Superstep. Versions follow [Semantic Versioning](https://
 
 ## Unreleased
 
-## 0.15.0 (release candidate)
+## 0.15.0 (2026-12-08)
 
 ### Added
 

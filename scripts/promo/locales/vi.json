@@ -7,7 +7,7 @@
     "Cấu hình",
     "Chạy",
     "Đưa vào dùng",
-    "Mới"
+    "Nền tảng"
   ],
   "create": "Tạo workflow: <b2>Workflow mới</b2> → <b2>Workflow trống</b2>",
   "drag": "Kéo một node <code>LLM</code> và một node <code>Human</code> từ palette",
@@ -27,11 +27,15 @@
   "curl": "Dịch vụ đó khởi chạy run qua HTTP: <code>202 queued</code>",
   "cron": "Hoặc chạy theo lịch cron, theo múi giờ riêng",
   "history": "Lịch sử có cả hai run. Run qua API đang chờ duyệt",
-  "agent": "Mới: node <code>Agent</code>. Bắt đầu từ template <b2>Agent hỗ trợ khách hàng</b2>",
+  "agent": "Node <code>Agent</code>: bắt đầu từ template <b2>Agent hỗ trợ khách hàng</b2>",
   "tools": "Model tự chọn trong các tool bạn cho phép. <b2>Cần duyệt</b2> giữ lại một tool",
   "agentWait": "Lệnh hoàn tiền chờ người duyệt, như một node Human",
   "rounds": "Trace hiện từng vòng: lời gọi model, rồi tool nó chọn",
   "travel": "<b2>Du hành thời gian</b2>: mở một checkpoint, sửa state, fork run mới",
   "mcp": "Đưa workflow thành tool MCP cho Cursor, Claude Desktop hoặc Claude Code",
+  "export": "Xuất workflow thành dự án <b2>Python</b2> hoặc <b2>TypeScript</b2> độc lập",
+  "datasets": "<b2>Tập dữ liệu</b2>: bảng có kiểu, công thức, liên kết và đồng bộ",
+  "storage": "<b2>Kho lưu trữ</b2>: bộ sưu tập riêng tư, xem trước và đọc tệp LLM",
+  "usage": "<b2>Sử dụng &amp; quan sát</b2>: run, hạn mức chi phí và OpenTelemetry",
   "phone": "Trên điện thoại, editor hiện từng pane một"
 }

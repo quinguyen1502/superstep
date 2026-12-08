@@ -41,11 +41,17 @@ khoản, phân quyền, nhà cung cấp, kênh duyệt và các môi trường c
 
     Slack, Telegram, WhatsApp, email và Microsoft Teams.
 
+-   :material-tunnel:{ .lg .middle } **[Mở studio cục bộ ra internet](expose-local.md)**
+
+    ---
+
+    Chuyển tiếp callback từ kênh chat và duyệt về studio cục bộ qua tunnel.
+
 -   :material-language-python:{ .lg .middle } **[Môi trường chạy Code](code-runtime.md)**
 
     ---
 
-    Bật chế độ Code, build image, đặt giới hạn.
+    Bật chế độ Code, build image, cấu hình môi trường Python/TypeScript có phiên bản và đặt giới hạn.
 
 -   :material-chart-timeline-variant:{ .lg .middle } **[Quan sát hệ thống](observability.md)**
 

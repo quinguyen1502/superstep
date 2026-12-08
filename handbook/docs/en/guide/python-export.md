@@ -1,4 +1,4 @@
-# Export to Python
+# Export to Python & TypeScript
 
 The **Code** tab in the editor shows the workflow as one LangGraph Python file:
 the state, one function per node, and the graph built from them. Use it to see

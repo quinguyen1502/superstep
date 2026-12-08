@@ -1,4 +1,4 @@
-# Xuất ra Python
+# Xuất ra Python & TypeScript
 
 Tab **Code** trong trình soạn thảo hiện workflow dưới dạng một file Python
 LangGraph: state, mỗi node một hàm, và graph được dựng từ các hàm đó. Dùng nó
