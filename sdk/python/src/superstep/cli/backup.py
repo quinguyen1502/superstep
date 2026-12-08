@@ -1,29 +1,31 @@
 """`backup` and `restore`. `create_backup` and `restore_archive` are what upgrade calls."""
 from __future__ import annotations
 
-import io
 import json
-import os
-import shlex
-import shutil
-import tarfile
-import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-import superstep
+from superstep.cli.backup_archive import (
+    _ATTACHMENTS, _FORMAT, _MEMBERS, _SPILLED, BackupError,
+    _accept, _drop_spill, _env_with_secret, _manifest, _newer, _parts,
+    _peek_manifest, _read_archive, _spill_file, _write_archive, _write_private_bytes,
+)
+from superstep.cli.backup_schedule import _CRON, _shell, install_schedule, schedule_units
 from superstep.cli.docker import Docker, DockerError
 from superstep.cli.i18n import Catalog
 from superstep.cli.install import InstallError, _load, _write_private
 from superstep.cli.status import _read_env
 
-_FORMAT = 1
-_ATTACHMENTS = "attachments.tar"  # chat attachment files kept outside the database
-_MEMBERS = {"manifest.json", "database.sqlite", "database.dump", "secret.key", ".env", "compose.yml", _ATTACHMENTS}
-_SPILLED = {"database.dump", _ATTACHMENTS}  # members written to disk on restore, not held in memory
+__all__ = [
+    "BackupError", "_ATTACHMENTS", "_CRON", "_FORMAT", "_MEMBERS", "_SPILLED",
+    "_accept", "_drop_spill", "_env_with_secret", "_manifest", "_newer", "_parts",
+    "_peek_manifest", "_read_archive", "_shell", "_spill_file", "_write_archive",
+    "_write_private_bytes", "add_commands", "cmd_backup", "cmd_restore",
+    "create_backup", "install_schedule", "restore_archive", "schedule_units",
+]
+
 _EXPORT = ["python", "-m", "app.admin_cmd", "attachments-export"]
 _IMPORT = ["python", "-m", "app.admin_cmd", "attachments-import"]
-_CRON = {"daily": "0 3 * * *", "weekly": "0 3 * * 0"}
 _SQLITE_PY = (
     "import sqlite3\n"
     "src = sqlite3.connect('/data/studio.db')\n"
@@ -34,13 +36,6 @@ _SQLITE_PY = (
 )
 _PG_DUMP = ["pg_dump", "-U", "studio", "-d", "studio", "-Fc"]
 _PG_RESTORE = ["pg_restore", "-U", "studio", "-d", "studio", "--clean", "--if-exists", "/tmp/superstep-restore.dump"]
-
-
-class BackupError(Exception):
-    def __init__(self, code: str, key: str, **fmt: str):
-        self.code = code
-        self.key = key
-        self.fmt = fmt
 
 
 def add_commands(commands, common, catalog: Catalog) -> None:
@@ -124,10 +119,7 @@ def cmd_restore(args, catalog, json_mode, _client, _parser, docker: Docker) -> i
 
 
 def create_backup(directory: Path, record: dict, docker: Docker, dest: Path, include_attachments: bool = False) -> Path:
-    """Write one archive and return its path. A short disk raises before any stop or file.
-
-    Chat attachments on `fs` always go into the archive; on `s3` the manifest records the bucket and prefix, and the
-    objects go in only with `include_attachments`. On `db` they are in the database dump."""
+    """Write one archive and return its path. A short disk raises before any stop or file."""
     parent = dest if dest.is_dir() else dest.parent
     if not parent.is_dir() or (dest.exists() and not dest.is_dir()):
         raise BackupError("ARCHIVE", "error.archive")
@@ -179,8 +171,7 @@ def create_backup(directory: Path, record: dict, docker: Docker, dest: Path, inc
 
 
 def restore_archive(directory: Path, record: dict, docker: Docker, archive: Path, keep_storage: bool = False) -> None:
-    """Replace instance data from an archive. The caller has already confirmed the name. With `keep_storage`, the
-    instance keeps its own STUDIO_ATTACHMENT_* settings instead of the archive's (a forced restore, )."""
+    """Replace instance data from an archive. The caller has already confirmed the name."""
     members = _read_archive(archive, directory)
     try:
         _restore_members(directory, record, docker, members, keep_storage)
@@ -193,8 +184,6 @@ def _storage(env: dict) -> str:
 
 
 def _check_storage(manifest: dict, directory: Path, force: bool) -> None:
-    """An archive of one attachment backend restored onto an instance set up for another would point rows at files
-    that are not there; refuse unless forced."""
     archived = manifest.get("attachment_storage") or "db"
     target = _storage(_read_env(directory / ".env"))
     if archived != target and not force:
@@ -202,7 +191,6 @@ def _check_storage(manifest: dict, directory: Path, force: bool) -> None:
 
 
 def _bucket_note(manifest: dict):
-    """(key, fmt) of the reminder that a bucket's objects are not in the archive, or None."""
     if manifest.get("attachment_storage") != "s3" or manifest.get("attachments_included"):
         return None
     s3 = manifest.get("attachment_s3") or {}
@@ -210,7 +198,6 @@ def _bucket_note(manifest: dict):
 
 
 def _export_attachments(docker: Docker, directory: str, record: dict, spill: Path, include_s3: bool):
-    """A tar of the attachment files from the API container, on disk when the Docker client can stream."""
     service = "api" if record.get("topology") == "full" else "superstep"
     command = _EXPORT + (["--include-s3"] if include_s3 else [])
     sink = getattr(docker, "exec_to_file", None)
@@ -234,7 +221,6 @@ def _import_attachments(docker: Docker, directory: str, project: str, service: s
 
 
 def _keep_attachment_settings(archived_env: str, current: Path) -> str:
-    """The archive's .env with this instance's STUDIO_ATTACHMENT_* lines."""
     mine = [line for line in (current.read_text(encoding="utf-8").splitlines() if current.is_file() else []) if line.startswith("STUDIO_ATTACHMENT_")]
     kept = [line for line in archived_env.splitlines() if not line.startswith("STUDIO_ATTACHMENT_")]
     return "\n".join(kept + mine) + "\n"
@@ -255,7 +241,6 @@ def _restore_members(directory: Path, record: dict, docker: Docker, members: dic
     topology = manifest.get("topology") or record.get("topology") or "single"
     docker.compose(folder, project, ["stop"])
     try:
-        # Host files change only after the stack has stopped, so a failed stop leaves the instance as it was.
         env_text = members[".env"].decode("utf-8")
         if keep_storage:
             env_text = _keep_attachment_settings(env_text, directory / ".env")
@@ -269,8 +254,6 @@ def _restore_members(directory: Path, record: dict, docker: Docker, members: dic
             docker.copy_to(folder, project, "api", "/data/secret.key", secret)
             _own(docker, folder, project, "api", "/data/secret.key")
         else:
-            # WAL mode replays studio.db-wal onto studio.db at the next open. Drop the sidecars
-            # before the copy, or an unclean stop applies the old pages to the restored file.
             _remove_sqlite_sidecars(docker, folder, project)
             docker.copy_to(folder, project, "superstep", "/data/studio.db", members[db_name])
             docker.copy_to(folder, project, "superstep", "/data/secret.key", secret)
@@ -281,56 +264,9 @@ def _restore_members(directory: Path, record: dict, docker: Docker, members: dic
     if url and not docker.wait_healthy(url):
         raise BackupError("UNHEALTHY", "error.health", url=url)
     if _ATTACHMENTS in members:
-        # The rows are back; the API writes each file to the backend its row names.
         _import_attachments(docker, folder, project, "api" if topology == "full" else "superstep", members[_ATTACHMENTS])
     record["secret_backed_up"] = True
     _write_private(directory / "instance.json", json.dumps(record, indent=2) + "\n")
-
-
-def schedule_units(directory: Path, record: dict, period: str) -> tuple[str, str, str]:
-    """Systemd unit text. ExecStart is the backup script inside `directory`."""
-    unit = f"superstep-backup-{record['name']}"
-    service = (
-        "[Unit]\n"
-        f"Description=Superstep backup ({record['name']})\n\n"
-        "[Service]\n"
-        "Type=oneshot\n"
-        f"ExecStart={directory / 'backup.sh'}\n\n"
-        "[Install]\n"
-        "WantedBy=default.target\n"
-    )
-    timer = (
-        "[Unit]\n"
-        f"Description=Superstep backup schedule ({record['name']})\n\n"
-        "[Timer]\n"
-        f"OnCalendar={period}\n"
-        "Persistent=true\n\n"
-        "[Install]\n"
-        "WantedBy=timers.target\n"
-    )
-    return unit, service, timer
-
-
-def install_schedule(directory: Path, record: dict, docker: Docker, dest: Path, period: str, keep: int) -> str:
-    """Write the docker-only script and a user timer, or cron when systemd is missing."""
-    dest.mkdir(parents=True, exist_ok=True)
-    script = directory / "backup.sh"
-    _write_private(script, _shell(directory, dest, record, keep))
-    os.chmod(script, 0o700)
-    unit, service, timer = schedule_units(directory, record, period)
-    _write_private(directory / f"{unit}.service", service)
-    _write_private(directory / f"{unit}.timer", timer)
-    if docker.systemd_user():
-        user = Path.home() / ".config" / "systemd" / "user"
-        user.mkdir(parents=True, exist_ok=True)
-        _write_private(user / f"{unit}.service", service)
-        _write_private(user / f"{unit}.timer", timer)
-        docker.enable_timer(f"{unit}.timer")
-        return "systemd"
-    line = f"{_CRON[period]} {shlex.quote(str(script))}"
-    _write_private(directory / "backup.cron", f"# {unit} start\n{line}\n# {unit} end\n")
-    docker.install_cron(unit, line)
-    return "cron"
 
 
 def _dump(docker: Docker, directory: str, record: dict, spill: Path):
@@ -356,16 +292,7 @@ def _dump(docker: Docker, directory: str, record: dict, spill: Path):
             docker.compose(directory, project, ["up", "-d"])
 
 
-def _spill_file(directory: Path, suffix: str) -> Path:
-    """A temp file in `directory`, the folder whose free space was checked."""
-    directory.mkdir(parents=True, exist_ok=True)
-    fd, name = tempfile.mkstemp(prefix=".superstep-", suffix=suffix, dir=directory)
-    os.close(fd)
-    return Path(name)
-
-
 def _pg_dump(docker: Docker, directory: str, project: str, spill: Path):
-    """A Postgres custom dump. `exec_to_file` writes it to disk; a fake Docker still returns bytes."""
     sink = getattr(docker, "exec_to_file", None)
     if sink is None:
         return "database.dump", docker.exec_bytes(directory, project, "postgres", _PG_DUMP)
@@ -379,7 +306,6 @@ def _pg_dump(docker: Docker, directory: str, project: str, spill: Path):
 
 
 def _remove_sqlite_sidecars(docker: Docker, directory: str, project: str) -> None:
-    """Delete `studio.db-wal` and `studio.db-shm` if they are still on the volume. Missing files are fine."""
     script = (
         "import os\n"
         "for name in ('studio.db-wal', 'studio.db-shm'):\n"
@@ -395,7 +321,6 @@ def _remove_sqlite_sidecars(docker: Docker, directory: str, project: str) -> Non
 
 
 def _own(docker: Docker, directory: str, project: str, service: str, *paths: str) -> None:
-    """`docker compose cp` writes as root. The image process is `studio` and must be able to open the files."""
     docker.compose(directory, project, [
         "run", "--rm", "--no-deps", "--user", "root", "--entrypoint", "chown",
         service, "studio:studio", *paths,
@@ -430,260 +355,6 @@ def _confirm(args, catalog: Catalog, record: dict) -> None:
     _write_err(catalog.format("prompt.restore", name=expected) + " ")
     if input("").strip() != expected:
         raise BackupError("CONFIRM", "error.confirm_name")
-
-
-def _accept(manifest: dict) -> None:
-    if manifest.get("format") != _FORMAT:
-        raise BackupError("FORMAT", "error.format", format=str(manifest.get("format")))
-    server = str(manifest.get("server_version") or "")
-    cli = superstep.__version__
-    if not server or _newer(server, cli):
-        raise BackupError("VERSION", "error.newer", server=server or "unknown", cli=cli)
-
-
-def _newer(server: str, cli: str) -> bool:
-    left, right = _parts(server), _parts(cli)
-    size = max(len(left), len(right), 1)
-    left.extend([0] * (size - len(left)))
-    right.extend([0] * (size - len(right)))
-    return left > right
-
-
-def _parts(value: str) -> list[int]:
-    parts = []
-    for piece in value.split("."):
-        digits = ""
-        for char in piece:
-            if char.isdigit():
-                digits += char
-            else:
-                break
-        if not digits:
-            break
-        parts.append(int(digits))
-    return parts
-
-
-def _manifest(members: dict) -> dict:
-    try:
-        manifest = json.loads(members["manifest.json"].decode("utf-8"))
-    except (KeyError, UnicodeError, json.JSONDecodeError):
-        raise BackupError("ARCHIVE", "error.archive")
-    if not isinstance(manifest, dict):
-        raise BackupError("ARCHIVE", "error.archive")
-    return manifest
-
-
-def _peek_manifest(path: Path) -> dict:
-    """Read only manifest.json. The database stays in the archive until restore has a place to spill it."""
-    if not path.is_file():
-        raise BackupError("ARCHIVE", "error.archive")
-    try:
-        with tarfile.open(path, "r:gz") as tar:
-            for info in tar.getmembers():
-                if Path(info.name).name != "manifest.json" or not info.isfile():
-                    continue
-                handle = tar.extractfile(info)
-                if handle is None:
-                    break
-                return _manifest({"manifest.json": handle.read()})
-    except (tarfile.TarError, OSError, EOFError):
-        raise BackupError("ARCHIVE", "error.archive")
-    raise BackupError("ARCHIVE", "error.archive")
-
-
-def _read_archive(path: Path, spill: Path) -> dict:
-    if not path.is_file():
-        raise BackupError("ARCHIVE", "error.archive")
-    found = {}
-    try:
-        with tarfile.open(path, "r:gz") as tar:
-            for info in tar.getmembers():
-                name = Path(info.name).name
-                if not info.isfile() or name not in _MEMBERS:
-                    continue
-                handle = tar.extractfile(info)
-                if handle is None:
-                    continue
-                if name in _SPILLED:
-                    dest = _spill_file(spill, ".dump" if name == "database.dump" else ".tar")
-                    try:
-                        with dest.open("wb") as out:
-                            shutil.copyfileobj(handle, out)
-                    except Exception:
-                        dest.unlink(missing_ok=True)
-                        raise
-                    found[name] = dest
-                else:
-                    found[name] = handle.read()
-    except (tarfile.TarError, OSError, EOFError):
-        _drop_spill(found)
-        raise BackupError("ARCHIVE", "error.archive")
-    if "manifest.json" not in found:
-        _drop_spill(found)
-        raise BackupError("ARCHIVE", "error.archive")
-    return found
-
-
-def _drop_spill(members: dict) -> None:
-    for value in members.values():
-        if isinstance(value, Path):
-            value.unlink(missing_ok=True)
-
-
-def _write_archive(path: Path, members: dict) -> None:
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "wb") as raw:
-        with tarfile.open(fileobj=raw, mode="w:gz") as tar:
-            for name, data in members.items():
-                info = tarfile.TarInfo(name)
-                info.mode = 0o600
-                info.mtime = int(datetime.now(timezone.utc).timestamp())
-                if isinstance(data, Path):
-                    info.size = data.stat().st_size
-                    with data.open("rb") as handle:
-                        tar.addfile(info, handle)
-                else:
-                    info.size = len(data)
-                    tar.addfile(info, io.BytesIO(data))
-    os.chmod(path, 0o600)
-
-
-def _write_private_bytes(path: Path, data: bytes) -> None:
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "wb") as handle:
-        handle.write(data)
-    os.chmod(path, 0o600)
-
-
-def _env_with_secret(text: str, secret: bytes) -> str:
-    value = secret.decode("utf-8")
-    lines = []
-    found = False
-    for line in text.splitlines():
-        if line.startswith("STUDIO_SECRET_KEY="):
-            lines.append("STUDIO_SECRET_KEY=" + value)
-            found = True
-        else:
-            lines.append(line)
-    if not found:
-        lines.append("STUDIO_SECRET_KEY=" + value)
-    return "\n".join(lines) + "\n"
-
-
-def _shell(directory: Path, dest: Path, record: dict, keep: int) -> str:
-    name = str(record["name"])
-    topology = record.get("topology") or "single"
-    service = "api" if topology == "full" else "superstep"
-    volumes = " ".join(shlex.quote(str(item)) for item in (record.get("volumes") or {}).values())
-    volume_check = ""
-    if volumes:
-        volume_check = (
-            f"for vol in {volumes}; do\n"
-            "  grep -F -q \"$vol\" \"$dir/instance.json\"\n"
-            "done\n"
-        )
-    volume_size = ""
-    if volumes:
-        volume_size = f"""for vol in {volumes}; do
-  token=$(docker system df -v 2>/dev/null | awk -v vol="$vol" '$1 == vol {{ print $NF; exit }}' || true)
-  vol_bytes=$(printf '%s' "$token" | awk '{{ n=$0; u=$0; gsub(/[^0-9.]/, "", n); gsub(/[0-9.]/, "", u); u=toupper(u); m=1; if (u=="KB"||u=="K") m=1000; else if (u=="MB"||u=="M") m=1000000; else if (u=="GB"||u=="G") m=1000000000; else if (u=="KIB") m=1024; else if (u=="MIB") m=1048576; else if (u=="GIB") m=1073741824; if (n=="") n=0; printf "%.0f", n*m }}')
-  need=$((need + vol_bytes))
-done
-"""
-    quoted_dir = shlex.quote(str(directory))
-    quoted_dest = shlex.quote(str(dest))
-    database = "database.dump" if topology == "full" else "database.sqlite"
-    dump = (
-        'docker compose -p "$name" --project-directory "$dir" -f "$dir/compose.yml" exec -T postgres pg_dump -U studio -d studio -Fc > "$work/database.dump"'
-        if topology == "full"
-        else 'docker compose -p "$name" --project-directory "$dir" -f "$dir/compose.yml" exec -T superstep python -c \'import sqlite3\nsrc = sqlite3.connect("/data/studio.db")\ndst = sqlite3.connect("/tmp/superstep-online.db")\nsrc.backup(dst)\ndst.close()\nsrc.close()\n\'\n'
-        '  docker compose -p "$name" --project-directory "$dir" -f "$dir/compose.yml" cp superstep:/tmp/superstep-online.db "$work/database.sqlite"'
-    )
-    fallback = (
-        'docker compose -p "$name" --project-directory "$dir" -f "$dir/compose.yml" up -d postgres\n'
-        '  docker compose -p "$name" --project-directory "$dir" -f "$dir/compose.yml" exec -T postgres pg_dump -U studio -d studio -Fc > "$work/database.dump"'
-        if topology == "full"
-        else 'docker compose -p "$name" --project-directory "$dir" -f "$dir/compose.yml" cp superstep:/data/studio.db "$work/database.sqlite"'
-    )
-    return f"""#!/bin/sh
-# Calls docker only. Prune runs after a successful backup.
-set -eu
-dir={quoted_dir}
-dest={quoted_dest}
-name={shlex.quote(name)}
-keep={int(keep)}
-topology={shlex.quote(topology)}
-service={shlex.quote(service)}
-database={shlex.quote(database)}
-prune() {{
-  found=$(ls -1t "$dest"/superstep-backup-"$name"-*.tar.gz 2>/dev/null || true)
-  if [ -z "$found" ]; then
-    return 0
-  fi
-  printf '%s\\n' "$found" | awk -v keep="$keep" 'NR > keep {{ print }}' | while IFS= read -r old; do
-    rm -f "$old"
-  done
-}}
-if [ "${{1:-}}" = "prune" ]; then
-  prune
-  exit 0
-fi
-{volume_check}free_kb=$(df -Pk "$dest" | awk 'NR==2 {{ print $4 }}')
-need=$(wc -c < "$dir/.env")
-need=$((need + $(wc -c < "$dir/compose.yml")))
-{volume_size}if [ "${{free_kb:-0}}" -lt $(( (need + 1023) / 1024 )) ]; then
-  echo "not enough disk" >&2
-  exit 1
-fi
-work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
-umask 077
-if ! {{
-{dump}
-}}; then
-  docker compose -p "$name" --project-directory "$dir" -f "$dir/compose.yml" stop
-  if ! {{
-{fallback}
-  }}; then
-    docker compose -p "$name" --project-directory "$dir" -f "$dir/compose.yml" up -d
-    exit 1
-  fi
-  docker compose -p "$name" --project-directory "$dir" -f "$dir/compose.yml" up -d
-fi
-cp "$dir/.env" "$work/.env"
-cp "$dir/compose.yml" "$work/compose.yml"
-awk -F= '$1 == "STUDIO_SECRET_KEY" {{ print substr($0, index($0, "=") + 1); exit }}' "$dir/.env" > "$work/secret.key"
-if [ ! -s "$work/secret.key" ]; then
-  docker compose -p "$name" --project-directory "$dir" -f "$dir/compose.yml" cp "$service:/data/secret.key" "$work/secret.key"
-fi
-version=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\\([^"]*\\)".*/\\1/p' "$dir/instance.json" | head -n 1)
-created=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-stamp=$(date -u +%Y%m%dT%H%M%SZ)
-storage=$(awk -F= '$1 == "STUDIO_ATTACHMENT_STORAGE" {{ print substr($0, index($0, "=") + 1); exit }}' "$dir/.env")
-storage=${{storage:-db}}
-included=false
-files=""
-if [ "$storage" = "fs" ]; then
-  docker compose -p "$name" --project-directory "$dir" -f "$dir/compose.yml" exec -T "$service" python -m app.admin_cmd attachments-export > "$work/{_ATTACHMENTS}"
-  included=true
-  files={_ATTACHMENTS}
-fi
-# s3: the manifest names the bucket and prefix whose objects are not in the archive, like a manual backup
-json_text() {{ printf '%s' "$1" | sed -e 's/\\\\/\\\\\\\\/g' -e 's/"/\\\\"/g'; }}
-s3=""
-if [ "$storage" = "s3" ]; then
-  bucket=$(awk -F= '$1 == "STUDIO_ATTACHMENT_S3_BUCKET" {{ print substr($0, index($0, "=") + 1); exit }}' "$dir/.env")
-  prefix=$(awk -F= '$1 == "STUDIO_ATTACHMENT_S3_PREFIX" {{ print substr($0, index($0, "=") + 1); exit }}' "$dir/.env")
-  s3=', "attachment_s3": {{"bucket": "'"$(json_text "$bucket")"'", "prefix": "'"$(json_text "$prefix")"'"}}'
-fi
-printf '%s\\n' "{{" '"format": 1,' '"server_version": "'"$version"'",' '"topology": "'"$topology"'",' '"name": "'"$name"'",' '"created": "'"$created"'",' '"database": "'"$database"'",' '"attachment_storage": "'"$storage"'",' '"attachments_included": '"$included$s3" "}}" > "$work/manifest.json"
-mkdir -p "$dest"
-archive="$dest/superstep-backup-$name-$stamp.tar.gz"
-tar -czf "$archive" -C "$work" manifest.json "$database" secret.key .env compose.yml $files
-chmod 0600 "$archive"
-prune
-"""
 
 
 def _parser(commands, common, catalog: Catalog, name: str, help_key: str, example_key: str):

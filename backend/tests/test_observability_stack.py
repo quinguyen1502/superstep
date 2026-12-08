@@ -3,7 +3,7 @@ import json
 import re
 from pathlib import Path
 import yaml
-from app.services import telemetry
+from app.services import telemetry, telemetry_metrics
 
 ROOT = Path(__file__).resolve().parents[2]
 OBS = ROOT / "deploy" / "observability"
@@ -25,8 +25,8 @@ RECEIVER_LABELS = {"state", "db"}
 
 
 def emitted() -> set[str]:
-    """Metric names created in the telemetry module (instruments and observable gauges)."""
-    src = Path(telemetry.__file__).read_text()
+    """Metric names created in the telemetry modules (instruments and observable gauges)."""
+    src = "\n".join(Path(mod.__file__).read_text() for mod in (telemetry, telemetry_metrics))
     names = re.findall(r'(?:create_[a-z_]+|gauge)\(\s*"(studio\.[a-z0-9_.]+)"', src)
     return {n.replace(".", "_") for n in names}
 

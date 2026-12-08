@@ -67,6 +67,31 @@ shows these actions disabled, with an explanation, for other members. An
 admin can move a team dataset to another team member with **Transfer
 ownership** in the dataset menu.
 
+## Formula and Relation {#formula-relation}
+
+Formula and Relation are available to authors when their
+[preview settings](../reference/configuration.md#dataset-preview) are enabled.
+
+**Formula** calculates a read-only value from fields in the same row. In a
+Support tickets dataset with numeric `hours` and `rate` columns, open
+**Schema → Add column → Formula**. Choose Number as the result type and enter
+`[hours] * [rate]`. Use **Preview** before saving. Studio calculates existing
+rows when you save the column and recalculates the cost when an input changes.
+Filter, sort, or sum the result in Rows. Missing inputs can return an empty
+value. A row-specific error shows in the cell and the calculated value is empty.
+
+**Relation** links one row to a row in another dataset in the same personal or
+team scope. In Support tickets, add a Relation column with Companies as the
+target and Name as the display column. In Rows, focus the cell and press Enter,
+or double-click it, to search and select a company. The grid shows its current
+name to readers with access to Companies. Renaming the company leaves the link
+intact. Clear the link before deleting a referenced company row.
+
+A Viewer with access to both datasets can read the calculated values and linked
+names. CSV exports Formula results and the target row IDs of Relation cells.
+The Relation picker and target labels require access to the target dataset.
+Public share links exclude Relation columns.
+
 ## Access {#access}
 
 The **Access** tab grants one saved workflow read or write permission.
@@ -140,6 +165,9 @@ columns and filter, create a new link, and revoke the outdated one.
   spreadsheet would treat as formulas are prefixed with an apostrophe. Import
   removes that apostrophe again, so exporting and importing a file gives the
   same values. The download is at most 16 MiB.
+- Import skips Formula columns. To import links, explicitly map a CSV column
+  containing target row IDs to an existing Relation column. You need access to
+  the target dataset. An invalid ID aborts the import.
 
 ## Workflows and export {#workflows-and-export}
 
@@ -155,7 +183,20 @@ Agent writes use the workflow's write grant. A retried model call does not
 write twice. The run trace shows the operation and the row count, not the
 values.
 
+A Dataset node can read and filter Relation IDs. For Insert or Upsert, map the
+target row ID and grant the workflow read access on the target dataset as well
+as write access on the source. An Agent tool can read and filter Relation IDs
+through its source grant. Formula results are available to reads and are
+recalculated when an operation changes their inputs.
+
 Several nodes and tools that use the same dataset share one export binding.
+Python and TypeScript projects list Relation targets as separate bindings in
+`datasets.json`. Connected bindings in a Relation use the same Superstep URL.
+A link write needs a read token for the target binding, in addition to the
+source write token. A Connected read or workflow output returns the target row
+ID. Fetch that row separately with target read access to get its name. See the
+[public API contract](../reference/public-api.md) for the Connected
+request and error codes.
 
 On the **Code** tab, **Project .zip** lists each binding. Choose Superstep API,
 SQLite, or PostgreSQL. The generated graph reads that choice from the
@@ -176,7 +217,11 @@ receipts. A snapshot is off unless you check **Include
 current rows** for a standalone binding. The archive then contains at most
 1,000 rows in `dataset-snapshots.json`. Setup imports a snapshot row only when
 its id is not already stored, and it rejects a snapshot whose schema does not
-match the binding.
+match the binding. Related standalone bindings use different dataset IDs in
+one SQLite file or PostgreSQL database. Check **Include current rows** for each
+binding you want to seed. To restore a linked source row, preserve its target
+row ID in the destination or also select a snapshot of the target binding.
+Setup rolls back the database transaction if a new link has no target.
 
 Before Studio runs a workflow that can write rows, it asks you to confirm once
 in your browser session. Workflow tests simulate writes. The Dataset trace
@@ -193,7 +238,20 @@ A valid Dataset API token with insufficient scope returns
 Back up a standalone SQLite file by copying it while no writer is open, or back
 up PostgreSQL with `pg_dump`. The Superstep database holds Studio rows in the
 `dataset_rows` tables. Keep those tables when you roll an application version
-back. Schema changes are additive. Do not delete the tables to undo an upgrade.
+back. Keep the Relation edges and Formula metadata with those rows in backups.
+
+Before enabling preview in a shared environment, confirm both project runtimes
+can write and restore a linked snapshot in a staging database. Take and verify
+a recoverable backup that includes source datasets, targets, and their grants.
+For a preview rollback on the current version, turn off the authoring flags.
+Existing Formula values keep recalculating. Existing Relation IDs remain
+readable, and Studio can unlink them. New Relation authoring and assignments
+are disabled.
+
+Before downgrading to a version without these fields, freeze writes to affected
+datasets and restore a verified pre-enable backup, or export the data and
+remove the incompatible columns through Studio before running the downgrade.
+Do not point an older writer at active Formula or Relation columns.
 
 Supported bounds:
 

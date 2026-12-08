@@ -13,7 +13,7 @@ tells you to use WSL. When `uv` is missing it installs uv (that step does not
 need Python), then runs `uv tool install 'superstep[cli]==<version>'`.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/quinguyen1502/superstep/develop/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/quinguyen1502/superstep/main/scripts/install.sh | sh
 superstep install
 ```
 
@@ -79,6 +79,8 @@ Chat attachments follow their storage backend (see
 instance's `STUDIO_ATTACHMENT_STORAGE`. `--force` restores anyway and keeps the
 instance's own `STUDIO_ATTACHMENT_*` settings; the files go back to the backend
 their rows name, and `superstep attachments migrate` then moves them.
+
+Private Storage files (`STUDIO_ENABLE_STORAGE=1`) are backed up and restored separately alongside the database; see [Storage backup and recovery](../guide/storage.md#backup-and-recovery).
 
 ## Attachment storage
 

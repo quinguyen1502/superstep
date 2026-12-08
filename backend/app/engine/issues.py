@@ -91,6 +91,8 @@ MESSAGES: Dict[str, str] = {
     "MCP_ARGUMENTS": "MCP node {node}: arguments must be an object",
     "HUMAN_ANSWERED_BY": _HUMAN + "answered by must be visitor or reviewer",
     # Code nodes on this server
+    "NODE_CODE_ENVIRONMENT_DISABLED": "Node {node}: managed Code environments require Docker and STUDIO_ENABLE_CODE_ENVIRONMENTS=1.",
+    "NODE_CODE_ENVIRONMENT_UNAVAILABLE": "Node {node}: choose a ready Code environment version for this language.",
     "CODE_OFF_DEMO": "Code nodes are turned off in the public demo",
     "CODE_OFF": "Code nodes are turned off on this server (set STUDIO_ENABLE_CODE_NODES=1)",
     "CODE_UNAVAILABLE": "Code nodes cannot run on this server: {reason}",
@@ -125,6 +127,9 @@ MESSAGES: Dict[str, str] = {
     "AGENT_FIELD_NOT_LIST": "Agent node {node}: {key} '{field}' must be a list field",
     "ATTACHMENTS_FIELD_UNKNOWN": "Node {node}: the attachments field '{field}' is not in the state",
     "ATTACHMENTS_FIELD_NOT_LIST": "Node {node}: the attachments field '{field}' must be a list field",
+    "STORAGE_FILE_CONFIG_INVALID": "Node {node}: configure a Storage collection and file or input field",
+    "STORAGE_FILE_FIELD_UNKNOWN": "Node {node}: the Storage file field '{field}' is not in the state",
+    "STORAGE_FILE_FIELD_NOT_STRING": "Node {node}: the Storage file field '{field}' must be a string field",
     "AGENT_TOOLS_MISSING": "Agent node {node}: add at least one tool",
     "AGENT_TOOL_NOT_OBJECT": "Agent node {node}: tool {index} is not an object",
     "AGENT_HANDOFF_TARGET_INVALID": "Agent node {node}: hand-off target {target} must be another Agent node of this workflow, listed once",

@@ -10,7 +10,7 @@ from ._dataset_models import (
     DatasetDeleteResult, DatasetDeleteTarget, DatasetFilter, DatasetFilterGroup, DatasetFilterOperator, DatasetFilterRule,
     DatasetFindArguments, DatasetFindResult, DatasetFormula, DatasetKind, DatasetRow, DatasetRowIdentity,
     DatasetRowTarget, DatasetScalar, DatasetSort, DatasetSummary, DatasetUniqueTarget, DatasetValue, DatasetValues,
-    DatasetWriteResult,
+    DatasetRelationCredential, DatasetRelationDefinition, DatasetWriteResult,
 )
 from ._errors import (APIConnectionError, AuthenticationError, ConfigError, InvalidRequestError, NotFoundError, PayloadTooLargeError,
                       PermissionDeniedError, RateLimitError, ServerError, SuperstepError, WaitTimeoutError)
@@ -26,4 +26,4 @@ __all__ = ["Client", "AsyncClient", "Run", "RunMetrics", "RunStatus", "RunWaitin
            "DatasetFilter", "DatasetFilterGroup", "DatasetFilterOperator", "DatasetFilterRule", "DatasetFindArguments",
            "DatasetFindResult", "DatasetFormula", "DatasetKind", "DatasetRow", "DatasetRowIdentity", "DatasetRowTarget",
            "DatasetScalar", "DatasetSort", "DatasetSummary", "DatasetUniqueTarget", "DatasetValue", "DatasetValues",
-           "DatasetWriteResult"]
+           "DatasetRelationCredential", "DatasetRelationDefinition", "DatasetWriteResult"]

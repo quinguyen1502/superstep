@@ -6,7 +6,7 @@ from ..core import config
 from ..core import permissions as P
 from ..core.dataset_types import SNAPSHOT_MAX_ROWS
 from ..core.errors import AppError
-from ..engine import dataset_export, dataset_nodes, exporters, handoffs, project_export, subgraphs
+from ..engine import dataset_export, dataset_nodes, exporters, handoffs, project_export, storage_files, subgraphs
 from ..engine.export_common import slug
 from ..engine.issues import issues_of
 from ..engine.examples import EXAMPLE
@@ -29,7 +29,7 @@ def new_id() -> str: return uuid.uuid4().hex[:8]
 class WorkflowService:
     def __init__(self, workflows: WorkflowRepository, runs: RunRepository, versions: WorkflowVersionRepository | None = None,
                  access=None, shares=None, users=None, teams=None, audit=None, tests=None, chat_triggers=None, chat_sessions=None,
-                 jobs=None, export_resources=None, dataset_runtime=None):
+                 jobs=None, export_resources=None, dataset_runtime=None, storage_runtime=None, code_environment=None):
         self.repo, self.runs, self.versions = workflows, runs, versions
         self.access, self.shares, self.users = access, shares, users
         self.teams, self.audit = teams, audit  # TeamRepository, AuditService # AccessService etc.; None = owner-only
@@ -38,6 +38,8 @@ class WorkflowService:
         self.chat_triggers = chat_triggers  # ChatTriggerRepository (optional): so do its chat triggers
         self.jobs = jobs  # deletes LangSmith feedback when the workflow's ratings go (optional)
         self.dataset_runtime = dataset_runtime
+        self.storage_runtime = storage_runtime
+        self.code_environment = code_environment
         self.export_resources = export_resources  # mark runtime-only resources for explicit export placeholders
 
     # -- persistence: every write goes through here so versions stay in sync --
@@ -50,8 +52,12 @@ class WorkflowService:
             self.access.require_auto(uid, uid if new else (self.repo.get(wid) or Workflow(owner=uid)).owner, before, wf)
         if self.dataset_runtime is not None:
             self.dataset_runtime.authorize_changes(uid, None if new else before, wf)
+        if self.storage_runtime is not None:
+            self.storage_runtime.authorize_changes(uid, None if new else before, wf)
         if dataset_nodes.bindings(wf) or dataset_nodes.DRY_RUN in wf:
             wf = dataset_nodes.strip_runtime_scope(wf)
+        if storage_files.bindings(wf):
+            wf = storage_files.strip_runtime_scope(wf)
         data, now = _dumps(wf), time.time()
         if new: self.repo.save(wid, name, data, now, uid)
         else: self.repo.update_name(wid, name, data, now)
@@ -155,6 +161,13 @@ class WorkflowService:
                     collect(children[ref])
 
         collect(wf)
+        for graph in (wf, *children.values()):
+            for node in graph.get("nodes", []):
+                data = node.get("data") or {}
+                if node.get("type") == "tool" and data.get("mode") == "code" and data.get("environment_version_id") is not None:
+                    raise AppError("CODE_ENVIRONMENT_EXPORT_UNAVAILABLE", node=data.get("label") or node.get("id"))
+                if node.get("type") == "llm" and storage_files.binding_of(data) is not None:
+                    raise AppError("STORAGE_EXPORT_UNAVAILABLE", node=data.get("label") or node.get("id"))
         managed_placeholders = bool(self.export_resources([wf, *children.values()])) if self.export_resources is not None else False
         case = (self.tests.list_for_workflow(wid) or [None])[0] if self.tests is not None else None
         example = {"input": json.loads(case.input), "answers": json.loads(case.answers)} if case else None
@@ -212,6 +225,13 @@ class WorkflowService:
         exporter, w, n, wf, children, example, _managed, datasets = self._export_source(wid, uid, version, language)
         out = exporter.write(wf, w.name, n, children, example, datasets=datasets)
         choices = self._binding_backends(datasets, backends)
+        if datasets is not None:
+            for name, binding in datasets.bindings.items():
+                for column in binding["columns"]:
+                    if relation := column.get("relation"):
+                        target = relation["target_binding"]
+                        if choices.get(name, "superstep") != choices.get(target, "superstep"):
+                            raise AppError("DATASET_BINDING_INVALID", setting=target)
         payload = self._snapshot_document(uid, datasets, choices, snapshots) if snapshots else None
         return {"filename": f"{slug(w.name, 'workflow').replace('_', '-')}-{exporter.id}.zip",
                 "content": project_export.to_project(exporter.id, out.code, w.name, out.dataset_bindings, choices, payload)}
@@ -274,7 +294,7 @@ class WorkflowService:
 
     def validate(self, wf: dict, uid: str, wid=None):
         """Static checks, with subgraph references resolved against this user's workflows."""
-        return subgraphs.validate_with(wf, self._loader(uid), wid or wf.get("id"))
+        return subgraphs.validate_with(wf, self._loader(uid), wid or wf.get("id"), code_environment=self.code_environment)
 
     def checked(self, wf: dict, uid: str, wid=None) -> dict:
         """The static checks as the API sends them: English `errors`, and their codes for the editor."""

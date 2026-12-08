@@ -75,6 +75,15 @@ class FsStore(AttachmentStore):
     def exists(self, key: str) -> bool:
         return self._path(key).is_file()
 
+    def remove_stale_parts(self, folder: str, before: float) -> None:
+        """Clean interrupted atomic writes only from the given service directory."""
+        try:
+            for path in self._path(folder).glob(".part-*"):
+                if not path.is_symlink() and path.is_file() and path.stat().st_mtime < before:
+                    path.unlink(missing_ok=True)
+        except OSError as exc:
+            raise StoreError("cannot clean interrupted filesystem uploads") from exc
+
     def iter_keys(self) -> Iterator[tuple[str, float]]:
         if not self.root.is_dir(): return iter(())
         def walk():

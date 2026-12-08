@@ -36,6 +36,8 @@ import { AgentData, AgentExecution, AgentSettings } from '@/components/agent-set
 import { AgentHandoffs, MaxHandoffs } from '@/components/agent-handoffs'
 import { Separator } from '@/components/ui/separator'
 import { IncludeAttachments } from '@/components/include-attachments'
+import { isStorageBindingValid, StorageFileSettings } from '@/components/storage/storage-file-settings'
+import { useStorageEnabled } from '@/lib/storage'
 import { DecisionData, DecisionSettings } from '@/components/decision-settings'
 import { EmailData, EmailSettings } from '@/components/email-settings'
 import { TemplateEditor } from '@/components/template-editor'
@@ -73,11 +75,12 @@ export function EditorConfig() {
   const chatCreds = creds.filter(c => (providers.find(p => p.id === c.provider)?.kind ?? 'chat') === 'chat')  // TypeSafe keys: Decision nodes; SMTP: Send email
   const tpl = { fields: state, readOnly: !edit, placeholder: t('template.placeholder', { open: '{{' }) }
   const type = selNode?.type || ''
+  const storageEnabled = useStorageEnabled()
   const datasetBinding = useDatasetNodeBinding(type === 'dataset' ? d.dataset_id : undefined, wid)
   const node = !!selNode && type !== 'note'
   const runtime = RUNTIME.has(type)
   const has: Record<ConfigTab, boolean> = { general: true, settings: type !== 'end', data: type === 'start' || runtime || FIELD_PICKERS.has(type), execution: runtime || LIMITS.has(type) }
-  const issue: Record<ConfigTab, boolean> = { general: false, settings: (type === 'agent' && !(Array.isArray(d.tools) && d.tools.length)) || (type === 'dataset' && (!d.dataset_id || !!datasetBinding?.error)), data: (WRITERS.has(type) && !d.output_field) || (type === 'dataset' && !d.fields?.length), execution: false }
+  const issue: Record<ConfigTab, boolean> = { general: false, settings: (type === 'agent' && !(Array.isArray(d.tools) && d.tools.length)) || (type === 'dataset' && (!d.dataset_id || !!datasetBinding?.error)) || (type === 'llm' && d.storage_file != null && !isStorageBindingValid(d.storage_file, state)), data: (WRITERS.has(type) && !d.output_field) || (type === 'dataset' && !d.fields?.length), execution: false }
   const enabled = CONFIG_TABS.filter(k => has[k])
   const active = enabled.includes(tab) ? tab : enabled[0]
   const output = <F label={t('field.outputField')}><StateFieldPicker value={d.output_field} onChange={v => upd('output_field', v)} options={fieldNames} /></F>
@@ -95,6 +98,7 @@ export function EditorConfig() {
       <ModelFallbackSettings value={d.fallback} creds={chatCreds} readOnly={!edit} onChange={v => upd('fallback', v)} />
       <F label={t('field.promptTemplate', { field: '{{state.field}}' })}><TemplateEditor {...tpl} rows={7} id="llm-prompt" value={d.prompt || ''} onChange={v => upd('prompt', v)} /></F>
       {selNode && <IncludeAttachments idp="llm" data={d} fields={state} readOnly={!edit} onChange={p => mark(selNode.id, p)} />}
+      {selNode && (storageEnabled || d.storage_file != null) && <StorageFileSettings key={selNode.id} idp="llm" wid={wid} data={d} fields={state} readOnly={!edit} storageEnabled={storageEnabled} onChange={p => mark(selNode.id, p)} />}
     </>}
     {type === 'agent' && selNode && <AgentSettings key={selNode.id} wid={wid} data={d} nodeId={selNode.id} fields={state} creds={chatCreds} providers={providers} channels={channels} canAuto={canAuto}
       builtins={tools} readOnly={!edit} onChange={p => mark(selNode.id, p)} />}
@@ -120,9 +124,9 @@ export function EditorConfig() {
             {codeRt?.code_runtime === 'subprocess' && <Tip tip={t('code.notIsolatedTip')}><Badge variant="warning" size="sm" className="ml-1 min-w-0 shrink truncate" data-testid="mode-unisolated">{t('code.notIsolatedShort')}</Badge></Tip>}</SelectItem>)}</SelectContent></Select>
         {d.mode !== 'code' && !canCode && <p className="text-[11px] text-muted-foreground" id="tool-code-locked">{t('code.locked')}</p>}
         {d.mode !== 'code' && canCode && codeRt?.code_runtime === 'off' && <p className="text-[11px] text-muted-foreground" id="tool-code-off">{t(codeOffKey(codeRt))}{' '}<HandbookLink id="tool-code-guide" page="operate/code-runtime" label={t('docs.learnMore')} ariaLabel={t('docs.codeRuntimeAria')} /></p>}</F>
-      {d.mode === 'code' ? <F label={t('field.code')}><CodeSettings key={`${selNode.id}-${nodeLanguage(d)}`} value={d.code || ''} onChange={v => upd('code', v)} runtime={codeRt} canWrite={canCode}
+      {d.mode === 'code' ? <CodeSettings key={`${selNode.id}-${nodeLanguage(d)}`} value={d.code || ''} onChange={v => upd('code', v)} runtime={codeRt} canWrite={canCode}
           editable={edit} input={input} nodeId={selNode.id} timeout={typeof d.timeout === 'number' ? d.timeout : undefined}
-          language={nodeLanguage(d)} fields={state} kept={kept === selNode.id} /></F>
+          language={nodeLanguage(d)} environmentId={d.environment_version_id} onEnvironmentChange={v => upd('environment_version_id', v)} fields={state} kept={kept === selNode.id} />
       : d.mode === 'http' ? <>
         <F label={t('field.method')}><Sel value={d.method} onChange={v => upd('method', v)} opts={['GET', 'POST', 'PUT', 'DELETE']} /></F>
         <F label={t('field.url')}><TemplateEditor {...tpl} singleLine id="http-url" placeholder="https://…" value={d.url || ''} onChange={v => upd('url', v)} /></F>

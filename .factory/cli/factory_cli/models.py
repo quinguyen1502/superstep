@@ -220,6 +220,7 @@ class FactoryConfig:
     storage_dsn: Optional[str] = None
     budget_enforcement: str = "warn"
     budgets: Dict[str, int] = field(default_factory=dict)
+    production_branch: Optional[str] = None
 
     def validate(self) -> None:
         if self.schema_version != 1:
@@ -245,6 +246,11 @@ class FactoryConfig:
             raise ValueError("Factory link mode must be copy or submodule.")
         if not isinstance(self.integration_branch, str) or not self.integration_branch.strip():
             raise ValueError("Integration branch must not be empty.")
+        if self.production_branch is not None:
+            if not isinstance(self.production_branch, str) or not self.production_branch.strip():
+                raise ValueError("Production branch must be a non-empty string or null.")
+            if self.production_branch == self.integration_branch:
+                raise ValueError("The production and integration branches must differ.")
         if not isinstance(self.storage_backend, str) or not self.storage_backend.strip():
             raise ValueError("Storage backend must be a string.")
         if self.storage_dsn is not None and not isinstance(self.storage_dsn, str):
@@ -274,8 +280,11 @@ class FactoryConfig:
 
     def to_yaml(self) -> str:
         self.validate()
+        data = asdict(self)
+        if self.production_branch is None:
+            del data["production_branch"]
         return yaml.safe_dump(
-            asdict(self), sort_keys=False, allow_unicode=True, default_flow_style=False
+            data, sort_keys=False, allow_unicode=True, default_flow_style=False
         )
 
     @classmethod

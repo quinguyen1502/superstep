@@ -13,7 +13,7 @@ dùng WSL. Khi chưa có `uv`, script cài uv (bước này không cần Python)
 `uv tool install 'superstep[cli]==<version>'`.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/quinguyen1502/superstep/develop/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/quinguyen1502/superstep/main/scripts/install.sh | sh
 superstep install
 ```
 
@@ -77,6 +77,8 @@ Tệp đính kèm chat đi theo nơi lưu của chúng (xem
 `STUDIO_ATTACHMENT_STORAGE` của instance. `--force` vẫn khôi phục và giữ các
 thiết lập `STUDIO_ATTACHMENT_*` của instance; tệp được ghi về nơi lưu mà bản ghi
 của nó chỉ tới, rồi `superstep attachments migrate` chuyển chúng đi.
+
+Tệp trong Kho lưu trữ riêng tư (`STUDIO_ENABLE_STORAGE=1`) được sao lưu và khôi phục riêng cùng với cơ sở dữ liệu; xem [sao lưu và khôi phục Kho lưu trữ](../guide/storage.md#backup-and-recovery).
 
 ## Nơi lưu tệp đính kèm
 

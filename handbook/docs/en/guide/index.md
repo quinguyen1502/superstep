@@ -77,4 +77,10 @@ configuring nodes, wiring state, and reusing work across workflows.
 
     Typed tables, CSV, workflow access, and standalone export.
 
+-   :material-folder-lock-outline:{ .lg .middle } **[Storage](storage.md)**
+
+    ---
+
+    Private collections, file preview, workflow grants, and recovery.
+
 </div>

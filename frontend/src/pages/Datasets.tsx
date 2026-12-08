@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ChevronRight, Download, Info, PanelLeftClose, PanelLeftOpen, Pencil, Plus, SearchX, Settings, Table2, Trash2, Upload, UserRoundCog } from 'lucide-react'
+import { ChevronDown, ChevronRight, Download, Info, PanelLeftClose, PanelLeftOpen, Pencil, Plus, SearchX, Settings, Table2, Trash2, Upload, UserRoundCog } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -17,14 +17,11 @@ import { DatasetAccessPanel } from '@/components/datasets/dataset-access-panel'
 import { DatasetActionsMenu } from '@/components/datasets/dataset-actions-menu'
 import { DatasetFieldIcon } from '@/components/datasets/dataset-field-icon'
 import { DatasetGrid } from '@/components/datasets/dataset-grid'
+import { useDatasetRelationTargets } from '@/components/datasets/use-dataset-relations'
 import { DatasetOwnerDialog } from '@/components/datasets/dataset-owner-dialog'
 import { HandbookLink } from '@/components/handbook-link'
-import { LanguageSwitcher } from '@/components/language-switcher'
-import { Logo } from '@/components/logo'
-import { StudioResourceNav } from '@/components/studio-resource-nav'
+import { StudioHeader } from '@/components/studio-header'
 import { Tip } from '@/components/tip'
-import { ThemeToggle } from '@/components/theme-toggle'
-import { UserMenu } from '@/components/user-menu'
 import { api, ApiError } from '@/lib/api'
 import { canManageDataset, datasetUrl, displayValue, emptyDatasetFilters, type DatasetFilters, type Dataset, type DatasetColumn, type DatasetPage, type DatasetSummary, type DatasetTeam } from '@/lib/datasets'
 import { can, useMe } from '@/lib/rbac'
@@ -54,7 +51,12 @@ export function DatasetsPage() {
   const confirm = useConfirmDelete()
   const datasetMenu = useRef<HTMLButtonElement>(null)
   const lostDataset = useRef<string | null>(null)
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(SIDEBAR_KEY) === '1')
+  const [collapsed, setCollapsed] = useState(() => {
+    const stored = localStorage.getItem(SIDEBAR_KEY)
+    if (stored !== null) return stored === '1'
+    return Boolean(id) && window.matchMedia('(max-width: 767px)').matches
+  })
+  const [viewOnlyOpen, setViewOnlyOpen] = useState(false)
   const [catalog, setCatalog] = useState<DatasetPage<DatasetSummary> | null>(null)
   const [catalogError, setCatalogError] = useState('')
   const [detailFailure, setDetailFailure] = useState<{ id: string; message: string; missing: boolean; accessLost?: boolean } | null>(null)
@@ -68,6 +70,7 @@ export function DatasetsPage() {
   const [columnDialog, setColumnDialog] = useState<DatasetColumn | 'new' | null>(null)
   const [gridFilter, setGridFilter] = useState<{ id: string; seq: number; filters: DatasetFilters } | null>(null)
   const current = dataset?.id === id ? dataset : null
+  const relationTargets = useDatasetRelationTargets(current, !!current && tab === 'schema' && (!!columnDialog || current.columns.some(column => column.kind === 'relation')))
   const manageable = !!current && canManageDataset(me, current)
   const manageNote = editable && !manageable ? t('dataset.manageOnly') : undefined
   const detailError = detailFailure?.id === id ? detailFailure?.message : undefined
@@ -190,11 +193,7 @@ export function DatasetsPage() {
   }
 
   return <div className="flex min-h-dvh flex-col bg-background text-foreground">
-    <header className="flex min-h-14 flex-wrap items-center gap-3 border-b px-4 md:px-6">
-      <Link to="/workflows"><Logo /></Link>
-      <StudioResourceNav active="datasets" />
-      <div className="ml-auto flex items-center gap-1"><LanguageSwitcher /><ThemeToggle /><UserMenu /></div>
-    </header>
+    <StudioHeader active="datasets" />
     <main className={cn('grid w-full flex-1 max-md:content-start', collapsed
       ? 'md:grid-cols-[3.25rem_minmax(0,1fr)]' : 'md:grid-cols-[13rem_minmax(0,1fr)]')}>
       <aside aria-label={t('dataset.catalog')} className="min-w-0 border-b bg-sidebar text-sidebar-foreground md:border-r md:border-b-0">
@@ -206,7 +205,7 @@ export function DatasetsPage() {
                 localStorage.setItem(SIDEBAR_KEY, collapsed ? '0' : '1')
               }}>{collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}</Button>
           </Tip>
-          <h1 className={cn('min-w-0 flex-1 truncate text-sm font-semibold', collapsed && 'sr-only')}>{t('dataset.title')}</h1>
+          <h1 className={cn('min-w-0 flex-1 truncate text-sm font-semibold', collapsed && 'md:sr-only')}>{t('dataset.title')}</h1>
           <Tip tip={viewOnly ?? t('dataset.createDataset')}>
             <span className={cn('inline-flex', collapsed && 'ml-auto md:ml-0')} tabIndex={viewOnly ? 0 : undefined}>
               <Button size="icon" variant="outline" disabled={!editable} aria-describedby={viewOnly ? 'dataset-view-only' : undefined}
@@ -225,7 +224,8 @@ export function DatasetsPage() {
             {items.map(item => {
               const entry = <Button key={item.id} asChild size={collapsed ? 'icon' : 'default'} variant={item.id === id ? 'secondary' : 'ghost'}
                 className={cn('min-w-0', !collapsed && 'justify-start')}>
-                <Link to={`/datasets/${item.id}`} aria-label={item.name} aria-current={item.id === id ? 'page' : undefined}>
+                <Link to={`/datasets/${item.id}`} aria-label={item.name} aria-current={item.id === id ? 'page' : undefined}
+                  onClick={() => { if (window.matchMedia('(max-width: 767px)').matches) setCollapsed(true) }}>
                   <Table2 />{!collapsed && <span className="truncate">{item.name}</span>}
                 </Link>
               </Button>
@@ -241,10 +241,17 @@ export function DatasetsPage() {
           </Tip>}
         </div>
       </aside>
-      <section className="min-w-0 space-y-3">
-        {viewOnly && <p id="dataset-view-only" className="flex items-start gap-2 px-4 pt-4 text-sm text-muted-foreground md:px-6">
-          <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" /><span>{viewOnly}</span>
-        </p>}
+      <section className="min-w-0 space-y-2 md:space-y-3">
+        {viewOnly && <div className={cn('flex gap-2 px-4 pt-2 text-xs text-muted-foreground md:items-start md:px-6 md:pt-4 md:text-sm', viewOnlyOpen ? 'items-start' : 'items-center')}>
+          <Info className="size-4 shrink-0 md:mt-0.5" aria-hidden="true" />
+          <p id="dataset-view-only" className={cn('min-w-0 flex-1', !viewOnlyOpen && 'max-md:line-clamp-1')}>{viewOnly}</p>
+          <Button type="button" variant="ghost" size="icon-xs" className={cn('shrink-0 md:hidden', viewOnlyOpen && '-mt-1')}
+            aria-expanded={viewOnlyOpen} aria-controls="dataset-view-only"
+            aria-label={t(viewOnlyOpen ? 'dataset.hideNotice' : 'dataset.showNotice')}
+            onClick={() => setViewOnlyOpen(open => !open)}>
+            <ChevronDown className={cn('transition-transform', viewOnlyOpen && 'rotate-180')} />
+          </Button>
+        </div>}
         {missing && <Empty className="m-4 w-auto border" data-testid="dataset-not-found">
           <EmptyHeader>
             <EmptyMedia variant="icon"><SearchX /></EmptyMedia>
@@ -279,11 +286,11 @@ export function DatasetsPage() {
           {!id && catalog && <p className="text-sm text-muted-foreground">{t('dataset.selectDatasetDescription')}</p>}
         </Card>}
         {current && <>
-          <div className="flex items-start justify-between gap-2 px-4 pt-4 md:px-6">
-            <div className="min-w-0 space-y-1">
-              <div className="flex items-center gap-1 text-xs text-muted-foreground"><Link to="/datasets">{t('dataset.title')}</Link><ChevronRight aria-hidden="true" className="size-3" /><span aria-current="page">{current.name}</span></div>
-              <h2 className="break-words text-2xl font-semibold tracking-tight">{current.name}</h2>
-              {current.description && <p className="break-words text-sm text-muted-foreground">{current.description}</p>}
+          <div className="flex items-start justify-between gap-2 px-4 pt-2 md:px-6 md:pt-4">
+            <div className="min-w-0 space-y-0.5 md:space-y-1">
+              <div className="hidden items-center gap-1 text-xs text-muted-foreground md:flex"><Link to="/datasets">{t('dataset.title')}</Link><ChevronRight aria-hidden="true" className="size-3" /><span aria-current="page">{current.name}</span></div>
+              <h2 className="break-words text-lg font-semibold tracking-tight md:text-2xl">{current.name}</h2>
+              {current.description && <p title={current.description} className="break-words text-xs text-muted-foreground max-md:line-clamp-1 md:text-sm">{current.description}</p>}
             </div>
             <DatasetActionsMenu size="icon" icon={Settings} label={t('dataset.datasetActions')} triggerRef={datasetMenu}
               edit={{ label: t('dataset.editDataset'), onSelect: () => setDatasetDialog('edit'), disabled: !manageable }}
@@ -329,23 +336,32 @@ export function DatasetsPage() {
                     </TableRow></TableHeader>
                     <TableBody>
                       {!current.columns.length && <TableRow><TableCell colSpan={6}>{t('dataset.noColumns')}</TableCell></TableRow>}
-                      {current.columns.map(column => <TableRow key={column.key}>
-                        <TableCell><div className="flex items-center gap-1.5"><DatasetFieldIcon kind={column.formula ? 'formula' : column.kind} />{column.label}</div></TableCell>
-                        <TableCell className="font-mono">{column.key}</TableCell>
-                        <TableCell>{t(column.formula ? 'dataset.formula.type' : 'dataset.kind.' + column.kind)}</TableCell>
-                        <TableCell><div className="flex flex-wrap gap-1">
-                          {column.required && <Badge variant="outline">{t('dataset.required')}</Badge>}
-                          {column.unique && <Badge variant="outline">{t('dataset.unique')}</Badge>}
-                        </div></TableCell>
-                        <TableCell>{displayValue(column.default, t('dataset.valueTrue'), t('dataset.valueFalse'), column.kind)}</TableCell>
-                        <TableCell><div className="flex gap-1">
-                          <Button variant="ghost" size="icon-sm" disabled={!manageable} aria-describedby={datasetNote ? `${current.id}-schema-note` : undefined}
-                            aria-label={t('dataset.editColumnNamed', { name: column.label })} onClick={() => setColumnDialog(column)}><Pencil /></Button>
-                          <Button variant="ghost" size="icon-sm" className="text-destructive" disabled={!manageable}
-                            aria-describedby={datasetNote ? `${current.id}-schema-note` : undefined}
-                            aria-label={t('dataset.deleteColumn')} onClick={() => askDeleteColumn(current, column)}><Trash2 /></Button>
-                        </div></TableCell>
-                      </TableRow>)}
+                      {current.columns.map(column => {
+                        const target = relationTargets.items.find(item => item.id === column.relation?.target_dataset_id)
+                        return <TableRow key={column.key}>
+                          <TableCell><div className="flex items-center gap-1.5"><DatasetFieldIcon kind={column.formula ? 'formula' : column.kind} />{column.label}</div></TableCell>
+                          <TableCell className="font-mono">{column.key}</TableCell>
+                          <TableCell>
+                            {t(column.formula ? 'dataset.formula.type' : 'dataset.kind.' + column.kind)}
+                            {column.relation && <div className="text-xs text-muted-foreground">
+                              {target ? <Link className="underline" to={`/datasets/${target.id}`}>{target.name}</Link>
+                                : t(relationTargets.loading ? 'common.loading' : 'dataset.relation.unavailable')}
+                            </div>}
+                          </TableCell>
+                          <TableCell><div className="flex flex-wrap gap-1">
+                            {column.required && <Badge variant="outline">{t('dataset.required')}</Badge>}
+                            {column.unique && <Badge variant="outline">{t('dataset.unique')}</Badge>}
+                          </div></TableCell>
+                          <TableCell>{displayValue(column.default, t('dataset.valueTrue'), t('dataset.valueFalse'), column.kind)}</TableCell>
+                          <TableCell><div className="flex gap-1">
+                            <Button variant="ghost" size="icon-sm" disabled={!manageable} aria-describedby={datasetNote ? `${current.id}-schema-note` : undefined}
+                              aria-label={t('dataset.editColumnNamed', { name: column.label })} onClick={() => setColumnDialog(column)}><Pencil /></Button>
+                            <Button variant="ghost" size="icon-sm" className="text-destructive" disabled={!manageable}
+                              aria-describedby={datasetNote ? `${current.id}-schema-note` : undefined}
+                              aria-label={t('dataset.deleteColumn')} onClick={() => askDeleteColumn(current, column)}><Trash2 /></Button>
+                          </div></TableCell>
+                        </TableRow>
+                      })}
                     </TableBody>
                   </Table>
                 </div>
@@ -368,7 +384,7 @@ export function DatasetsPage() {
         setCsvNotice({ id: data.id, count })
         saveDataset(data)
       }} />}
-    {current && columnDialog && <DatasetColumnDialog dataset={current} column={columnDialog === 'new' ? undefined : columnDialog}
+    {current && columnDialog && <DatasetColumnDialog dataset={current} relationTargets={relationTargets} column={columnDialog === 'new' ? undefined : columnDialog}
       onClose={() => setColumnDialog(null)} onSave={data => { setDataset(data); setColumnDialog(null) }}
       onShowDuplicates={({ field, value }) => {
         setColumnDialog(null)

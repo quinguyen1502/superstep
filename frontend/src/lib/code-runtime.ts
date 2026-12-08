@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '@/lib/api'
 
-export type CodeLanguageInfo = { id: 'python' | 'typescript'; available: boolean; problem: string | null; image: string; packages: string[]; starter: string }
+export type CodeLanguageInfo = { id: 'python' | 'typescript'; available: boolean; problem: string | null; image: string; packages: string[]; starter: string; managed?: boolean }
 export type CodeRuntime = {
   code_runtime: 'docker' | 'subprocess' | 'remote' | 'off'; available: boolean; problem: string | null; image: string; packages: string[]; starter: string
   limits: { memory: string; cpus: string; pids: number; seconds: number; source_kb: number }

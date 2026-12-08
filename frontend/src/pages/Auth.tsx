@@ -70,7 +70,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
             {mismatch && <p className="text-xs text-destructive">{t('auth.mismatch')}</p>}</div>}
         </CardContent>
         <CardFooter className="flex-col gap-3 mt-6">
-          {visitor && <div className="w-full space-y-1.5"><Button type="button" id="demo-try" variant="secondary" size="lg" /* ui-class-ok: same 44px full-width touch target as the submit button */ className="w-full h-11 text-base" disabled={busy}
+          {visitor && <div className="w-full space-y-1.5"><Button type="button" id="demo-try" variant="outline" size="lg" /* ui-class-ok: same 44px full-width touch target as the submit button */ className="w-full h-11 text-base" disabled={busy}
             onClick={() => { setError(''); signIn('/api/auth/login', visitor) }}>{t('demo.try')}</Button>
             <p className="text-xs text-muted-foreground text-center">{t('demo.tryHint')}</p></div>}
           <Button type="submit" id="auth-submit" size="lg" /* ui-class-ok: auth submit is a 44px full-width touch target, larger than Button lg */ className="w-full h-11 text-base" disabled={!canSubmit}>{busy && <Loader2 className="animate-spin" />}{t(isLogin ? 'auth.login' : 'auth.register')}</Button>

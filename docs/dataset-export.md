@@ -29,7 +29,7 @@ TypeScript runtimes accept the same filter tree and operators.
 
 ## Python standalone
 
-Choose the backend for each binding independently. An exported Python project can read a connected dataset and write to a standalone database in the same run.
+An exported Python project can read a connected dataset and write to a standalone database in the same run. Pick backends independently for bindings with no Relation between them.
 
 | Backend | Settings for each binding |
 | --- | --- |
@@ -42,9 +42,17 @@ The startup check reports `DATASET_SETUP_REQUIRED` when a database or binding ha
 
 Delete row takes the same writer lock as Insert row and Upsert row, removes the row and its unique keys, and stores a receipt. A row that is already gone returns `DATASET_ROW_NOT_FOUND` and stores no receipt. An Agent tool that may insert or upsert rows sends only its configured write fields, and it receives row values only when it can also Find rows. Otherwise the model gets the row id and whether the row was inserted. Each model call gets its own operation ID, so a retried graph step replays the call and a later call writes again.
 
+### Relation bindings in Python and TypeScript projects
+
+Python and TypeScript exports list a Relation dependency by `target_binding` and `display_key`. This adds a separate binding for the target even when the workflow only uses the source. Configure both with distinct destination IDs and the same backend. For Connected, use the same Superstep base URL. The adapter resolves aliases to deployment IDs at request time and sends each affected target's read token when writing or clearing links. Source reads return only row IDs.
+
+For standalone, configure both with the same resolved SQLite path or the same normalized PostgreSQL DSN. Run setup to initialize the edge table and validate the target binding. A target row must already exist before a workflow can link to it. The row, link and receipt commit together. Deleting a referenced target fails until its links are cleared. Run setup again on upgrades and use a Relation-aware runtime for any binding that shares this storage.
+
+Snapshot consent applies to each binding. Setup keeps source snapshot link IDs and resolves them against target rows already stored or restored from a separately selected snapshot in the same setup transaction. Snapshot restore preserves existing rows and their links. If a new source row references a missing target, the affected database transaction rolls back. To restore into a destination with different row IDs, map the links to existing target rows before importing.
+
 ## TypeScript standalone
 
-Choose the backend for each binding independently. An exported TypeScript project can read a connected dataset and write to a standalone database in the same run. The settings are the same as for Python: `_SQLITE_PATH` or `_POSTGRES_DSN`, plus `_ID` and `_BACKEND`.
+An exported TypeScript project can read a connected dataset and write to a standalone database in the same run. Pick backends independently for bindings with no Relation between them. The settings are the same as for Python: `_SQLITE_PATH` or `_POSTGRES_DSN`, plus `_ID` and `_BACKEND`.
 
 SQLite uses the runtime's built-in `node:sqlite` module. Node.js 22.13 or newer includes it. Node.js 22.5 through 22.12 also need `NODE_OPTIONS=--experimental-sqlite`. Deno 2.2 or newer includes the same module. PostgreSQL uses the `pg` package, which the project `package.json` declares. The single-file export imports it as `npm:pg@^8` so Deno can fetch it.
 
@@ -123,12 +131,70 @@ PostgreSQL. The connected contract checks the rules against the
 server schema. Running `--setup-datasets` also upgrades existing standalone
 storage with the auto-number watermark.
 
-### Formula storage preview
+### Formula columns
 
-Formula configuration is off by default while standalone export support is in development. Enable `STUDIO_ENABLE_DATASET_FORMULAS=1` in an isolated test environment to add or edit Formula expressions in the Studio Schema tab or through the schema API. Existing formulas still recalculate when input rows change after this setting is turned off.
+Enable `STUDIO_ENABLE_DATASET_FORMULAS=1` to add or edit Formula expressions
+in Studio or through the schema API. Existing formulas recalculate when inputs
+change, including when the configuration flag is disabled.
 
-A Formula column uses its scalar result kind and optional `formula` metadata with `version: 1` and `expression`. Its result is read-only in all writers. CSV export includes computed values and CSV import skips those columns. Authorized row reads can include a `formula_errors` object keyed by projected column if a calculation returns null with an error. A missing input can also yield null, with no entry in that object. Writes under a write-only grant continue to return identifiers only. A connected request that references a Formula field includes its definition in `columns`. Test writes calculate with the available input and leave stored values and generated numbers untouched.
+The binding contract records each Formula column's scalar result kind and
+`formula` metadata with `version: 1` and `expression`. Dataset nodes and Agent
+tools can select, filter and aggregate those results using their existing grants.
+Formula columns are read-only. Use the input fields for insert and upsert.
+A connected target must have compatible definitions, including the Formula
+expression and its input columns from the export. Re-export after changing a
+definition before switching to the updated target.
 
-Project export currently rejects a binding whose dataset contains Formula fields. Existing projects on regular datasets can use the same connected and standalone contracts.
+Both standalone runtimes compute the result in the write transaction. Snapshot
+setup also computes the result from the saved inputs. Repeating setup does not
+change existing rows. A missing input can yield null. A calculation error
+also yields null and appears in `formula_errors` when the affected field is part
+of the row projection. Write-only responses contain identifiers.
 
-The migration adds two nullable metadata columns. Existing datasets without Formula fields can be downgraded to the preceding schema. An active Formula definition blocks the downgrade. Before enabling the preview, take a backup. To move back to a version that cannot recalculate formulas, freeze writes, retain a copy of the Formula definitions and results, and restore the pre-enable backup or explicitly remove the Formula columns before downgrading.
+After upgrading an existing standalone export, run its `--setup-datasets`
+command to add the nullable diagnostic column. Existing regular bindings,
+rows and receipts are preserved. If a binding's Formula definition changes,
+setup reports a schema mismatch. Use a new standalone Dataset ID and import
+data with a compatible snapshot or populate it through the new binding.
+
+For a Studio server rollback, freeze writes to affected datasets and back up
+the database. Active Formula definitions block downgrade to a schema without
+Formula support. Retain the definitions and results, then restore a pre-Formula
+backup or remove the Formula columns before downgrading.
+
+### Relation IDs in Connected and workflow operations
+
+A Connected Relation field carries `kind: "relation"` and a `relation`
+definition with `target_dataset_id` and `display_key`. Match the destination
+schema when configuring the client. An authorized find or get can project the
+linked row ID. Filters compare IDs with `eq` and `ne`, or use `is_null`
+and `not_null`.
+
+When an insert or upsert assigns a Relation field, pass the target row ID
+as its value and a read token for the target Dataset in
+`relation_credentials`. Each entry has `dataset_id` and `token`. Supply one
+credential per target Dataset included in the write. An explicit null clears
+the link and requires the same target authorization. Omit the field to
+preserve an existing link during upsert. Clients use the
+`relation_credentials` keyword in Python and `relationCredentials` in
+TypeScript. Keep these credentials in deployment secrets.
+
+The Connected endpoint resolves the source and target credentials on its own
+server. It validates the target definition, ownership scope and row before
+applying a write. One transaction applies scalar values, links and the write
+receipt. Missing or unusable target credentials and unknown target rows use
+`DATASET_RELATION_TARGET_INVALID`. Relation credentials and display labels are
+excluded from receipts and responses. A write-only source token still receives
+row identifiers only.
+
+A saved Dataset node uses its source grant and a separate read grant on
+each Dataset it links to. Configure the target row ID directly or map it
+from workflow state. An Agent can project and filter link identities with its
+existing read grant. Relation mappings in Agent writes remain disabled.
+
+`STUDIO_ENABLE_DATASET_RELATIONS=1` enables these write mappings. For CSV,
+explicitly map the column of destination row IDs to an existing Relation
+column. The signed-in caller needs access to both Datasets. Check rows before
+import to see invalid IDs. A failed import leaves rows and edges unchanged.
+Automatic mapping skips Relation columns, and creating a Dataset from a CSV
+uses ordinary column types.

@@ -84,6 +84,73 @@ that did the cutting and will omit exactly what was forgotten. Extract every
 figure and identifier from the deleted lines, subtract what the added lines
 contain, and check the remainder against the tree.
 
+## Code Structure And Architecture
+
+Language- and stack-neutral rules for keeping modules cohesive, avoiding
+duplication, preserving dependency and runtime boundaries, and keeping sibling
+surfaces consistent. Projects record concrete thresholds, canonical
+primitives, and layering rules in their own standards (see
+`templates/standards/code-architecture-template.md`).
+
+### Write
+
+- **Single responsibility and maintainable module size.** Each file or module
+  should own one cohesive responsibility. Split multi-feature or multi-domain
+  files before they exceed maintainable size budgets.
+- **Thin entrypoints and composition roots.** Entrypoints, routers, and
+  top-level shells wire configuration, dependencies, and module boundaries only;
+  do not inline feature implementations or domain logic there.
+- **Thin interface and transport layers.** Boundary adapters (HTTP
+  controllers, RPC or CLI handlers, UI event glue) parse and validate input,
+  delegate authorization, and format output; place business logic, persistence
+  orchestration, and external I/O in cohesive services or use-cases.
+- **Reuse before create.** Inspect existing shared primitives and utilities
+  before adding new helpers, clients, wrappers, or surface components; extend or
+  compose the canonical abstraction instead of creating local variants.
+- **Single source of truth for cross-cutting primitives.** System-wide
+  mechanisms such as transport clients, error classification, parsers and
+  formatters, surface shells, and configuration loaders should have one
+  canonical implementation.
+- **Extract cross-package duplication.** When the same non-trivial logic appears
+  in two or more apps, services, or targets in a repository, extract it to a
+  shared internal module or package instead of copying it.
+- **Runtime-safe shared boundaries.** Separate platform-agnostic shared logic
+  from code tied to a specific runtime, OS, or filesystem using dedicated
+  subpaths or adapters so incompatible dependencies never leak into other build
+  targets.
+- **Clean dependency direction.** Domain modules and shared utilities must not
+  depend on transport layers, presentation frameworks, or concrete storage
+  implementations.
+- **Environment- and CWD-independent paths.** Resolve local filesystem, asset,
+  or data storage paths against an explicit configured root rather than assuming
+  the current working directory (`cwd`), and verify behavior from multiple
+  working directories.
+- **Structural consistency across sibling surfaces.** Sibling surfaces of the
+  same kind (screens, endpoints, or commands) follow one structural contract:
+  shell layout, navigation and heading naming parity, error format, and default
+  interactions.
+- **No internal leaks to external surfaces.** Do not expose internal storage
+  keys, raw technical identifiers, debug fields, or placeholder scaffolding on
+  user-facing or public API surfaces unless explicitly specified.
+- **Atomic synchronization of cross-cutting registries and defaults.** When
+  adding a capability or resource, update linked registries and defaults together
+  (routing, authorization defaults, seeds or migrations, and configuration
+  schemas) with regression test coverage.
+
+### Review
+
+The four checks a reviewer runs against each diff:
+
+1. Does any added or modified file mix unrelated responsibilities, bloat an
+   entrypoint or transport layer, or exceed the project's size budget?
+2. Does the diff re-implement a shared primitive, transport client, or
+   cross-package helper that already exists or should be extracted?
+3. Do shared modules leak runtime-specific dependencies across targets, invert
+   dependency direction, or assume an implicit working directory?
+4. Do sibling surfaces drift from the structural contract, expose internal
+   fields or placeholders, or leave cross-cutting registries/defaults out of
+   sync?
+
 ## Repository Hygiene
 
 Enforced by `factory validate` (errors, not warnings). Run only these
@@ -167,10 +234,24 @@ skip_paths:                 # not scanned at all
   - "fixtures/third-party/*"
 allowed_terms:              # proper names that keep their diacritics
   - "Owner Full Name"
+max_file_lines: 600         # optional line-count limit; omit to disable
+max_file_lines_skip_paths:  # files exempt from max_file_lines
+  - "packages/generated/*"
+forbidden_patterns:         # optional project-defined regex guards
+  - pattern: "process\\.cwd\\("
+    message: "resolve paths from configured root instead of cwd"
+    paths: ["apps/*"]
+    exclude_paths: ["apps/cli/*"]
 ```
 
 Prefer moving text into a catalog over adding an override; an override is for
 files that are i18n by nature, such as tests that assert translated output.
+
+When `max_file_lines` is set, non-factory and non-i18n files exceeding that line
+count (except matches in `max_file_lines_skip_paths`) are reported as errors.
+Each `forbidden_patterns` entry defines a regular expression `pattern` and a
+`message`, optionally scoped with `paths` and `exclude_paths`, to catch
+project-specific anti-patterns or bypassed shared primitives.
 
 ### Pull request text
 

@@ -4,6 +4,26 @@ All notable changes to Superstep. Versions follow [Semantic Versioning](https://
 
 ## Unreleased
 
+## 0.15.0 (2026-12-08)
+
+### Added
+
+- **Dataset Formula exports and Relation columns.** Dataset Formula expressions now execute in Python and TypeScript project exports. Opt-in Relation columns (`STUDIO_ENABLE_DATASET_RELATIONS=1`) link rows across datasets in Studio, Connected API, workflow Dataset nodes, CSV import, and Python/TypeScript exports.
+- **Versioned Code node environments.** Admins can configure versioned Python and TypeScript dependency environments on the Docker runtime with `STUDIO_ENABLE_CODE_ENVIRONMENTS=1`.
+- **Private Storage library.** Opt-in collection and file storage (`STUDIO_ENABLE_STORAGE=1`, `fs`/`s3` backends) with Studio browsing/previews, access grants, workflow LLM UTF-8 `.txt`/`.csv` file reading, and backup/recovery documentation.
+
+### Changed
+
+- **Unified Studio header and mobile UX.** Extracted shared `<StudioHeader>` and updated `<StudioResourceNav>` across `Workflows`, `Datasets`, `Storage`, `Approvals`, and `Settings`; improved `#demo-try` outline button contrast on Sign-in; compacted mobile Dataset catalog/notice/toolbar controls to maximize grid rows.
+- **Factory framework and hygiene sync.** Synced vendored framework configuration with `production_branch: main`, coding/architecture standards, and file-size / forbidden-pattern hygiene checks.
+- **Modular codebase refactoring.** Decomposed `DatasetGrid`, `RunService`, core backend/CLI modules (`dataset_rows`, `telemetry`, `agents`, CLI `backup`), and all export engine modules strictly under the 600-line hygiene ceiling.
+- **Documentation and release parity.** Synchronized environment variable references, `.env.example`, `docker-compose.yml`, installer URLs (`main`), and `0.14.0` release records.
+
+### Upgrade
+
+- The server, frontend, Python SDK, CLI, and installer use **0.15.0**. The independently versioned TypeScript SDK **0.5.0** adds Dataset relation types, relation credentials, and relation error codes. React toolkit **0.1.6** accepts TypeScript SDK **0.2.x**, **0.3.x**, **0.4.x**, and **0.5.x**.
+- Back up the database before upgrading. Migrations **0075–0078** add Dataset relations, Code environments, Storage library collections/files, and Storage workflow grants. Apply them before serving traffic.
+
 ## 0.14.0 (2026-11-28)
 
 ### Added

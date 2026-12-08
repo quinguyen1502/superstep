@@ -45,18 +45,23 @@ def _lang_prefix(data: dict) -> str:
     return "" if lang == "python" else f"[{lang}]\n"
 
 
-def code_sources(graph: dict | None) -> dict[str, str]:
-    """Node id -> language and source of every Tool node in Code mode (; the language , so
-    switching a node to another language is writing code too). Python nodes keep the bare source (no language key)."""
+def _code_nodes(graph: dict | None) -> dict[str, dict]:
     nodes = (graph or {}).get("nodes") if isinstance(graph, dict) else None
-    return {str(n.get("id")): _lang_prefix(n.get("data") or {}) + str((n.get("data") or {}).get("code") or "") for n in (nodes or [])
+    return {str(n.get("id")): n["data"] for n in nodes or []
             if isinstance(n, dict) and n.get("type") == "tool" and (n.get("data") or {}).get("mode") == "code"}
 
 
+def code_sources(graph: dict | None) -> dict[str, str]:
+    """Node id to source, with a prefix for non-default languages."""
+    return {nid: _lang_prefix(data) + str(data.get("code") or "") for nid, data in _code_nodes(graph).items()}
+
+
 def code_written(before: dict | None, after: dict | None) -> bool:
-    """True when `after` adds a Code node or changes one's source. Moving, renaming or deleting one is not writing code."""
-    old = code_sources(before)
-    return any(old.get(nid) != src for nid, src in code_sources(after).items())
+    """Adding Code or changing its source, language or environment requires code.write."""
+    old = _code_nodes(before)
+    def identity(data: dict) -> tuple:
+        return (str(data.get("code") or ""), str(data.get("language") or "python"), data.get("environment_version_id"))
+    return any(nid not in old or identity(old[nid]) != identity(data) for nid, data in _code_nodes(after).items())
 
 
 def can(role: str | None, permission: str) -> bool:

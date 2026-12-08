@@ -5,9 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { LanguageSwitcher } from '@/components/language-switcher'
-import { ThemeToggle } from '@/components/theme-toggle'
-import { UserMenu } from '@/components/user-menu'
+import { StudioHeader } from '@/components/studio-header'
 import { cn } from '@/lib/utils'
 import { ProfileSection } from './ProfileSection'
 import { TokensSection } from './TokensSection'
@@ -22,7 +20,6 @@ import { ActivitySection } from './ActivitySection'
 import { UsageSection } from './UsageSection'
 import { can, useMe } from '@/lib/rbac'
 import { SECTIONS, type SectionId } from './sections'
-import { Logo } from '@/components/logo'
 import { AppMeta } from '@/components/app-meta'
 
 const COMPONENTS: Record<SectionId, ComponentType> = {
@@ -38,10 +35,7 @@ export function SettingsPage() {
   if (!current || (me && current.permission && !can(me, current.permission))) return <Navigate to={`/settings/${SECTIONS[0].id}`} replace />
   const Component = COMPONENTS[current.id]
   return <div className="flex min-h-dvh flex-col bg-background">
-    <header className="flex h-14 items-center gap-3 border-b px-4 md:px-6">
-      <Link to="/workflows"><Logo /></Link>
-      <div className="ml-auto flex items-center gap-1"><LanguageSwitcher /><ThemeToggle /><UserMenu /></div>
-    </header>
+    <StudioHeader />
     <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 p-4 md:flex-row md:p-6">
       <aside className="min-w-0 shrink-0 md:w-56">
         <Button variant="ghost" size="sm" asChild className="mb-3 -ml-2"><Link to="/workflows" id="settings-back"><ArrowLeft />{t('settings.back')}</Link></Button>

@@ -293,8 +293,10 @@ verification state, standards, task lifecycle folders, import
 completion, done-task review/QA references, clarification schemas, and
 repository hygiene. Hygiene errors are reported when a product file names a
 factory artifact ID or the `.factory-state` path, when Vietnamese text
-appears outside i18n surfaces, and, in GitHub Actions, when the pull request
-in `$GITHUB_EVENT_PATH` has Vietnamese in its title or body.
+appears outside i18n surfaces, when optional `max_file_lines` or
+`forbidden_patterns` rules configured in `.factory-state/hygiene.yaml` are
+violated, and, in GitHub Actions, when the pull request in `$GITHUB_EVENT_PATH`
+has Vietnamese in its title or body.
 `factory validate --only hygiene` runs just those checks, which is what CI
 templates use. `factory pr check` checks PR text on its own. Rules, default
 path lists, and `.factory-state/hygiene.yaml` overrides are in

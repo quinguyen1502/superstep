@@ -12,7 +12,7 @@ from ._base import DEFAULT_TIMEOUT, unwrap
 from ._errors import APIConnectionError, ConfigError
 from ._dataset_models import (
     DatasetAggregateArguments, DatasetAggregateResult, DatasetColumn, DatasetDeleteResult,
-    DatasetDeleteTarget, DatasetFindArguments, DatasetFindResult, DatasetRow, DatasetValues, DatasetWriteResult,
+    DatasetDeleteTarget, DatasetFindArguments, DatasetFindResult, DatasetRelationCredential, DatasetRow, DatasetValues, DatasetWriteResult,
 )
 from ._version import __version__
 
@@ -56,11 +56,13 @@ class _DatasetConnection:
         return httpx.Request("POST", self._url, content=content, headers=self._headers)
 
     def _body(self, operation: str, fields: Sequence[str], arguments: Mapping[str, Any],
-              operation_id: Optional[str] = None) -> bytes:
+              operation_id: Optional[str] = None, relation_credentials: Sequence[DatasetRelationCredential] = ()) -> bytes:
         payload = {"version": 1, "operation": operation, "columns": self._columns,
                    "fields": list(fields), "arguments": arguments}
         if operation in ("insert_row", "upsert_row", "delete_row"):
             payload["operation_id"] = uuid4().hex if operation_id is None else operation_id
+        if relation_credentials:
+            payload["relation_credentials"] = list(relation_credentials)
         # Serialize once so a retry uses the same arguments and receipt identity.
         return json.dumps(payload, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
 
@@ -75,8 +77,8 @@ class DatasetClient(_DatasetConnection):
         self._owns_http = http_client is None
 
     def _send(self, operation: str, fields: Sequence[str], arguments: Mapping[str, Any],
-              operation_id: Optional[str] = None) -> Any:
-        content = self._body(operation, fields, arguments, operation_id)
+              operation_id: Optional[str] = None, relation_credentials: Sequence[DatasetRelationCredential] = ()) -> Any:
+        content = self._body(operation, fields, arguments, operation_id, relation_credentials)
         for attempt in range(2):
             try:
                 response = self._http.send(self._request(content), auth=None, follow_redirects=False)
@@ -97,12 +99,14 @@ class DatasetClient(_DatasetConnection):
         return self._send("aggregate_rows", fields, arguments)
 
     def insert_row(self, values: DatasetValues, *, fields: Sequence[str] = (),
-                   operation_id: Optional[str] = None) -> DatasetWriteResult:
-        return self._send("insert_row", fields, {"values": values}, operation_id)
+                   operation_id: Optional[str] = None,
+                   relation_credentials: Sequence[DatasetRelationCredential] = ()) -> DatasetWriteResult:
+        return self._send("insert_row", fields, {"values": values}, operation_id, relation_credentials)
 
     def upsert_row(self, key: str, values: DatasetValues, *, fields: Sequence[str] = (),
-                   operation_id: Optional[str] = None) -> DatasetWriteResult:
-        return self._send("upsert_row", fields, {"key": key, "values": values}, operation_id)
+                   operation_id: Optional[str] = None,
+                   relation_credentials: Sequence[DatasetRelationCredential] = ()) -> DatasetWriteResult:
+        return self._send("upsert_row", fields, {"key": key, "values": values}, operation_id, relation_credentials)
 
     def delete_row(self, target: DatasetDeleteTarget, fields: Sequence[str], *,
                    operation_id: Optional[str] = None) -> DatasetDeleteResult:
@@ -129,8 +133,8 @@ class AsyncDatasetClient(_DatasetConnection):
         self._owns_http = http_client is None
 
     async def _send(self, operation: str, fields: Sequence[str], arguments: Mapping[str, Any],
-                    operation_id: Optional[str] = None) -> Any:
-        content = self._body(operation, fields, arguments, operation_id)
+                    operation_id: Optional[str] = None, relation_credentials: Sequence[DatasetRelationCredential] = ()) -> Any:
+        content = self._body(operation, fields, arguments, operation_id, relation_credentials)
         for attempt in range(2):
             try:
                 response = await self._http.send(self._request(content), auth=None, follow_redirects=False)
@@ -151,12 +155,14 @@ class AsyncDatasetClient(_DatasetConnection):
         return await self._send("aggregate_rows", fields, arguments)
 
     async def insert_row(self, values: DatasetValues, *, fields: Sequence[str] = (),
-                         operation_id: Optional[str] = None) -> DatasetWriteResult:
-        return await self._send("insert_row", fields, {"values": values}, operation_id)
+                         operation_id: Optional[str] = None,
+                         relation_credentials: Sequence[DatasetRelationCredential] = ()) -> DatasetWriteResult:
+        return await self._send("insert_row", fields, {"values": values}, operation_id, relation_credentials)
 
     async def upsert_row(self, key: str, values: DatasetValues, *, fields: Sequence[str] = (),
-                         operation_id: Optional[str] = None) -> DatasetWriteResult:
-        return await self._send("upsert_row", fields, {"key": key, "values": values}, operation_id)
+                         operation_id: Optional[str] = None,
+                         relation_credentials: Sequence[DatasetRelationCredential] = ()) -> DatasetWriteResult:
+        return await self._send("upsert_row", fields, {"key": key, "values": values}, operation_id, relation_credentials)
 
     async def delete_row(self, target: DatasetDeleteTarget, fields: Sequence[str], *,
                          operation_id: Optional[str] = None) -> DatasetDeleteResult:

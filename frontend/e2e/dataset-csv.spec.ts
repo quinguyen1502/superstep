@@ -7,7 +7,7 @@ test('previews, maps, imports and downloads Dataset CSV', async ({ page }) => {
   await page.goto('/login')
   await signIn(page, 'admin@example.com', 'admin123')
   await page.goto('/datasets')
-  await page.getByRole('button', { name: 'Create dataset' }).click()
+  await page.getByRole('complementary', { name: 'Dataset catalog' }).getByRole('button', { name: 'Create dataset' }).click()
   await page.getByRole('button', { name: 'Create from CSV' }).click()
   const creator = page.getByRole('dialog', { name: 'Create from CSV' })
   await creator.getByLabel('CSV file').setInputFiles({
@@ -67,7 +67,7 @@ test('keeps codes as text unless the preview type is changed, and round-trips fo
   await page.goto('/login')
   await signIn(page, 'admin@example.com', 'admin123')
   await page.goto('/datasets')
-  await page.getByRole('button', { name: 'Create dataset' }).click()
+  await page.getByRole('complementary', { name: 'Dataset catalog' }).getByRole('button', { name: 'Create dataset' }).click()
   await page.getByRole('button', { name: 'Create from CSV' }).click()
   const creator = page.getByRole('dialog', { name: 'Create from CSV' })
   await creator.getByLabel('CSV file').setInputFiles({

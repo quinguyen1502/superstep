@@ -19,6 +19,30 @@ and says why. `GET /api/meta/runtime` reports what the editor sees.
 Under Compose the API and the worker start the containers through the Docker
 socket, like repo import.
 
+## Managed Code dependencies
+
+On self-hosted Docker, set `STUDIO_ENABLE_CODE_ENVIRONMENTS=1` and
+`STUDIO_ENABLE_CODE_NODES=1` with `STUDIO_CODE_RUNTIME=docker`. In
+**Settings → Users → Code dependencies**, admins can build a version of a
+named Python or TypeScript environment. Enter exact versions, one per line
+(`openpyxl==3.1.5`, `npm:zod@3.25.76`, or `jsr:@std/assert@1.0.14`).
+The server builds one version at a time and reports any build error in
+Settings. Use the settings from an earlier version to build the next one.
+
+Use a trusted Docker daemon with registry access during the build. Restrict
+builder egress to the configured public registries and their artifact hosts.
+Python builds use wheels for the daemon's platform. Deno caches npm and JSR
+dependencies without running install scripts. The Python install report and
+Deno lockfile sit in `/opt/superstep` inside the resulting image. Code runs use
+the immutable image ID and the same restrictions as built-in Code nodes,
+including no network. The Deno lockfile is frozen at execution.
+
+The API and every run worker must use the same Docker daemon or have the same
+images available by ID. Keep the `superstep-code-env` images when pruning or
+moving data. Restoring the database alone recovers the version catalog.
+If the image is missing, restore that image or build and select a new version
+in each affected workflow.
+
 ## Isolation
 
 Every call gets a new container:

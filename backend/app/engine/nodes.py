@@ -6,7 +6,7 @@ import httpx
 from ..core import config
 from ..core.errors import AppError
 from ..core.net import pinned_request, public_address
-from . import agents, attachments, code_languages, code_runtime, dataset_nodes, decisions, emails, foreach
+from . import agents, attachments, code_languages, code_runtime, dataset_nodes, decisions, emails, foreach, storage_files
 from .effects import Effects, call_tool
 from .errors import Interrupt
 from .llm import LLMError, TokenBuffer, call_llm
@@ -31,8 +31,12 @@ def code_call(nid: str, d: Dict[str, Any], state: Dict[str, Any], ports: Ports) 
     if config.code_runtime() == "subprocess" and ports.code_audit is not None and code_runtime.claim_first_unisolated_call():
         try: ports.code_audit()  # first unisolated call since this process started
         except Exception: pass
+    language = code_languages.language_of(d)
+    args = {}
+    if (version_id := d.get("environment_version_id")) is not None:
+        args["environment"] = code_runtime.require_environment(ports.code_environment, version_id, language)
     res = code_runtime.run_code(d.get("code") or "", dict(state), node=nid, timeout=d.get("timeout"), cancelled=ports.cancelled,
-                                language=code_languages.language_of(d))
+                                language=language, **args)
     try: from langgraph.config import get_stream_writer; get_stream_writer()({"node": nid, "code_output": res.trace()})
     except Exception: pass  # outside a streamed run
     return res.value
@@ -73,7 +77,13 @@ def node_fn(node: Dict[str, Any], resolve: Optional[Resolver] = None, usage: Opt
                 cred = resolve(d["credential_id"])
             report = (lambda u: usage(node["id"], u)) if usage else None
             tokens = token_stream(node["id"])
-            files = attachments.records(state, d)
+            files = list(attachments.records(state, d))
+            if (storage_binding := storage_files.binding_of(d)) is not None:
+                if ports.storage_read is None:
+                    raise AppError("STORAGE_GRANT_DENIED")
+                file_id = storage_files.resolve_file_id(storage_binding, state)
+                scoped = {**storage_binding, **({storage_files.SCOPE: d[storage_files.SCOPE]} if storage_files.SCOPE in d else {})}
+                files.append(storage_files.as_attachment_record(ports.storage_read(scoped, file_id)))
             extra = {"files": files, "load": ports.attachment} if files else {}  # only when the node sends files
             try:
                 prompt = render(d.get("prompt", ""), state)

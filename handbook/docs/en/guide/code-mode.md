@@ -34,6 +34,19 @@ def main(state):
 Tests go through `POST /api/code/test`, limited to
 `STUDIO_CODE_TEST_PER_MINUTE` calls per user per minute (default 20).
 
+## Select a dependency environment
+
+When your administrator has prepared a Code environment for the node's language,
+choose its version in **Settings → Environment** on the node. The package list
+appears below the editor. The copy buttons give you a TypeScript import or a
+Python package-version check. For Python imports, use the module name documented
+by the package, which can differ from the distribution name.
+
+**Test with sample state** and saved workflow runs use the same selected version.
+You can switch to a newer version after testing it. Existing nodes keep using the
+built-in environment until you pick one. To export a workflow with Code nodes, use
+versions of those nodes that run with the built-in environment.
+
 ## The contract
 
 | Rule | Detail |

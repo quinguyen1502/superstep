@@ -41,13 +41,14 @@ const LABEL: Record<CodeLanguageId, string> = { python: 'Python', typescript: 'T
 
 /** Source code with highlighting (Tool node Code mode, ; TypeScript ); same look as the JSON
  * editor. `fields` adds `state.` completions. */
-export function CodeEditor({ value, onChange, readOnly, id, className, marks, language = 'python', fields }: {
+export function CodeEditor({ value, onChange, readOnly, id, labelledBy, className, marks, language = 'python', fields }: {
   language?: CodeLanguageId
   fields?: { name: string; detail?: string }[]
   value: string
   onChange?: (value: string) => void
   readOnly?: boolean
   id?: string
+  labelledBy?: string
   className?: string
   marks?: LineRange[]  // highlighted and scrolled into view
 }) {
@@ -68,8 +69,10 @@ export function CodeEditor({ value, onChange, readOnly, id, className, marks, la
     marksField,
     markTheme,
     EditorView.lineWrapping,  // a long line must not widen the config panel
-    ...(id ? [EditorView.contentAttributes.of({ id, 'aria-label': LABEL[language], 'data-language': language })] : []),
-  ], [id, language, fieldKey])
+    ...(id ? [EditorView.contentAttributes.of({
+      id, 'data-language': language, ...(labelledBy ? { 'aria-labelledby': labelledBy } : { 'aria-label': LABEL[language] }),
+    })] : []),
+  ], [id, labelledBy, language, fieldKey])
   return <div className={cn('min-h-0 min-w-0 overflow-hidden rounded-lg border bg-muted/30', className)}>
     <CodeMirror value={value} height="100%" theme="none" editable={!readOnly} readOnly={!!readOnly}
       basicSetup={{ lineNumbers: true, foldGutter: false, highlightActiveLine: !readOnly, indentOnInput: true, tabSize: language === 'typescript' ? 2 : 4 }}
