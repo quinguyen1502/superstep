@@ -179,6 +179,7 @@
     "inputField": "State string field",
     "collapseCatalog": "Collapse sidebar",
     "expandCatalog": "Expand sidebar",
+    "backToStorage": "Back to storage",
     "collectionActions": "Collection actions",
     "deleteCollectionNonEmpty": "Remove all files before deleting this collection.",
     "uploadDialogDescription": "Add a file to “{{name}}”.",
