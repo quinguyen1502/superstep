@@ -40,6 +40,7 @@ export default defineConfig({
   server: { host: '0.0.0.0', port: Number(process.env.STUDIO_UI_PORT || 5173), proxy: {
     '/api': `http://${API}`,
     '/mcp': `http://${API}`,
+    '/.well-known': `http://${API}`,
     '/ws': { target: `ws://${API}`, ws: true },
   } },
 })

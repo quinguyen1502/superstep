@@ -89,11 +89,16 @@ def offline(monkeypatch):
 
 
 def picked(n):
-    """A knowledge base and a server picked (their ports are stubs here), on the node or on an Agent node's tools."""
-    if n["type"] in ("retriever", "mcp"): return {**n, "data": {**n["data"], "knowledge_base_id": "kb", "server_id": "srv"}}
+    """Fill resource bindings on exported studio mock nodes (KB, MCP server, and AI review judge credential)."""
+    d = n.get("data") or {}
+    if n["type"] in ("retriever", "mcp"): return {**n, "data": {**d, "knowledge_base_id": "kb", "server_id": "srv"}}
+    if n["type"] == "human" and isinstance((d.get("approval") or {}).get("auto"), dict):
+        nd = json.loads(json.dumps(d))
+        nd["approval"]["auto"]["judge"]["credential_id"] = "cred"
+        return {**n, "data": nd}
     if n["type"] == "agent":
-        return {**n, "data": {**n["data"], "tools": [{**t, "knowledge_base_id": "kb", "server_id": "srv"} if t.get("source") in ("knowledge", "mcp") else t
-                                                     for t in n["data"].get("tools") or []]}}
+        return {**n, "data": {**d, "tools": [{**t, "knowledge_base_id": "kb", "server_id": "srv"} if t.get("source") in ("knowledge", "mcp") else t
+                                             for t in d.get("tools") or []]}}
     return n
 
 
@@ -185,16 +190,28 @@ def with_helpers(b):
     return wf, helpers or None
 
 
-# the Support team's refund case waits for an approval inside its refund desk: a test run cancels it, the export pauses
-CASES = [(b["id"], i) for b in BUILTINS for i in range(len(b["tests"])) if (b["id"], i) != ("builtin-support-team", 1)]
+# the Support team's refund case waits for an approval inside its refund desk; Dataset and Storage built-ins need runtime stores
+SKIP_PY_RUN = {("builtin-support-team", 1)}
+SKIP_PY_TIDS = {"builtin-ticket-intake", "builtin-dataset-summary", "builtin-storage-qa"}
+CASES = [(b["id"], i) for b in BUILTINS for i in range(len(b["tests"]))
+         if (b["id"], i) not in SKIP_PY_RUN and b["id"] not in SKIP_PY_TIDS]
 
 
 @pytest.mark.parametrize("tid,i", CASES)
-def test_builtin_templates_take_the_studio_path(tmp_path, tid, i):
+def test_builtin_templates_take_the_studio_path(tmp_path, tid, i, monkeypatch):
+    monkeypatch.setenv("STUDIO_ENABLE_CODE_NODES", "1"); monkeypatch.setenv("STUDIO_CODE_RUNTIME", "subprocess")
     b = next(x for x in BUILTINS if x["id"] == tid); case = b["tests"][i]
     wf, children = with_helpers(b)
     out = same_run(tmp_path, wf, case["input"], case.get("answers"), children)
     assert unused_imports(out.code) == set() and out.filename.endswith(".py")
+
+
+def test_all_builtin_templates_export_valid_python():
+    for b in BUILTINS:
+        wf, children = with_helpers(b)
+        out = X.to_python(wf, b["name"], 1, children)
+        ast.parse(out.code)
+        assert unused_imports(out.code) == set() and out.filename.endswith(".py"), b["id"]
 
 
 def test_parallel_join_reducers_and_policies(tmp_path):

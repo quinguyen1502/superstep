@@ -2,6 +2,7 @@
 portable file format. Pure functions; persistence and permissions live in TemplateService."""
 from __future__ import annotations
 import copy
+from .template_builtins import CATEGORIES, CATEGORY_BY_ID, EXTRA_BUILTINS, EXTRA_TESTS  # noqa: F401
 
 FORMAT, VERSION = "superstep/template", 1
 FORMATS = (FORMAT, "langgraph-studio/template")  # files exported by v0.1.0 still import
@@ -18,8 +19,15 @@ def sanitize(wf: dict) -> dict:
     for n in wf.get("nodes") or []:
         d = {k: copy.deepcopy(v) for k, v in (n.get("data") or {}).items()
              if not k.startswith("_") and k.lower() not in SECRET_KEYS}
+        d.pop("environment_version_id", None)  # default runtime; "" fails validator's `is None` check
         for f in REF_FIELDS:
             if f in d: d[f] = ""
+        if isinstance(d.get("storage_file"), dict):  # blank collection/file IDs while preserving static vs state-input mode
+            sf = {k: copy.deepcopy(v) for k, v in d["storage_file"].items() if not str(k).startswith("_")}
+            sf["collection_id"] = ""
+            if sf.get("source") == "file" or "file_id" in sf:
+                sf["file_id"] = ""
+            d["storage_file"] = sf
         if isinstance(d.get("fallback"), dict):
             d["fallback"] = {"credential_id": "", "model": d["fallback"].get("model", "")}
         if isinstance(d.get("tools"), list):  # an Agent node's tools point at servers and knowledge bases too
@@ -41,6 +49,41 @@ def sanitize(wf: dict) -> dict:
 
 def export_payload(name: str, description: str | None, graph: dict) -> dict:
     return {"format": FORMAT, "version": VERSION, "name": name, "description": description or "", "workflow": sanitize(graph)}
+
+
+REQUIREMENT_ORDER = ("knowledge", "dataset", "storage", "code", "mcp", "ai_review", "channel")
+
+
+def _has_ai_review(item: dict) -> bool:
+    approval = item.get("approval") if isinstance(item.get("approval"), dict) else {}
+    auto = approval.get("auto") if isinstance(approval.get("auto"), dict) else {}
+    return bool(auto) and auto.get("mode", "off") != "off"
+
+
+def requirements_of(wf: dict) -> list[str]:
+    """Ordered setup requirements for a template graph (shown as badges in the gallery)."""
+    found: set[str] = set()
+    for n in wf.get("nodes") or []:
+        if not isinstance(n, dict): continue
+        t, d = n.get("type"), n.get("data") or {}
+        if not isinstance(d, dict): d = {}
+        if t == "retriever": found.add("knowledge")
+        if t == "dataset": found.add("dataset")
+        if t == "llm" and isinstance(d.get("storage_file"), dict): found.add("storage")
+        if t == "tool" and d.get("mode") == "code": found.add("code")
+        if t == "mcp": found.add("mcp")
+        if _has_ai_review(d): found.add("ai_review")
+        approval = d.get("approval") if isinstance(d.get("approval"), dict) else {}
+        if approval.get("channel"): found.add("channel")
+        if t == "agent":
+            for tool in d.get("tools") or []:
+                if not isinstance(tool, dict): continue
+                src = tool.get("source")
+                if src == "knowledge": found.add("knowledge")
+                elif src == "dataset": found.add("dataset")
+                elif src == "mcp": found.add("mcp")
+                if _has_ai_review(tool): found.add("ai_review")
+    return [code for code in REQUIREMENT_ORDER if code in found]
 
 
 def problems(payload) -> list[str]:
@@ -394,6 +437,10 @@ TESTS: dict[str, list[dict]] = {
         _case("Three pieces of feedback make one report", {"feedback": ["Love the new editor", "Runs are slow on Mondays", "Please add a Discord channel"]},
               None, _ran("send"), _filled("report"), _filled("sent"))],
 }
-for _b in BUILTINS: _b["tests"] = TESTS[_b["id"]]
+BUILTINS += EXTRA_BUILTINS
+TESTS.update(EXTRA_TESTS)
+for _b in BUILTINS:
+    _b["tests"] = TESTS[_b["id"]]
+    _b["category"] = CATEGORY_BY_ID[_b["id"]]
 
 BUILTIN_IDS = {b["id"] for b in BUILTINS}

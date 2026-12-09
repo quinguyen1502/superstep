@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fileName, previewLayout, readTemplateFile } from '../templates'
+import { fileName, filterTemplates, previewLayout, readTemplateFile, type Template } from '../templates'
 
 const n = (id: string, x: number, y: number) => ({ id, type: 'llm', position: { x, y } })
 
@@ -25,5 +25,30 @@ describe('files', () => {
   it('parses JSON or throws invalid-json', async () => {
     expect(await readTemplateFile(new File(['{"a":1}'], 'a.json'))).toEqual({ a: 1 })
     await expect(readTemplateFile(new File(['nope'], 'a.json'))).rejects.toThrow('invalid-json')
+  })
+})
+
+const ITEMS: Template[] = [
+  { id: 'builtin-chatbot', name: 'Chatbot', description: 'Simple bot', scope: 'builtin', mine: false, tests: 1, category: 'starter', requires: [], nodes: [], edges: [] },
+  { id: 'builtin-ticket-intake', name: 'Ticket intake to Dataset', description: 'Insert rows', scope: 'builtin', mine: false, tests: 2, category: 'data', requires: ['dataset'], nodes: [], edges: [] },
+  { id: 'tpl-user-1', name: 'Café triage', description: 'Route incoming résumé notes', scope: 'user', mine: true, deletable: true, tests: 0, category: null, requires: ['storage', 'code'], nodes: [], edges: [] },
+  { id: 'tpl-org-1', name: 'Team approval', description: 'Slack flow', scope: 'org', mine: false, tests: 0, category: null, requires: ['channel'], nodes: [], edges: [] },
+]
+
+describe('filterTemplates', () => {
+  const textOf = (tp: Template) => ({ name: tp.name, description: tp.description })
+
+  it('filters by scope and category', () => {
+    expect(filterTemplates(ITEMS, { query: '', scope: 'all', category: 'all' }, textOf)).toHaveLength(4)
+    expect(filterTemplates(ITEMS, { query: '', scope: 'user', category: 'all' }, textOf).map(t => t.id)).toEqual(['tpl-user-1'])
+    expect(filterTemplates(ITEMS, { query: '', scope: 'builtin', category: 'data' }, textOf).map(t => t.id)).toEqual(['builtin-ticket-intake'])
+    expect(filterTemplates(ITEMS, { query: '', scope: 'org', category: 'data' }, textOf)).toEqual([])
+  })
+
+  it('matches query across name, description, and requirement labels with diacritic folding', () => {
+    expect(filterTemplates(ITEMS, { query: 'cafe triage', scope: 'all', category: 'all' }, textOf).map(t => t.id)).toEqual(['tpl-user-1'])
+    expect(filterTemplates(ITEMS, { query: 'resume notes', scope: 'all', category: 'all' }, textOf).map(t => t.id)).toEqual(['tpl-user-1'])
+    expect(filterTemplates(ITEMS, { query: 'Structured Table', scope: 'all', category: 'all' }, textOf, r => r === 'dataset' ? 'Structured Table' : r).map(t => t.id)).toEqual(['builtin-ticket-intake'])
+    expect(filterTemplates(ITEMS, { query: 'missing', scope: 'all', category: 'all' }, textOf)).toEqual([])
   })
 })

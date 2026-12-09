@@ -1147,6 +1147,12 @@
     "CLI_DEVICE_INVALID": "Mã đăng nhập này không hợp lệ",
     "CLI_DEVICE_EXPIRED": "Mã đăng nhập này đã hết hạn",
     "CLI_DEVICE_DENIED": "Lượt đăng nhập này đã bị từ chối",
+    "OAUTH_CLIENT_INVALID": "Ứng dụng OAuth hoặc mã định danh không hợp lệ",
+    "OAUTH_REDIRECT_INVALID": "Địa chỉ chuyển hướng OAuth không hợp lệ hoặc chưa đăng ký",
+    "OAUTH_REQUEST_INVALID": "Yêu cầu uỷ quyền OAuth không hợp lệ",
+    "OAUTH_GRANT_INVALID": "Mã uỷ quyền hoặc refresh token OAuth không hợp lệ hoặc đã hết hạn",
+    "OAUTH_GRANT_NOT_FOUND": "Không tìm thấy kết nối ứng dụng OAuth",
+    "OAUTH_SCOPE_REQUIRED": "Token OAuth này thiếu phạm vi quyền yêu cầu ({{scope}})",
     "AUTH_TOKEN_EXPIRED": "Phiên đăng nhập đã hết hạn",
     "AUTH_INVALID_CREDENTIALS": "Sai email hoặc mật khẩu",
     "AUTH_EMAIL_INVALID": "Email không hợp lệ",
@@ -1733,6 +1739,40 @@
     "denied": "Đã từ chối. Terminal sẽ ngừng chờ.",
     "warning": "Chỉ duyệt lệnh superstep login mà chính bạn vừa chạy trên máy của mình. Không bao giờ nhập mã do người khác gửi cho bạn.",
     "codeHint": "Mã mà superstep login hiện trong terminal của bạn."
+  },
+  "oauthAuth": {
+    "title": "Cấp quyền cho trợ lý AI",
+    "intro": "{{client}} muốn kết nối tới tài khoản Superstep của bạn qua Studio MCP.",
+    "loading": "Đang kiểm tra yêu cầu cấp quyền…",
+    "redirectTo": "Chuyển hướng về",
+    "requestedScopes": "Quyền được yêu cầu",
+    "scopeRead": "Xem workflow, mẫu, dataset và tham chiếu tài nguyên không chứa bí mật.",
+    "scopeWrite": "Tạo hoặc cập nhật workflow, dataset, dòng dữ liệu, quyền truy cập và chạy kiểm tra.",
+    "safetyNote": "Studio Authoring MCP không mang tính huỷ hoại: trợ lý AI không thể xoá workflow, dataset hay dòng dữ liệu và không xem được bí mật của credential.",
+    "approve": "Cho phép truy cập",
+    "deny": "Từ chối",
+    "redirecting": "Đang chuyển hướng lại về {{client}}…",
+    "clientId": "Mã client"
+  },
+  "studioMcp": {
+    "title": "Thiết lập studio bằng AI (MCP)",
+    "intro": "Kết nối Claude, ChatGPT, Cursor, Gemini CLI hoặc Codex để thiết kế, kiểm tra và chạy thử workflow cùng dataset trong workspace của bạn.",
+    "endpoint": "Địa chỉ Studio MCP",
+    "copyEndpoint": "Sao chép URL endpoint",
+    "copySnippet": "Sao chép cấu hình",
+    "copied": "Đã sao chép",
+    "authOAuthHint": "Đăng nhập an toàn bằng OAuth 2.1 ngay trên trình duyệt. Không có gì được chia sẻ cho đến khi bạn xác nhận cấp quyền.",
+    "authPatHint": "Thay phần giữ chỗ token bằng Personal Access Token của bạn trước khi kết nối.",
+    "authPatWithCreated": "Token vừa tạo ở trên đã được điền sẵn vào đoạn cấu hình này.",
+    "authBadgeOAuth": "Đăng nhập OAuth 2.1",
+    "authBadgePat": "Token cá nhân",
+    "connectedTitle": "Ứng dụng AI đã kết nối",
+    "connectedEmpty": "Chưa có ứng dụng AI nào kết nối qua OAuth.",
+    "connectedLastUsed": "Dùng lần cuối",
+    "revoke": "Thu hồi",
+    "revokeTitle": "Ngắt kết nối {{name}}?",
+    "revokeBody": "Các token truy cập và làm mới OAuth của ứng dụng này sẽ ngừng hoạt động ngay.",
+    "readOnlyNote": "Tài khoản demo công khai chỉ đọc nên không thể dùng công cụ chỉnh sửa hay duyệt kết nối OAuth."
   },
   "settings": {
     "title": "Cài đặt",
@@ -2370,6 +2410,10 @@
     "subtitle": "Bắt đầu từ trang trống hoặc từ một mẫu. Mẫu không bao giờ chứa credential hay kho tri thức — hãy tự chọn sau khi tạo.",
     "blank": "Workflow trống",
     "blankHint": "Chỉ có Start và End",
+    "searchPlaceholder": "Tìm kiếm mẫu…",
+    "clearSearch": "Xoá tìm kiếm",
+    "clearFilters": "Xoá bộ lọc",
+    "noMatches": "Không có mẫu nào phù hợp với bộ lọc hiện tại.",
     "import": "Nhập mẫu",
     "export": "Xuất",
     "useNamed": "Tạo workflow từ {{name}}",
@@ -2380,13 +2424,31 @@
     "deleteTitle": "Xoá mẫu",
     "deleteBody": "Mẫu \"{{name}}\" sẽ bị xoá. Các workflow đã tạo từ mẫu không bị ảnh hưởng.",
     "scope": {
+      "all": "Tất cả",
       "builtin": "Có sẵn",
       "user": "Chỉ mình tôi",
       "org": "Toàn tổ chức"
     },
+    "category": {
+      "all": "Tất cả danh mục",
+      "starter": "Cơ bản",
+      "approvals": "Duyệt",
+      "agents": "Agent",
+      "data": "Dữ liệu & Lưu trữ",
+      "integrations": "Tích hợp & Code"
+    },
+    "requires": {
+      "knowledge": "Kho tri thức",
+      "dataset": "Tập dữ liệu",
+      "storage": "Kho lưu trữ",
+      "code": "Môi trường Code",
+      "mcp": "Máy chủ MCP",
+      "ai_review": "AI duyệt",
+      "channel": "Kênh duyệt"
+    },
     "saveAs": "Lưu thành mẫu",
     "saveAsTitle": "Lưu thành mẫu",
-    "saveAsDesc": "Lưu phiên bản gần nhất thành mẫu. Mẫu bỏ đi credential, kho tri thức, máy chủ MCP, kênh duyệt, người duyệt, liên kết subgraph, header và API key.",
+    "saveAsDesc": "Lưu phiên bản đã lưu gần nhất thành mẫu. Mẫu bỏ đi credential, kho tri thức, tập dữ liệu, tệp kho lưu trữ, môi trường Code, máy chủ MCP, kênh duyệt, người duyệt, liên kết subgraph, header và API key.",
     "saveAsConfirm": "Lưu mẫu",
     "unsavedNote": "Bạn có thay đổi chưa lưu. Mẫu dùng phiên bản đã lưu gần nhất — hãy lưu workflow trước để mẫu có các thay đổi đó.",
     "name": "Tên",
@@ -2453,6 +2515,26 @@
       "builtin-help-desk": {
         "name": "Bàn hỗ trợ",
         "description": "Agent phân loại trả lời câu hỏi về đơn hàng và chuyển câu hỏi thanh toán hoặc kỹ thuật cho agent phụ trách. Trong chat, tin nhắn tiếp theo ở lại với agent vừa trả lời."
+      },
+      "builtin-ticket-intake": {
+        "name": "Tiếp nhận yêu cầu vào Tập dữ liệu",
+        "description": "Phân loại yêu cầu đến, viết tóm tắt và thêm một dòng vào tập dữ liệu."
+      },
+      "builtin-dataset-summary": {
+        "name": "Tổng hợp tuần từ Tập dữ liệu",
+        "description": "Tổng hợp số liệu từ tập dữ liệu theo danh mục, soạn tóm tắt và gửi email cho nhóm."
+      },
+      "builtin-storage-qa": {
+        "name": "Hỏi đáp tài liệu từ Kho lưu trữ",
+        "description": "Đính kèm tệp văn bản hoặc CSV từ Kho lưu trữ để trả lời câu hỏi."
+      },
+      "builtin-code-transform": {
+        "name": "Chuẩn hoá dữ liệu bằng Code",
+        "description": "Chuẩn hoá văn bản nhiều dòng trong node Code Python rồi tóm tắt kết quả có cấu trúc."
+      },
+      "builtin-managed-expense-review": {
+        "name": "Duyệt chi phí & ghi bảng tính",
+        "description": "Kiểm tra khoản chi kèm gợi ý AI duyệt, hỏi duyệt trên Slack và ghi nhận các khoản được duyệt qua MCP được quản lý."
       }
     }
   },

@@ -2,7 +2,7 @@
 
 Private Storage gives Studio users an access-controlled file library where files can be uploaded once and reused by authorized workflows.
 
-Storage is an opt-in preview (`STUDIO_ENABLE_STORAGE=0` by default). Set `STUDIO_ENABLE_STORAGE=1` on both the API and worker processes to enable it outside demo mode. See [Configuration](../reference/configuration.md#storage-preview).
+Storage is enabled by default (`STUDIO_ENABLE_STORAGE=1`). Set `STUDIO_ENABLE_STORAGE=0` on both the API and worker processes to disable it. In public demo mode (`STUDIO_DEMO_MODE=true`), sample Storage collections remain read-only while workflow file reads are disabled. See [Configuration](../reference/configuration.md#storage-preview).
 
 ## Collections, upload, and preview {#library}
 
@@ -42,7 +42,7 @@ During execution, the server re-checks the current actor's collection access, th
 | API / webhook triggers (`api`) | No | Fails explicitly (`STORAGE_TRIGGER_UNAVAILABLE`). |
 | Scheduled runs (`schedule`) | No | Fails explicitly (`STORAGE_TRIGGER_UNAVAILABLE`). |
 | Studio Chat, public chat `/c/{slug}`, channel triggers (`chat`) | No | Fails explicitly (`STORAGE_TRIGGER_UNAVAILABLE`). |
-| Demo mode (`STUDIO_DEMO_MODE=true`) | No | Storage UI, API, and runtime reads are disabled (`STORAGE_DISABLED`). |
+| Demo mode (`STUDIO_DEMO_MODE=true`) | No | Sample Storage collections can be browsed, previewed, and downloaded read-only, while workflow runtime reads fail (`STORAGE_TRIGGER_UNAVAILABLE`, or `STORAGE_DISABLED` if `STUDIO_ENABLE_STORAGE=0`). |
 | Unsaved ad-hoc workflow runs | No | Refused (`STORAGE_GRANT_DENIED`). |
 | Code sandboxes (Python / TypeScript Tool nodes) | No | Code nodes receive no Storage credentials, network access, or filesystem mounts. |
 | Python and TypeScript workflow exports | No | Export refuses workflows referencing Storage files (`STORAGE_EXPORT_UNAVAILABLE`). |

@@ -1,8 +1,9 @@
 # Private Storage API
 
-The Storage preview is enabled with `STUDIO_ENABLE_STORAGE=1`. Studio discovers availability from
-`storage_enabled` in `GET /api/health`. Storage is disabled in demo mode. The API uses the same
-Studio session or bearer authentication as Datasets.
+The Storage preview is enabled by default (`STUDIO_ENABLE_STORAGE=1`; set `STUDIO_ENABLE_STORAGE=0`
+to turn it off). In demo mode (`STUDIO_DEMO_MODE=true`), Storage stays read-only with the seeded
+sample collection. Studio discovers availability from `storage_enabled` in `GET /api/health`. The
+API uses the same Studio session or bearer authentication as Datasets.
 
 ## Collections and files
 
@@ -52,7 +53,7 @@ sandboxes, and Python/TypeScript exports do not read Storage files.
 ### Supported execution scope and bounds
 
 - **Supported runs**: Interactive Studio runs (`ui`) and workflow test runs (`test`), including subgraphs running under the child workflow's own collection grant.
-- **Excluded triggers and runtimes**: Public/webhook API triggers (`api`), scheduled runs (`schedule`), Studio/public/channel chat runs (`chat`), demo mode (`STUDIO_DEMO_MODE=true`), unsaved ad-hoc workflow runs, Code sandboxes, and generated Python/TypeScript exports. Unsupported triggers fail explicitly with `STORAGE_TRIGGER_UNAVAILABLE` (demo mode returns `STORAGE_DISABLED`, unsaved workflows return `STORAGE_GRANT_DENIED`, and workflow export returns `STORAGE_EXPORT_UNAVAILABLE`).
+- **Excluded triggers and runtimes**: Public/webhook API triggers (`api`), scheduled runs (`schedule`), Studio/public/channel chat runs (`chat`), demo mode (`STUDIO_DEMO_MODE=true`), unsaved ad-hoc workflow runs, Code sandboxes, and generated Python/TypeScript exports. Unsupported triggers and demo mode workflow reads fail explicitly with `STORAGE_TRIGGER_UNAVAILABLE` (or `STORAGE_DISABLED` when Storage is disabled with `STUDIO_ENABLE_STORAGE=0`; unsaved workflows return `STORAGE_GRANT_DENIED`, and workflow export returns `STORAGE_EXPORT_UNAVAILABLE`).
 - **Default bounds**: 10 MiB per uploaded file (`STUDIO_STORAGE_MAX_FILE_MB`), 512 MiB and 1,000 files per collection (`STUDIO_STORAGE_MAX_COLLECTION_MB`, `STUDIO_STORAGE_MAX_COLLECTION_FILES`), and 64 KiB of UTF-8 `.txt`/`.csv` content per LLM call (`STUDIO_STORAGE_READ_MAX_KB`). Pending uploads and unswept deletions count toward collection quota to bound stored bytes. A worker retries file cleanup and removes library-owned orphaned files after the grace period.
 
 ### Backends, backup, and restore

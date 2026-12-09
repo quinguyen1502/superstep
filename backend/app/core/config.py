@@ -107,7 +107,7 @@ def attachment_fs_path() -> str:
     """The folder of the `fs` attachment backend; on the data volume by default."""
     return (os.environ.get("STUDIO_ATTACHMENT_FS_PATH") or "/data/attachments").strip()
 def storage_enabled() -> bool:
-    return os.environ.get("STUDIO_ENABLE_STORAGE") == "1" and not demo_mode()
+    return (os.environ.get("STUDIO_ENABLE_STORAGE") or "1").strip().lower() not in ("0", "false", "no", "off")
 
 
 def storage_backend() -> str:

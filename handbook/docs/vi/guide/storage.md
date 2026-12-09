@@ -2,7 +2,7 @@
 
 Kho lưu trữ riêng tư (Storage) cung cấp thư viện tệp có kiểm soát truy cập trong Studio, cho phép bạn tải tệp lên một lần và dùng lại trong các workflow được cấp quyền.
 
-Storage hiện là tính năng xem trước cần bật tường minh (`STUDIO_ENABLE_STORAGE=0` theo mặc định). Hãy đặt `STUDIO_ENABLE_STORAGE=1` trên cả tiến trình API và worker để bật ngoài chế độ demo. Xem [Cấu hình](../reference/configuration.md#storage-preview).
+Kho lưu trữ (Storage) được bật mặc định (`STUDIO_ENABLE_STORAGE=1`). Để tắt, hãy đặt `STUDIO_ENABLE_STORAGE=0` trên cả tiến trình API và worker. Ở chế độ demo công khai (`STUDIO_DEMO_MODE=true`), các bộ sưu tập mẫu chỉ mở ở chế độ đọc và thao tác đọc tệp từ workflow bị tắt. Xem [Cấu hình](../reference/configuration.md#storage-preview).
 
 ## Bộ sưu tập, tải lên và xem trước {#library}
 
@@ -42,7 +42,7 @@ Khi chạy, máy chủ kiểm tra lại quyền truy cập bộ sưu tập của
 | Trigger API / webhook (`api`) | Không | Báo lỗi tường minh (`STORAGE_TRIGGER_UNAVAILABLE`). |
 | Lịch chạy tự động (`schedule`) | Không | Báo lỗi tường minh (`STORAGE_TRIGGER_UNAVAILABLE`). |
 | Studio Chat, trang chat công khai `/c/{slug}`, trigger chat (`chat`) | Không | Báo lỗi tường minh (`STORAGE_TRIGGER_UNAVAILABLE`). |
-| Chế độ demo (`STUDIO_DEMO_MODE=true`) | Không | Giao diện, API và thao tác đọc Storage lúc chạy đều bị tắt (`STORAGE_DISABLED`). |
+| Chế độ demo (`STUDIO_DEMO_MODE=true`) | Không | Có thể duyệt, xem trước và tải xuống các tệp Storage mẫu ở chế độ chỉ đọc, còn việc đọc Storage khi chạy workflow vẫn bị tắt (`STORAGE_TRIGGER_UNAVAILABLE`, hoặc `STORAGE_DISABLED` nếu đặt `STUDIO_ENABLE_STORAGE=0`). |
 | Chạy thử workflow chưa lưu | Không | Bị từ chối (`STORAGE_GRANT_DENIED`). |
 | Sandbox node Code (Python / TypeScript) | Không | Node Code không có credential Storage, không truy cập mạng và không mount thư mục Storage. |
 | Xuất workflow sang Python và TypeScript | Không | Từ chối xuất nếu workflow có cấu hình đọc tệp Storage (`STORAGE_EXPORT_UNAVAILABLE`). |

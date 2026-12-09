@@ -19,6 +19,7 @@ from .templates import TemplateRepository
 from .auth_security import AuthSecurityRepository
 from .personal_access_tokens import PersonalAccessTokenRepository
 from .cli_devices import CliDeviceRepository
+from .oauth import OAuthRepository
 from .schedules import ScheduleRepository
 from .chat_triggers import ChatTriggerRepository
 from .chat_messages import ChatMessageRepository
@@ -29,4 +30,4 @@ from .agent_threads import AgentThreadRepository
 from .usage import UsageRepository
 from .run_usage import RunUsageRepository
 
-__all__ = ["AgentThreadRepository", "UserRepository", "WorkflowRepository", "RunRepository", "CredentialRepository", "WorkflowTokenRepository", "WorkflowVersionRepository", "NotificationRepository", "WebhookDeliveryRepository", "NodeResultRepository", "StaleLease", "ApprovalRepository", "KnowledgeRepository", "McpServerRepository", "WorkflowShareRepository", "TeamRepository", "AuditRepository", "SettingsRepository", "UserDataRepository", "TemplateRepository", "AuthSecurityRepository", "PersonalAccessTokenRepository", "CliDeviceRepository", "ScheduleRepository", "ChatTriggerRepository", "ChatMessageRepository", "ChatSessionRepository", "ChatAttachmentRepository", "WorkflowTestRepository", "UsageRepository", "RunUsageRepository"]
+__all__ = ["AgentThreadRepository", "UserRepository", "WorkflowRepository", "RunRepository", "CredentialRepository", "WorkflowTokenRepository", "WorkflowVersionRepository", "NotificationRepository", "WebhookDeliveryRepository", "NodeResultRepository", "StaleLease", "ApprovalRepository", "KnowledgeRepository", "McpServerRepository", "WorkflowShareRepository", "TeamRepository", "AuditRepository", "SettingsRepository", "UserDataRepository", "TemplateRepository", "AuthSecurityRepository", "PersonalAccessTokenRepository", "CliDeviceRepository", "OAuthRepository", "ScheduleRepository", "ChatTriggerRepository", "ChatMessageRepository", "ChatSessionRepository", "ChatAttachmentRepository", "WorkflowTestRepository", "UsageRepository", "RunUsageRepository"]

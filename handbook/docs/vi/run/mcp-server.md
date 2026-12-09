@@ -73,3 +73,36 @@ chưa bật trả về `403 MCP_SERVER_DISABLED`.
 
 Trong bản demo công khai, tài khoản khách không tạo được token hay đổi cài
 đặt, nên không cung cấp được workflow.
+
+---
+
+# Studio Authoring MCP (`/mcp/studio`)
+
+Superstep còn cung cấp một MCP endpoint ở cấp Studio tại `https://<studio của bạn>/mcp/studio`
+để các trợ lý AI (Claude Code, Cursor, Gemini CLI, Codex, ChatGPT và Claude Web) có thể trực tiếp
+tạo workflow, dùng mẫu có sẵn, tạo dataset, cấp quyền workflow không mang tính huỷ hoại và chạy
+bộ kiểm tra workflow.
+
+## Tuỳ chọn xác thực
+
+- **Personal Access Token (`pat_...`)**: Phù hợp cho các công cụ cục bộ (Claude Code, Cursor,
+  Gemini CLI, Codex). Tạo token trong **Cài đặt → Token truy cập** và sao chép cấu hình mẫu cho
+  client tương ứng, hoặc dùng cầu nối stdio:
+
+  ```bash
+  superstep mcp --studio --url https://superstep.example.com
+  ```
+
+- **OAuth 2.1 + PKCE (`oat_...`)**: Phù hợp cho kết nối từ xa trên ChatGPT và Claude Web.
+  Superstep hỗ trợ Protected Resource Metadata (`/.well-known/oauth-protected-resource/mcp/studio`),
+  Authorization Server Metadata (`/.well-known/oauth-authorization-server`), Dynamic Client
+  Registration (`/api/oauth/register`), PKCE `S256` và xoay vòng refresh token. Bạn có thể xem
+  hoặc thu hồi ứng dụng bất cứ lúc nào tại **Cài đặt → Token truy cập → Ứng dụng AI đã kết nối**.
+
+## Cam kết không xoá dữ liệu
+
+Studio Authoring MCP chỉ mở 18 công cụ tra cứu, tạo lập, kiểm tra, dataset và chạy test, hoàn toàn
+không có công cụ xoá. Quyền truy cập dataset do MCP cấp luôn đặt `allow_delete=false` và bí mật
+của credential không bao giờ được trả ra. Tài khoản demo công khai bị chặn mọi công cụ ghi và duyệt
+OAuth.
+

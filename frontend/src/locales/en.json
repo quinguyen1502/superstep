@@ -1147,6 +1147,12 @@
     "CLI_DEVICE_INVALID": "This sign-in code is not valid",
     "CLI_DEVICE_EXPIRED": "This sign-in code has expired",
     "CLI_DEVICE_DENIED": "This sign-in was denied",
+    "OAUTH_CLIENT_INVALID": "Invalid OAuth client registration or identifier",
+    "OAUTH_REDIRECT_INVALID": "Invalid or unregistered OAuth redirect URI",
+    "OAUTH_REQUEST_INVALID": "Invalid OAuth authorization request",
+    "OAUTH_GRANT_INVALID": "Invalid or expired OAuth authorization code or refresh token",
+    "OAUTH_GRANT_NOT_FOUND": "Connected OAuth application not found",
+    "OAUTH_SCOPE_REQUIRED": "This OAuth token does not include the required scope ({{scope}})",
     "AUTH_TOKEN_EXPIRED": "Your session has expired",
     "AUTH_INVALID_CREDENTIALS": "Incorrect email or password",
     "AUTH_EMAIL_INVALID": "Invalid email address",
@@ -1733,6 +1739,40 @@
     "denied": "Denied. The terminal will stop waiting.",
     "warning": "Approve only a superstep login you started yourself, just now, on your own computer. Never type a code that someone sent you.",
     "codeHint": "The code superstep login shows in your terminal."
+  },
+  "oauthAuth": {
+    "title": "Authorize AI assistant",
+    "intro": "{{client}} wants to connect to your Superstep account over Studio MCP.",
+    "loading": "Checking authorization request…",
+    "redirectTo": "Redirects back to",
+    "requestedScopes": "Requested permissions",
+    "scopeRead": "Inspect workflows, templates, datasets, and non-secret resources.",
+    "scopeWrite": "Create or update workflows, datasets, rows, grants, and run tests.",
+    "safetyNote": "Studio Authoring MCP is non-destructive: AI assistants cannot delete workflows, datasets, or rows, and cannot view raw credential secrets.",
+    "approve": "Allow access",
+    "deny": "Deny",
+    "redirecting": "Redirecting back to {{client}}…",
+    "clientId": "Client ID"
+  },
+  "studioMcp": {
+    "title": "AI studio authoring (MCP)",
+    "intro": "Connect Claude, ChatGPT, Cursor, Gemini CLI, or Codex to design, validate, and test workflows and datasets in your workspace.",
+    "endpoint": "Studio MCP endpoint",
+    "copyEndpoint": "Copy endpoint URL",
+    "copySnippet": "Copy configuration",
+    "copied": "Copied",
+    "authOAuthHint": "Sign in securely with OAuth 2.1 in your browser. Nothing is shared until you approve on the consent screen.",
+    "authPatHint": "Paste your Personal Access Token in place of the token placeholder before connecting.",
+    "authPatWithCreated": "Your newly created token above is filled into this snippet automatically.",
+    "authBadgeOAuth": "OAuth 2.1",
+    "authBadgePat": "Personal token",
+    "connectedTitle": "Connected AI apps",
+    "connectedEmpty": "No OAuth AI apps connected yet.",
+    "connectedLastUsed": "Last used",
+    "revoke": "Revoke",
+    "revokeTitle": "Disconnect {{name}}?",
+    "revokeBody": "Active OAuth access and refresh tokens for this client stop working immediately.",
+    "readOnlyNote": "Public demo accounts are read-only and cannot use write authoring tools or approve OAuth connections."
   },
   "settings": {
     "title": "Settings",
@@ -2370,6 +2410,10 @@
     "subtitle": "Start from a blank canvas or a template. Credentials and knowledge bases are never included — pick your own after creating.",
     "blank": "Blank workflow",
     "blankHint": "Start and End only",
+    "searchPlaceholder": "Search templates...",
+    "clearSearch": "Clear search",
+    "clearFilters": "Clear filters",
+    "noMatches": "No templates match the current filters.",
     "import": "Import template",
     "export": "Export",
     "useNamed": "Create a workflow from {{name}}",
@@ -2380,13 +2424,31 @@
     "deleteTitle": "Delete template",
     "deleteBody": "The template \"{{name}}\" will be removed. Workflows created from it are not affected.",
     "scope": {
+      "all": "All",
       "builtin": "Built-in",
       "user": "Only me",
       "org": "Organisation"
     },
+    "category": {
+      "all": "All categories",
+      "starter": "Starter",
+      "approvals": "Approvals",
+      "agents": "Agents",
+      "data": "Data & Storage",
+      "integrations": "Integrations & Code"
+    },
+    "requires": {
+      "knowledge": "Knowledge base",
+      "dataset": "Dataset",
+      "storage": "Storage",
+      "code": "Code runtime",
+      "mcp": "MCP server",
+      "ai_review": "AI review",
+      "channel": "Approval channel"
+    },
     "saveAs": "Save as template",
     "saveAsTitle": "Save as template",
-    "saveAsDesc": "Saves the last saved version as a reusable template. Credentials, knowledge bases, MCP servers, approval channel connections and approvers, subgraph links, headers and API keys are removed.",
+    "saveAsDesc": "Saves the last saved version as a reusable template. Credentials, knowledge bases, datasets, Storage files, Code environments, MCP servers, approval channel connections and approvers, subgraph links, headers and API keys are removed.",
     "saveAsConfirm": "Save template",
     "unsavedNote": "You have unsaved changes. The template uses the last saved version — save the workflow first to include them.",
     "name": "Name",
@@ -2453,6 +2515,26 @@
       "builtin-help-desk": {
         "name": "Help desk",
         "description": "A triage agent answers order questions and hands billing or technical questions to the agent for them. In a chat, the next message stays with the agent that answered."
+      },
+      "builtin-ticket-intake": {
+        "name": "Ticket intake to Dataset",
+        "description": "Classify incoming requests, write a summary, and insert a row into a Dataset."
+      },
+      "builtin-dataset-summary": {
+        "name": "Dataset weekly summary",
+        "description": "Aggregate numbers from a Dataset by category, draft a summary, and e-mail the team."
+      },
+      "builtin-storage-qa": {
+        "name": "Document Q&A from Storage",
+        "description": "Attach a text or CSV file from your Storage library to answer a question."
+      },
+      "builtin-code-transform": {
+        "name": "Data cleaner with Code",
+        "description": "Normalise multi-line text in a Python Code node, then summarise the structured result."
+      },
+      "builtin-managed-expense-review": {
+        "name": "Expense review & sheet log",
+        "description": "Review an expense with AI suggestions, ask Slack approval, and log approved claims via Managed MCP."
       }
     }
   },

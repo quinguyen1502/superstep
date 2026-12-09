@@ -304,3 +304,44 @@ def test_mcp_sdk_client_lists_and_calls_the_tool(tmp_path, monkeypatch):
         thread.join(5)
     assert any(item[0] == "Bearer " + secret and item[1] == wid and item[2] == "tools/call" and item[3] == "run_echo" for item in seen)
     assert secret not in json.dumps([item[2:] for item in seen])
+
+
+def test_studio_flag_routes_to_studio_mcp_without_workflow_header(isolated, monkeypatch):
+    code, out, err = invoke(["mcp", "--studio", "invoices"])
+    assert code == 2 and out == "" and err.strip() != ""
+
+    monkeypatch.setenv("SUPERSTEP_TOKEN", "pat_studio-secret")
+    seen = []
+
+    def handler(request: httpx.Request):
+        if request.url.path == "/mcp/studio" and request.method == "POST":
+            body = json.loads(request.content)
+            seen.append((request.headers.get("authorization"), request.headers.get("x-superstep-workflow"), body))
+            if body["method"] == "tools/list":
+                return httpx.Response(200, json={"jsonrpc": "2.0", "id": body["id"], "result": {
+                    "tools": [{"name": "studio_get_capabilities", "description": "Caps", "inputSchema": {"type": "object", "properties": {}}}]
+                }})
+            return httpx.Response(200, json={"jsonrpc": "2.0", "id": body["id"], "result": {
+                "content": [{"type": "text", "text": '{"node_types": ["start", "end"]}'}], "isError": False}})
+        return httpx.Response(404, json={"success": False, "data": None, "error": {"code": "NOT_FOUND", "message": "no"}})
+
+    frames = "\n".join([
+        json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-03-26"}}),
+        json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}),
+        json.dumps({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "studio_get_capabilities", "arguments": {}}}),
+    ]) + "\n"
+    out_buf = io.BytesIO()
+    err_buf = io.StringIO()
+    from contextlib import redirect_stderr
+    args = type("A", (), {"workflows": [], "studio": True, "url": "http://studio.test"})()
+    with redirect_stderr(err_buf):
+        code = cmd_mcp(args, Catalog.load("en"), False, httpx.Client(transport=httpx.MockTransport(handler)), None, None,
+                       stdin=io.BytesIO(frames.encode("utf-8")), stdout=out_buf)
+    assert code == 0
+    text = out_buf.getvalue().decode("utf-8")
+    assert "pat_studio-secret" not in text and "pat_studio-secret" not in err_buf.getvalue()
+    messages = [json.loads(line) for line in text.splitlines() if line.strip()]
+    assert [m["id"] for m in messages] == [1, 2, 3]
+    assert [t["name"] for t in messages[1]["result"]["tools"]] == ["studio_get_capabilities"]
+    assert messages[2]["result"]["isError"] is False
+    assert all(item[0] == "Bearer pat_studio-secret" and item[1] is None for item in seen)
