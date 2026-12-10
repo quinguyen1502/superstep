@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   CodeBlock,
-  CodeBlockActions,
   CodeBlockContent,
   CodeBlockCopyButton,
   CodeBlockHeader,
@@ -59,20 +58,21 @@ export function StudioMcpCard({ token, readOnly }: { token?: string; readOnly?: 
         <div className="space-y-1.5">
           <div className="text-xs font-medium text-muted-foreground">{t('studioMcp.endpoint')}</div>
           <div className="flex items-center gap-2">
-            <code
-              id="studio-mcp-endpoint"
-              className="flex-1 truncate rounded-md border bg-muted px-3 py-2 font-mono text-xs text-foreground"
-            >
-              {endpoint}
-            </code>
+            <div className="flex h-8 min-w-0 flex-1 items-center rounded-md border bg-muted px-3">
+              <code
+                id="studio-mcp-endpoint"
+                className="truncate font-mono text-xs text-foreground"
+              >
+                {endpoint}
+              </code>
+            </div>
             <Button
               type="button"
               variant="outline"
-              size="sm"
               id="studio-mcp-copy-url"
               onClick={copyEndpoint}
             >
-              {copiedUrl ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+              {copiedUrl ? <Check /> : <Copy />}
               <span>{copiedUrl ? t('studioMcp.copied') : t('studioMcp.copyEndpoint')}</span>
             </Button>
           </div>
@@ -97,20 +97,21 @@ export function StudioMcpCard({ token, readOnly }: { token?: string; readOnly?: 
                   </Button>
                 ))}
               </div>
-              <CodeBlockActions className="gap-2">
-                {client.filename && (
-                  <span className="hidden font-mono text-xs text-muted-foreground sm:inline">
-                    {client.filename}
-                  </span>
-                )}
-                <CodeBlockCopyButton
-                  id="studio-mcp-copy-snippet"
-                  value={snippet}
-                  title={t('studioMcp.copySnippet')}
-                />
-              </CodeBlockActions>
+              {client.filename && (
+                <span className="ml-auto hidden font-mono text-xs text-muted-foreground sm:inline">
+                  {client.filename}
+                </span>
+              )}
             </CodeBlockHeader>
-            <CodeBlockContent id="studio-mcp-snippet" wrap>{snippet}</CodeBlockContent>
+            <div className="relative">
+              <CodeBlockCopyButton
+                id="studio-mcp-copy-snippet"
+                value={snippet}
+                title={t('studioMcp.copySnippet')}
+                className="absolute top-2 right-2 z-10 bg-background/80 backdrop-blur-xs"
+              />
+              <CodeBlockContent id="studio-mcp-snippet" wrap className="group-data-[size=sm]/code-block:pr-11">{snippet}</CodeBlockContent>
+            </div>
           </CodeBlock>
           <p className="text-xs text-muted-foreground">
             {client.auth === 'oauth'

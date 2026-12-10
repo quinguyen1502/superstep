@@ -179,6 +179,7 @@
     "inputField": "Trường state kiểu string",
     "collapseCatalog": "Thu gọn thanh bên",
     "expandCatalog": "Mở rộng thanh bên",
+    "backToStorage": "Quay lại kho lưu trữ",
     "collectionActions": "Thao tác với bộ sưu tập",
     "deleteCollectionNonEmpty": "Hãy xoá toàn bộ tệp trước khi xoá bộ sưu tập này.",
     "uploadDialogDescription": "Thêm tệp vào “{{name}}”.",

@@ -41,7 +41,7 @@ export function ApprovalsPage() {
       <div><h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">{t('inbox.title')}{!!items?.length && <Badge variant="secondary" id="inbox-count">{items.length}</Badge>}</h1>
         <p className="text-sm text-muted-foreground">{t('inbox.intro')}</p></div>
       {err && <Alert variant="destructive" id="inbox-error"><AlertDescription>{err}</AlertDescription></Alert>}
-      {sent.length > 0 && <div role="status" id="inbox-sent" className="flex items-center gap-2 rounded-md border bg-muted px-3 py-2 text-sm"><CircleCheck className="size-4 shrink-0 text-success" />{t('inbox.sent')}</div>}
+      {sent.length > 0 && <div role="status" id="inbox-sent" className="flex items-start gap-2 rounded-md border bg-muted px-3 py-2 text-sm"><CircleCheck className="mt-0.5 size-4 shrink-0 text-success" />{t('inbox.sent')}</div>}
       {!items && !err && <Loader2 className="size-5 animate-spin text-muted-foreground" />}
       {items && !items.length && <div id="inbox-empty" className="flex flex-col items-center gap-2 py-14 text-center">
         <div className="rounded-full bg-muted p-3 text-muted-foreground"><Inbox className="size-5" /></div>
