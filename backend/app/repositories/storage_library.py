@@ -1,8 +1,8 @@
 """Visibility and short database transactions for the Storage library."""
 from dataclasses import dataclass
-from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy import delete, func, inspect, or_, select, update
 from sqlalchemy.exc import IntegrityError
-from ..models import StorageCollection, StorageFile, StorageWorkflowGrant, TeamMember, Workflow
+from ..models import StorageCollection, StorageFile, StorageShare, StorageWorkflowGrant, TeamMember, Workflow
 from ..models.database import Database
 
 
@@ -11,10 +11,17 @@ def visible_to(uid: str):
     return or_(StorageCollection.owner_id == uid, StorageCollection.team_id.in_(membership))
 
 
+def _has_table(session, name: str) -> bool:
+    return inspect(session.connection()).has_table(name)
+
+
 def delete_storage_collections(session, predicate) -> None:
     """Explicit cascade for SQLite. The worker later sweeps unreferenced bytes."""
     ids = select(StorageCollection.id).where(predicate)
-    session.execute(delete(StorageWorkflowGrant).where(StorageWorkflowGrant.collection_id.in_(ids)))
+    if _has_table(session, StorageShare.__tablename__):
+        session.execute(delete(StorageShare).where(StorageShare.collection_id.in_(ids)))
+    if _has_table(session, StorageWorkflowGrant.__tablename__):
+        session.execute(delete(StorageWorkflowGrant).where(StorageWorkflowGrant.collection_id.in_(ids)))
     session.execute(delete(StorageFile).where(StorageFile.collection_id.in_(ids)))
     session.execute(delete(StorageCollection).where(predicate))
 
@@ -58,7 +65,10 @@ class StorageRepository:
             has_files = select(StorageFile.id).where(StorageFile.collection_id == collection_id).exists()
             removed = session.execute(delete(StorageCollection).where(*scope, ~has_files)).rowcount
             if removed:
-                session.execute(delete(StorageWorkflowGrant).where(StorageWorkflowGrant.collection_id == collection_id))
+                if _has_table(session, StorageShare.__tablename__):
+                    session.execute(delete(StorageShare).where(StorageShare.collection_id == collection_id))
+                if _has_table(session, StorageWorkflowGrant.__tablename__):
+                    session.execute(delete(StorageWorkflowGrant).where(StorageWorkflowGrant.collection_id == collection_id))
             session.commit()
             return bool(removed)
 
@@ -167,6 +177,8 @@ class StorageRepository:
 
     def forget(self, file_id: str) -> None:
         with self.db.session() as session:
+            if _has_table(session, StorageShare.__tablename__):
+                session.execute(delete(StorageShare).where(StorageShare.file_id == file_id))
             session.execute(delete(StorageFile).where(StorageFile.id == file_id, StorageFile.status == "deleting"))
             session.commit()
 

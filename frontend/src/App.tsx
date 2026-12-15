@@ -12,6 +12,7 @@ import { ApprovalsPage } from '@/pages/Approvals'
 import { CommandPalette } from '@/components/command-palette'
 import { DemoBanner } from '@/components/demo-banner'
 import { DATASET_SHARE_PAGE, isDatasetSharePage } from '@/lib/dataset-shares'
+import { STORAGE_SHARE_PAGE, isStorageSharePage } from '@/lib/storage-shares'
 
 // The editor (React Flow, CodeMirror, dagre) and Settings load as their own chunks.
 const DatasetsPage = lazy(() => import('@/pages/Datasets').then(m => ({ default: m.DatasetsPage })))
@@ -21,10 +22,11 @@ const SettingsPage = lazy(() => import('@/pages/settings/SettingsPage').then(m =
 const PublicChatPage = lazy(() => import('@/pages/PublicChat').then(m => ({ default: m.PublicChatPage })))  // /c/{slug}, no sign-in
 
 const PublicDatasetPage = lazy(() => import('@/pages/PublicDataset').then(m => ({ default: m.PublicDatasetPage })))
+const PublicStoragePage = lazy(() => import('@/pages/PublicStorage').then(m => ({ default: m.PublicStoragePage })))
 
 function StudioChrome() {
   const { pathname } = useLocation()
-  return isDatasetSharePage(pathname) ? null : <><CommandPalette /><DemoBanner /></>
+  return isDatasetSharePage(pathname) || isStorageSharePage(pathname) ? null : <><CommandPalette /><DemoBanner /></>
 }
 
 function Protected({ children }: { children: React.ReactElement }) {
@@ -41,6 +43,7 @@ export default function App() {
     <Route path="/reset-password" element={<ResetPasswordPage />} />
     <Route path="/c/:slug" element={<PublicChatPage />} />
     <Route path={DATASET_SHARE_PAGE} element={<PublicDatasetPage />} />
+    <Route path={STORAGE_SHARE_PAGE} element={<PublicStoragePage />} />
     <Route path="/workflows" element={<Protected><WorkflowsPage /></Protected>} />
     <Route path="/datasets/:id?" element={<Protected><DatasetsPage /></Protected>} />
     <Route path="/storage/:id?" element={<Protected><StoragePage /></Protected>} />

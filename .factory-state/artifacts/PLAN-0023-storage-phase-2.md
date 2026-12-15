@@ -18,7 +18,7 @@ Deliver Storage Phase 2 in four independent, verifiable PR milestones (`1A` -> `
 | Milestone | Scope | Status |
 |---|---|---|
 | Milestone 1A (`TASK-0402`) | Grant permissions (`read`/`write`/`read_write`), `storage` canvas node (`read_file`/`write_file`/`list_files`), `storage` Agent tools, `.md`/`.json` text support | Done |
-| Milestone 1B | Public Storage share links (`storage_shares` migration, public read-only API, `/s/{token}` UI, Studio Share dialog) | Planned |
+| Milestone 1B (`TASK-0403`) | Public Storage share links (`storage_shares` migration, `/storage-view#<token>` + `/api/public/v1/storage-view` via `X-Storage-Share`, Studio Share panel & dialogs) | Done |
 | Milestone 1C | Studio MCP Storage authoring tools (`studio_list_storage_collections`, `studio_list_storage_files`, `studio_read_storage_file`, `studio_create_storage_collection`, `studio_upload_storage_text_file`, `studio_grant_storage_workflow`) | Planned |
 | Milestone 1D | Scoped `storage_api_tokens`, `/api/v1/storage/...`, Python & TypeScript `StorageClient` SDKs, EN/VI handbook & acceptance | Planned |
 

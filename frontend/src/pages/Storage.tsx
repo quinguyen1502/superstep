@@ -24,7 +24,8 @@ export function StorageLibraryPage() {
   const { id } = useParams()
   const [searchParams, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
-  const requestedTab = searchParams.get('tab') === 'access' ? 'access' : 'files'
+  const rawTab = searchParams.get('tab')
+  const requestedTab = rawTab === 'access' ? 'access' : rawTab === 'shares' ? 'shares' : 'files'
   const grantWorkflow = searchParams.get('workflow') ?? undefined
   const mobile = useIsMobile()
   const mobileDetail = mobile && Boolean(id)
@@ -185,8 +186,9 @@ export function StorageLibraryPage() {
           tab={requestedTab} grantWorkflow={grantWorkflow}
           onTabChange={next => {
             const params = new URLSearchParams(searchParams)
-            if (next === 'access') params.set('tab', 'access')
+            if (next === 'access' || next === 'shares') params.set('tab', next)
             else { params.delete('tab'); params.delete('workflow') }
+            if (next !== 'access') params.delete('workflow')
             setSearchParams(params, { replace: true })
           }}
           onCatalogChange={refreshCatalog} />}
