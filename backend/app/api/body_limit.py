@@ -23,7 +23,7 @@ KB_MAX = 10 * MB      # services.knowledge_service.MAX_BYTES
 CALLBACK = re.compile(r"^/api/(approvals/callback|channels/events)/[^/]+(/[^/]+)?/?$")
 UPLOADS = re.compile(r"^/api/(chat/sessions/[^/]+/attachments|public/chat/[^/]+/sessions/[^/]+/attachments|import|knowledge-bases/[^/]+/documents)/?$")
 
-STORAGE_UPLOAD = re.compile(r"^/api/storage/collections/[^/]+/files/?$")
+STORAGE_UPLOAD = re.compile(r"^/api(?:/v1)?/storage/collections/[^/]+/files/?$")
 
 def limit_for(path: str) -> int:
     if SHARE_MANAGEMENT.fullmatch(path): return DATASET_SHARE_MAX

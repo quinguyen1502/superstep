@@ -129,6 +129,8 @@ Set these variables on both the API and worker processes. Storage is enabled by 
 | `STUDIO_STORAGE_MAX_FILE_MB` | `10` | Maximum uploaded file size in MiB. |
 | `STUDIO_STORAGE_MAX_COLLECTION_MB` | `512` | Byte quota per collection in MiB. |
 | `STUDIO_STORAGE_MAX_COLLECTION_FILES` | `1000` | File count quota per collection. |
+| `STUDIO_PUBLIC_STORAGE_RATE_IP` | `120` | Public read-only Storage share requests per client IP per minute. |
+| `STUDIO_PUBLIC_STORAGE_RATE_LINK` | `300` | Public read-only Storage share requests per share link per minute. |
 | `STUDIO_STORAGE_S3_BUCKET`, `STUDIO_STORAGE_S3_PREFIX` | empty | Private S3 bucket and optional prefix (`storage-library/` is appended). |
 | `STUDIO_STORAGE_S3_ENDPOINT`, `STUDIO_STORAGE_S3_REGION`, `STUDIO_STORAGE_S3_PATH_STYLE` | empty | S3-compatible endpoint, region, and path-style toggle. |
 | `STUDIO_STORAGE_S3_ACCESS_KEY_ID`, `STUDIO_STORAGE_S3_SECRET_ACCESS_KEY` | empty | Explicit S3 credentials or default AWS credential chain. |

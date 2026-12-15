@@ -321,9 +321,10 @@ test('grants read_write access, runs a Storage write_file node, and lists the cr
   })
 
   await page.goto(`/storage/${cid}?tab=access&workflow=${wid}`)
-  await pick(page, page.getByRole('combobox', { name: 'Permission' }), 'Read & write')
-  await page.getByRole('button', { name: 'Grant read & write access' }).click()
-  await expect(page.locator('.rounded-md').filter({ hasText: 'Read & write' })).toBeVisible()
+  const grantSection = page.getByRole('region', { name: 'Workflow grants' })
+  await pick(page, grantSection.getByRole('combobox', { name: 'Permission' }), 'Read & write')
+  await grantSection.getByRole('button', { name: 'Grant read & write access' }).click()
+  await expect(grantSection.locator('.rounded-md').filter({ hasText: 'Read & write' })).toBeVisible()
 
   await page.goto(`/workflows/${wid}`)
   await page.locator('.react-flow__node[data-id="st"]').click()

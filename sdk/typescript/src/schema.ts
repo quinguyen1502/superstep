@@ -297,6 +297,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/storage/collections/{collection_id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List files
+         * @description List or search ready files inside the token's Storage collection.
+         */
+        get: operations["listStorageFiles"];
+        put?: never;
+        /**
+         * Upload a file
+         * @description Upload a raw binary or text file into the token's Storage collection.
+         */
+        post: operations["uploadStorageFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/storage/collections/{collection_id}/files/{file_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get file metadata
+         * @description Return metadata for a single ready file inside the token's Storage collection.
+         */
+        get: operations["getStorageFile"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a file
+         * @description Delete a ready file when the Storage API token enables `allow_delete`.
+         */
+        delete: operations["deleteStorageFile"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/storage/collections/{collection_id}/files/{file_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a file
+         * @description Stream raw bytes of a ready file with safe attachment headers.
+         */
+        get: operations["downloadStorageFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/datasets/{dataset_id}/connected": {
         parameters: {
             query?: never;
@@ -1473,6 +1541,113 @@ export interface components {
              * @description Public http(s) URL that receives a signed POST when the run ends.
              */
             callback_url?: string | null;
+        };
+        /**
+         * StoragePublicDeleted
+         * @description Confirmation returned after deleting a file with an authorized token.
+         */
+        StoragePublicDeleted: {
+            /**
+             * Ok
+             * @default true
+             * @example true
+             */
+            ok: boolean;
+            /**
+             * Id
+             * @example f1a2b3c4d5e6
+             */
+            id: string;
+        };
+        /**
+         * StoragePublicDeletedEnvelope
+         * @description Success envelope carrying file deletion confirmation.
+         */
+        StoragePublicDeletedEnvelope: {
+            /**
+             * Success
+             * @default true
+             * @example true
+             */
+            success: boolean;
+            data: components["schemas"]["StoragePublicDeleted"];
+            /** Error */
+            error?: null;
+        };
+        /**
+         * StoragePublicFile
+         * @description Metadata of a ready file stored inside a Storage collection.
+         */
+        StoragePublicFile: {
+            /**
+             * Id
+             * @example f1a2b3c4d5e6
+             */
+            id: string;
+            /**
+             * Name
+             * @example notes.txt
+             */
+            name: string;
+            /**
+             * Content Type
+             * @example text/plain
+             */
+            content_type: string;
+            /**
+             * Size
+             * @example 1024
+             */
+            size: number;
+            /**
+             * Created
+             * @description Unix time (seconds).
+             * @example 1761292800
+             */
+            created: number;
+        };
+        /**
+         * StoragePublicFileEnvelope
+         * @description Success envelope carrying a single Storage file record.
+         */
+        StoragePublicFileEnvelope: {
+            /**
+             * Success
+             * @default true
+             * @example true
+             */
+            success: boolean;
+            data: components["schemas"]["StoragePublicFile"];
+            /** Error */
+            error?: null;
+        };
+        /**
+         * StoragePublicFileList
+         * @description Paginated listing of ready files inside a Storage collection.
+         */
+        StoragePublicFileList: {
+            /** Items */
+            items: components["schemas"]["StoragePublicFile"][];
+            /**
+             * Next Offset
+             * @example 50
+             */
+            next_offset?: number | null;
+        };
+        /**
+         * StoragePublicFileListEnvelope
+         * @description Success envelope carrying a page of Storage file records.
+         */
+        StoragePublicFileListEnvelope: {
+            /**
+             * Success
+             * @default true
+             * @example true
+             */
+            success: boolean;
+            data: components["schemas"]["StoragePublicFileList"];
+            /** Error */
+            error?: null;
         };
         /** DatasetAggregateQuery */
         DatasetAggregateQuery: {
@@ -3038,6 +3213,348 @@ export interface operations {
             };
             /** @description RATE_LIMITED */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    listStorageFiles: {
+        parameters: {
+            query?: {
+                q?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                /** @description ID of the Storage collection for which the token was issued. */
+                collection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated page of ready files inside the Storage collection. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoragePublicFileListEnvelope"];
+                };
+            };
+            /** @description AUTH_REQUIRED, AUTH_TOKEN_INVALID */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STORAGE_TOKEN_SCOPE */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STORAGE_DISABLED */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    uploadStorageFile: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Percent-encoded UTF-8 filename basename. */
+                "x-file-name": string;
+                /** @description Optional idempotency key for safe retries. */
+                "idempotency-key"?: string | null;
+            };
+            path: {
+                /** @description ID of the Storage collection for which the token was issued. */
+                collection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Metadata of the uploaded file. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoragePublicFileEnvelope"];
+                };
+            };
+            /** @description STORAGE_NAME_INVALID, STORAGE_UPLOAD_KEY_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description AUTH_REQUIRED, AUTH_TOKEN_INVALID */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STORAGE_TOKEN_SCOPE */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STORAGE_DISABLED */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STORAGE_UPLOAD_KEY_CONFLICT, STORAGE_UPLOAD_PENDING, STORAGE_QUOTA_EXCEEDED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description PAYLOAD_TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getStorageFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID of the Storage collection for which the token was issued. */
+                collection_id: string;
+                /** @description ID of the ready file inside the Storage collection. */
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Metadata for the requested Storage file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoragePublicFileEnvelope"];
+                };
+            };
+            /** @description AUTH_REQUIRED, AUTH_TOKEN_INVALID */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STORAGE_TOKEN_SCOPE */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STORAGE_FILE_NOT_FOUND, STORAGE_DISABLED */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    deleteStorageFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID of the Storage collection for which the token was issued. */
+                collection_id: string;
+                /** @description ID of the ready file inside the Storage collection. */
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Confirmation that the file was deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoragePublicDeletedEnvelope"];
+                };
+            };
+            /** @description AUTH_REQUIRED, AUTH_TOKEN_INVALID */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STORAGE_TOKEN_SCOPE */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STORAGE_FILE_NOT_FOUND, STORAGE_DISABLED */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    downloadStorageFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID of the Storage collection for which the token was issued. */
+                collection_id: string;
+                /** @description ID of the ready file inside the Storage collection. */
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Raw file bytes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description AUTH_REQUIRED, AUTH_TOKEN_INVALID */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STORAGE_TOKEN_SCOPE */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STORAGE_FILE_NOT_FOUND, STORAGE_DISABLED */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

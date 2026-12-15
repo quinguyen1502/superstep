@@ -11,9 +11,10 @@ from ..schemas.dataset_public import DatasetConnectedRequest
 from .routes.datasets import execute_connected, router as datasets_router
 from .routes.hooks import PUBLIC_TAG, router as hooks_router
 from .routes.public_chat import CHAT_TAG, v1_router
+from .routes.storage_tokens import STORAGE_TAG, v1_router as storage_v1_router
 
-TITLE, VERSION = "Superstep public API", "1.2.0"
-DESCRIPTION = """Start workflow runs from other services, manage that workflow's schedules, talk to a published chat, and work with Dataset rows.
+TITLE, VERSION = "Superstep public API", "1.3.0"
+DESCRIPTION = """Start workflow runs from other services, manage that workflow's schedules, talk to a published chat, work with Dataset rows, and manage Storage files.
 
 Authenticate with a **workflow token** (`wft_…`) in `X-Workflow-Token` or `Authorization: Bearer`. The workflow owner
 creates tokens in the editor under **⋯ → API**; each token acts on one workflow only. A schedule it creates runs as
@@ -29,8 +30,12 @@ not know: v1 only grows.
 
 **Dataset Connected v1** (`/api/datasets/{dataset_id}/connected`): run row operations with a scoped Dataset token
 (`dsat_…`) issued under **Datasets → Access → Dataset API tokens**.
+
+**Storage API v1** (`/api/v1/storage/collections/{collection_id}/files`): list, upload, download, and delete files with a
+scoped Storage token (`sttok_…`) issued under **Storage → Workflow access → Storage API tokens**.
 """
 CHAT_DESCRIPTION = "Chat API v1: a published chat page, its chats, files and ratings (anonymous visitor, studio sign-in or a third-party HS256 user token)."
+STORAGE_DESCRIPTION = "Storage API v1: scoped file listing, upload, download, and deletion for one Storage collection."
 
 
 DATASET_TAG = "Datasets"
@@ -105,10 +110,11 @@ def _dataset_operation(spec: dict, path: str) -> None:
 def public_openapi() -> dict:
     dataset_route = next(route for route in datasets_router.routes if route.endpoint is execute_connected)
     spec = get_openapi(title=TITLE, version=VERSION, description=DESCRIPTION,
-                       routes=[*hooks_router.routes, *v1_router.routes, dataset_route],
+                       routes=[*hooks_router.routes, *v1_router.routes, *storage_v1_router.routes, dataset_route],
                        tags=[{"name": PUBLIC_TAG, "description": "Workflow-trigger API for external callers (workflow token): runs and schedules."},
                              {"name": CHAT_TAG, "description": CHAT_DESCRIPTION},
-                             {"name": DATASET_TAG, "description": DATASET_DESCRIPTION}])
+                             {"name": DATASET_TAG, "description": DATASET_DESCRIPTION},
+                             {"name": STORAGE_TAG, "description": STORAGE_DESCRIPTION}])
     schemes = spec["components"].setdefault("securitySchemes", {})
     schemes["ChatUserToken"] = {"type": "http", "scheme": "bearer", "bearerFormat": "JWT",
         "description": "HS256 user token signed server-side with a chat app key. aud=superstep-chat:<slug>; lifetime at most 1 hour. Never send the app secret to a client."}

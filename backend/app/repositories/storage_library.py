@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 from sqlalchemy import delete, func, inspect, or_, select, update
 from sqlalchemy.exc import IntegrityError
-from ..models import StorageCollection, StorageFile, StorageShare, StorageWorkflowGrant, TeamMember, Workflow
+from ..models import StorageApiToken, StorageCollection, StorageFile, StorageShare, StorageWorkflowGrant, TeamMember, Workflow
 from ..models.database import Database
 
 
@@ -18,6 +18,8 @@ def _has_table(session, name: str) -> bool:
 def delete_storage_collections(session, predicate) -> None:
     """Explicit cascade for SQLite. The worker later sweeps unreferenced bytes."""
     ids = select(StorageCollection.id).where(predicate)
+    if _has_table(session, StorageApiToken.__tablename__):
+        session.execute(delete(StorageApiToken).where(StorageApiToken.collection_id.in_(ids)))
     if _has_table(session, StorageShare.__tablename__):
         session.execute(delete(StorageShare).where(StorageShare.collection_id.in_(ids)))
     if _has_table(session, StorageWorkflowGrant.__tablename__):
@@ -65,6 +67,8 @@ class StorageRepository:
             has_files = select(StorageFile.id).where(StorageFile.collection_id == collection_id).exists()
             removed = session.execute(delete(StorageCollection).where(*scope, ~has_files)).rowcount
             if removed:
+                if _has_table(session, StorageApiToken.__tablename__):
+                    session.execute(delete(StorageApiToken).where(StorageApiToken.collection_id == collection_id))
                 if _has_table(session, StorageShare.__tablename__):
                     session.execute(delete(StorageShare).where(StorageShare.collection_id == collection_id))
                 if _has_table(session, StorageWorkflowGrant.__tablename__):

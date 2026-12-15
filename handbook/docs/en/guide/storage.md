@@ -16,21 +16,61 @@ Open **Storage** from the Studio navigation to browse personal and team collecti
 - **Bounded read-only preview**: Open any file to preview UTF-8 CSV/TSV tables (table and raw views), formatted JSON, plain text, images, PDFs, audio, or video in the browser. Oversized or binary files fall back to **Download**.
 - **Delete confirmation**: Removing a file or an empty collection requires typing its exact name. Collections containing files cannot be deleted until all files are removed.
 
-## Reading files in workflows {#workflows}
+- **Workflow grants (`read`, `write`, `read_write`)**: Grant workflows read-only, write-only, or read-write access to personal collections (same owner) or team collections (owner is a team member and workflow is shared with that team). Writing requires a manager grant (`resources.manage`).
 
-Workflows cannot read Storage collections implicitly. An authorized collection manager must first grant read access on the **Workflow access** tab of the collection:
+## Reading and writing files in workflows {#workflows}
 
-- **Personal collection**: Can be granted only to workflows owned by the same user.
-- **Team collection**: Can be granted only to workflows owned by a current team member and shared with that team.
+Workflows cannot access Storage collections implicitly. An authorized collection manager must first grant access on the **Workflow access** tab of the collection (`read`, `write`, or `read_write`). Three workflow integration modes are supported:
 
-In an **LLM** node's **Settings** tab, enable **Read Storage file**, select the collection, and choose one of two sources:
+- **LLM node (Settings → Read Storage file)**: Pick a static file or bind a state field (`doc_id`) to stream up to `STUDIO_STORAGE_READ_MAX_KB` KiB (default `64`) of UTF-8 `.txt`, `.csv`, `.md`, or `.json` content straight into the model prompt.
+- **Storage node (`read_file`, `write_file`, `list_files`)**: Dedicated canvas node to read a selected/state-bound file, list/search collection files, or write UTF-8 `.txt`/`.csv`/`.md`/`.json` output. Writes use deterministic idempotency keys per node retry and skip mutations during `dry_run` / test previews.
+- **Agent Storage tool (`list_files`, `read_file`, `write_file`)**: Grant an Agent controlled operations inside one collection under its workflow grant.
 
-- **Selected file**: Pick a ready file statically from the collection.
-- **File ID from state field**: Bind a string state field (such as `doc_id`) that supplies the file ID at runtime.
+During execution, the server re-checks the actor's collection access, workflow grant permission (`read`, `write`, or `read_write`), `resources.manage` on writes, and team/owner scope alignment. File contents and written payloads are never saved into run state, checkpoints, or traces, and workflows using Storage fail fast on public triggers or code exports (`STORAGE_EXPORT_UNAVAILABLE`).
 
-![LLM node configured to read a Storage file with a completed run trace](../images/storage-workflow.png)
+## Public Share Links {#public-shares}
 
-During execution, the server re-checks the current actor's collection access, the workflow's collection grant, and scope alignment before streaming up to `STUDIO_STORAGE_READ_MAX_KB` KiB (default `64`) of UTF-8 `.txt` or `.csv` content straight into the model call. File contents remain transient to the model call boundary and are never saved into run state, trace events, or checkpoints. If a saved collection or file is deleted or its grant is revoked, the Settings panel hides inaccessible metadata and prompts the editor to pick another file or restore access.
+Collection managers can open **Share links** (or click the share icon on any file row) to issue a read-only public link for an entire collection or a single file, with optional expiration (`24 hours`, `7 days`, `30 days`, `90 days`, or never expires).
+
+- **Token hygiene**: Share secrets (`stsh_…`) are kept only in the URL fragment (`/storage-view#<token>`) and sent to `/api/public/v1/storage-view` via the `X-Storage-Share` header so tokens never appear in server access logs or `Referer` headers. Only a SHA-256 hash is stored in `storage_shares`.
+- **Controls**: Rotate a link to invalidate its previous URL immediately, or revoke it via name confirmation (`ConfirmDeleteDialog`). Public downloads enforce `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: sandbox`, `Cache-Control: no-store`, and configurable IP/link rate limits (`STUDIO_PUBLIC_STORAGE_RATE_IP`, `STUDIO_PUBLIC_STORAGE_RATE_LINK`).
+
+## Studio MCP authoring tools {#studio-mcp}
+
+The Studio Authoring MCP server (`/mcp/studio`, `studio:read` and `studio:write`) exposes six non-destructive Storage tools for AI assistants:
+
+- `studio_list_storage_collections`, `studio_list_storage_files`, `studio_read_storage_file` (`studio:read`)
+- `studio_create_storage_collection`, `studio_upload_storage_text_file`, `studio_grant_storage_workflow` (`studio:write`)
+
+## Storage API v1 and SDKs {#api-and-sdks}
+
+External services can access one collection over the public REST API (`/api/v1/storage/collections/{collection_id}/files`) using a scoped Bearer token (`sttok_…`) created under **Workflow access → Storage API tokens** with `read`, `write`, or `read_write` scope and an optional **Allow file deletion** toggle.
+
+=== "Python SDK"
+
+    ```python
+    from superstep import StorageClient
+
+    with StorageClient(base_url="https://studio.example.com", collection_id="<collection_id>", token="sttok_...") as storage:
+        uploaded = storage.upload_file("notes.md", "# Summary\nReady\n", content_type="text/markdown")
+        files = storage.list_files(q="notes")
+        data = storage.download_file(uploaded["id"])
+    ```
+
+=== "TypeScript SDK"
+
+    ```ts
+    import { StorageClient } from '@superstep/sdk'
+
+    const storage = new StorageClient({
+      baseUrl: 'https://studio.example.com',
+      collectionId: '<collection_id>',
+      token: 'sttok_...',
+    })
+    const uploaded = await storage.uploadFile('notes.md', '# Summary\nReady\n', { contentType: 'text/markdown' })
+    const files = await storage.listFiles({ q: 'notes' })
+    const bytes = await storage.downloadFile(uploaded.id)
+    ```
 
 ### Supported execution scope {#execution-scope}
 
@@ -61,11 +101,13 @@ Chat attachments (`STUDIO_ATTACHMENT_STORAGE`) retain their own database table, 
 | Max upload file size | `STUDIO_STORAGE_MAX_FILE_MB` | `10` MiB |
 | Collection byte quota | `STUDIO_STORAGE_MAX_COLLECTION_MB` | `512` MiB |
 | Collection file count quota | `STUDIO_STORAGE_MAX_COLLECTION_FILES` | `1,000` files |
-| Workflow LLM read budget | `STUDIO_STORAGE_READ_MAX_KB` | `64` KiB (UTF-8 `.txt`, `.csv`) |
+| Workflow LLM read budget | `STUDIO_STORAGE_READ_MAX_KB` | `64` KiB (UTF-8 `.txt`, `.csv`, `.md`, `.json`) |
+| Public Share IP rate limit | `STUDIO_PUBLIC_STORAGE_RATE_IP` | `120` requests / min |
+| Public Share link rate limit | `STUDIO_PUBLIC_STORAGE_RATE_LINK` | `300` requests / min |
 
 ## Backup, restore, upgrade, and disablement {#backup-and-recovery}
 
-Because file bytes live outside the relational database, **a database backup alone is not enough to recover Private Storage**. Always back up the database metadata (`storage_collections`, `storage_files`, `storage_workflow_grants`) together with the Storage bytes at a matching point in time.
+Because file bytes live outside the relational database, **a database backup alone is not enough to recover Private Storage**. Always back up the database metadata (`storage_collections`, `storage_files`, `storage_workflow_grants`, `storage_shares`, `storage_api_tokens`) together with the Storage bytes at a matching point in time.
 
 ### Filesystem (`fs`) backup and restore
 
