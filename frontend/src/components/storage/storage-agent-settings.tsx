@@ -47,7 +47,8 @@ export function StorageAgentSettings({
       onSelect={nextId => onChange({ collection_id: nextId })}
       onLoadMore={() => void catalog.loadMore()} />
     {collectionId && !collectionUnavailable && <StorageGrantNotice
-      collectionId={collectionId} wid={wid} required={required} status={grant.status} error={grant.error} />}
+      collectionId={collectionId} wid={wid} required={required} status={grant.status} error={grant.error}
+      disabled={disabled} onGranted={grant.refresh} />}
     <fieldset className="space-y-2">
       <legend className="mb-2 text-xs font-medium text-muted-foreground">{t('storage.agent.operations')}</legend>
       {storageAgentOperations.map(operation => <Label key={operation} className="gap-1.5 text-xs font-normal">

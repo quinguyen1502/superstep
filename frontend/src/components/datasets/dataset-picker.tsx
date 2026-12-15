@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { api } from '@/lib/api'
 import { useMe } from "@/lib/rbac"
-import { canManageDataset, datasetUrl, type DatasetNodePermission, type DatasetPage, type DatasetSummary } from '@/lib/datasets'
+import { canManageDataset, datasetUrl, mergeDatasetGrant, type DatasetNodePermission, type DatasetPage, type DatasetSummary } from '@/lib/datasets'
 import type { BindingLookup } from './use-dataset-node-binding'
 
 export function DatasetPicker({ id, value, binding, disabled, onChange }: {
@@ -49,14 +49,38 @@ export function DatasetPicker({ id, value, binding, disabled, onChange }: {
   </div>
 }
 
-export function DatasetBindingNotice({ value, binding, permission }: {
-  value?: string; binding: BindingLookup | null; permission: DatasetNodePermission | 'read_write'
+export function DatasetBindingNotice({ value, binding, permission, disabled }: {
+  value?: string; binding: BindingLookup | null; permission: DatasetNodePermission | 'read_write'; disabled?: boolean
 }) {
   const { t } = useTranslation()
   const me = useMe()
+  const [granting, setGranting] = useState(false)
+  const [actionError, setActionError] = useState('')
+  useEffect(() => { setActionError('') }, [binding?.id, binding?.workflowId, permission])
+
   const missingGrant = binding?.permission !== undefined && (permission === 'delete'
     ? !binding.allowDelete
     : binding.permission !== 'read_write' && binding.permission !== permission)
+  const canGrant = !!(missingGrant && binding?.dataset && binding.workflowId && canManageDataset(me, binding.dataset))
+  const nextGrant = mergeDatasetGrant(binding?.permission, binding?.allowDelete, permission)
+
+  async function grantInline() {
+    if (!binding?.dataset || !binding.workflowId || granting) return
+    setGranting(true)
+    setActionError('')
+    try {
+      await api(`${datasetUrl(binding.dataset.id)}/access/grants/${encodeURIComponent(binding.workflowId)}`, {
+        method: 'PUT',
+        json: nextGrant,
+      })
+      binding.reload?.()
+    } catch (failure) {
+      setActionError(failure instanceof Error ? failure.message : t('errors.INTERNAL_ERROR'))
+    } finally {
+      setGranting(false)
+    }
+  }
+
   return <>
     {!value && <Alert variant="warning"><AlertTriangle /><AlertDescription>{t('datasetNode.rebind')}</AlertDescription></Alert>}
     {binding?.error && <Alert variant="destructive"><AlertDescription>{binding.error} {t('datasetNode.rebind')}</AlertDescription></Alert>}
@@ -64,11 +88,16 @@ export function DatasetBindingNotice({ value, binding, permission }: {
     {binding?.grantError && <Alert variant="warning"><AlertTriangle /><AlertDescription>{binding.grantError}</AlertDescription></Alert>}
     {missingGrant && <Alert variant="warning"><AlertTriangle /><AlertDescription className="space-y-2">
       <p>{t(`datasetNode.grantMissing.${permission}`)}</p>
-      {binding?.dataset && binding.workflowId && canManageDataset(me, binding.dataset) &&
+      {canGrant && binding?.dataset && binding.workflowId && <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" size="sm" disabled={disabled || granting} onClick={() => void grantInline()}>
+          {t(`datasetNode.grantNow.${permission === 'delete' ? 'delete' : nextGrant.permission}`)}
+        </Button>
         <Button variant="outline" size="sm" asChild>
           <Link to={`/datasets/${encodeURIComponent(binding.dataset.id)}?tab=access&workflow=${encodeURIComponent(binding.workflowId)}`}
             target="_blank" rel="noopener">{t('datasetNode.grantShortcut')}</Link>
-        </Button>}
+        </Button>
+      </div>}
+      {actionError && <p role="alert" className="text-xs text-destructive">{actionError}</p>}
     </AlertDescription></Alert>}
     {binding?.dataset && <Button variant="outline" size="sm" asChild>
       <Link to={`/datasets/${encodeURIComponent(binding.dataset.id)}`} target="_blank" rel="noopener"><ExternalLink />{t('datasetNode.openDataset')}</Link>

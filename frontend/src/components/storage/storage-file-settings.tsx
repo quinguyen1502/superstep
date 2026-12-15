@@ -83,7 +83,9 @@ export function StorageFileSettings({ idp, wid, data: d, fields, readOnly, stora
         onLoadMore={() => void catalog.loadMore()} />
 
       {collectionId && !collectionUnavailable && <>
-        <StorageGrantNotice collectionId={collectionId} wid={wid} required="read" status={grant.status} error={grant.error} />
+        <StorageGrantNotice
+          collectionId={collectionId} wid={wid} required="read" status={grant.status} error={grant.error}
+          disabled={readOnly} onGranted={grant.refresh} />
         <div className="grid gap-1.5">
           <Label htmlFor={`${idp}-storage-source`} className="text-xs">{t('storage.sourceMode')}</Label>
           <Select value={source} disabled={readOnly} onValueChange={value => {

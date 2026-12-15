@@ -87,7 +87,8 @@ export function StorageNodeSettings({
     </div>
 
     {collectionId && !collectionUnavailable && <StorageGrantNotice
-      collectionId={collectionId} wid={wid} required={requiredPermission} status={grant.status} error={grant.error} />}
+      collectionId={collectionId} wid={wid} required={requiredPermission} status={grant.status} error={grant.error}
+      disabled={readOnly} onGranted={grant.refresh} />}
 
     {collectionId && operation === 'read_file' && <>
       <div className="space-y-1.5">

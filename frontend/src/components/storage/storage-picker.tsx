@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { AlertTriangle, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { api } from '@/lib/api'
 import {
-  collectionGrantUrl, collectionsUrl, collectionUrl, fileSize, fileUrl, storageAccessLost, storagePermissionAllows,
+  collectionGrantUrl, collectionsUrl, collectionUrl, fileSize, fileUrl, mergeStoragePermission, storageAccessLost, storagePermissionAllows,
   type StorageCatalog, type StorageCollection, type StorageFile, type StorageGrantPermission, type StorageGrantStatus,
   type StoragePage,
 } from '@/lib/storage'
@@ -54,6 +54,13 @@ export function useStorageCollections(active: boolean) {
 export function useStorageGrantCheck(active: boolean, collectionId: string, wid?: string) {
   const [status, setStatus] = useState<StorageGrantStatus | null>(null)
   const [error, setError] = useState('')
+  const [tick, setTick] = useState(0)
+  const refresh = useCallback(() => setTick(n => n + 1), [])
+
+  useEffect(() => {
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [refresh])
 
   useEffect(() => {
     if (!active || !collectionId || !wid) {
@@ -71,9 +78,9 @@ export function useStorageGrantCheck(active: boolean, collectionId: string, wid?
       setError(failure.message)
     })
     return () => controller.abort()
-  }, [active, collectionId, wid])
+  }, [active, collectionId, wid, tick])
 
-  return { status, error }
+  return { status, error, refresh }
 }
 
 export function StorageCollectionSelect({
@@ -114,15 +121,21 @@ export function StorageCollectionSelect({
 }
 
 export function StorageGrantNotice({
-  collectionId, wid, required, status, error,
+  collectionId, wid, required, status, error, disabled, onGranted,
 }: {
   collectionId: string
   wid?: string
   required: StorageGrantPermission
   status: StorageGrantStatus | null
   error: string
+  disabled?: boolean
+  onGranted?: () => void
 }) {
   const { t } = useTranslation()
+  const [granting, setGranting] = useState(false)
+  const [actionError, setActionError] = useState('')
+  useEffect(() => { setActionError('') }, [collectionId, wid, required])
+
   if (!collectionId) return null
   const current = status?.granted ? (status.permission ?? 'read') : null
   const missingPermission = !!status && (!status.granted || !storagePermissionAllows(current, required))
@@ -131,6 +144,22 @@ export function StorageGrantNotice({
     : required === 'write'
       ? 'storage.grantWriteMissing'
       : 'storage.grantMissing'
+  const canGrant = !!(missingPermission && status.in_scope && status.can_manage && wid)
+  const target = mergeStoragePermission(current, required)
+
+  async function grantInline() {
+    if (!wid || granting) return
+    setGranting(true)
+    setActionError('')
+    try {
+      await api(collectionGrantUrl(collectionId, wid), { method: 'PUT', json: { permission: target } })
+      onGranted?.()
+    } catch (failure) {
+      setActionError(failure instanceof Error ? failure.message : t('errors.INTERNAL_ERROR'))
+    } finally {
+      setGranting(false)
+    }
+  }
 
   return <>
     {!wid && <p className="text-xs text-muted-foreground">{t('storage.saveForGrant')}</p>}
@@ -138,10 +167,16 @@ export function StorageGrantNotice({
     {missingPermission && <Alert variant="warning"><AlertTriangle />
       <AlertDescription className="space-y-2">
         <p>{t(status.in_scope ? missingKey : 'storage.grantOutOfScope')}</p>
-        {status.in_scope && status.can_manage && wid && <Button variant="outline" size="sm" asChild>
-          <Link to={`/storage/${encodeURIComponent(collectionId)}?tab=access&workflow=${encodeURIComponent(wid)}`}
-            target="_blank" rel="noopener">{t('datasetNode.grantShortcut')}</Link>
-        </Button>}
+        {canGrant && wid && <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" size="sm" disabled={disabled || granting} onClick={() => void grantInline()}>
+            {t(`storage.grantNow.${target}`)}
+          </Button>
+          <Button variant="outline" size="sm" asChild>
+            <Link to={`/storage/${encodeURIComponent(collectionId)}?tab=access&workflow=${encodeURIComponent(wid)}`}
+              target="_blank" rel="noopener">{t('datasetNode.grantShortcut')}</Link>
+          </Button>
+        </div>}
+        {actionError && <p role="alert" className="text-xs text-destructive">{actionError}</p>}
       </AlertDescription>
     </Alert>}
   </>

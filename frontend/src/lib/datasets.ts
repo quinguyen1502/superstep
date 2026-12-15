@@ -195,6 +195,25 @@ export function datasetNodePermission(operation?: DatasetOperation): DatasetNode
   return operation === 'delete_row' ? 'delete' : datasetWriteOperation(operation) ? 'write' : 'read'
 }
 
+export function mergeDatasetGrant(
+  currentPermission: DatasetGrantPermission | null | undefined,
+  currentAllowDelete: boolean | undefined,
+  required: DatasetNodePermission | 'read_write',
+): { permission: DatasetGrantPermission; allow_delete: boolean } {
+  if (required === 'delete') return { permission: currentPermission ?? 'write', allow_delete: true }
+  if (required === 'read_write') return { permission: 'read_write', allow_delete: !!currentAllowDelete }
+  if (required === 'read') {
+    return {
+      permission: currentPermission === 'write' || currentPermission === 'read_write' ? 'read_write' : 'read',
+      allow_delete: !!currentAllowDelete,
+    }
+  }
+  return {
+    permission: currentPermission === 'read' || currentPermission === 'read_write' ? 'read_write' : 'write',
+    allow_delete: !!currentAllowDelete,
+  }
+}
+
 export type DatasetNodeConfig = {
   dataset_id?: string
   operation?: DatasetOperation
