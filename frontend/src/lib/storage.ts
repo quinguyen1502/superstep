@@ -79,3 +79,12 @@ export function fileSize(bytes: number, language: string) {
   const amount = new Intl.NumberFormat(language, { maximumFractionDigits: 1 }).format(bytes / 1024 ** index)
   return `${amount} ${units[index]}`
 }
+
+export function saveBlobDownload(blob: Blob, filename: string) {
+  const objectUrl = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = objectUrl
+  link.download = filename
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 0)
+}

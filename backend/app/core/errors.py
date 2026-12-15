@@ -53,6 +53,7 @@ CATALOG: dict[str, tuple[int, str]] = {
     "STORAGE_FILE_TOO_LARGE": (413, "The Storage file exceeds the {max_kb} KiB workflow read limit"),
     "STORAGE_FILE_INPUT_MISSING": (400, "The workflow input field '{field}' must contain a Storage file ID"),
     "STORAGE_EXPORT_UNAVAILABLE": (400, "Node '{node}' uses Storage files, which cannot be exported yet"),
+    "STORAGE_SHARE_NOT_FOUND": (404, "This Storage share link is unavailable"),
     "DATASET_NOT_FOUND": (404, "Dataset not found"),
     "DATASET_COLUMN_NOT_FOUND": (404, "Dataset column not found"),
     "DATASET_COLUMN_READ_ONLY": (400, "Dataset column {field} is read-only"),

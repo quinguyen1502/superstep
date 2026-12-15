@@ -72,6 +72,8 @@ def public_chat_rate_read() -> int: return max(0, _int("STUDIO_PUBLIC_CHAT_RATE_
 def public_chat_rate_window() -> int: return max(1, _int("STUDIO_PUBLIC_CHAT_RATE_WINDOW", 60))
 def public_dataset_rate_ip() -> int: return max(1, _int("STUDIO_PUBLIC_DATASET_RATE_IP", 120))
 def public_dataset_rate_link() -> int: return max(1, _int("STUDIO_PUBLIC_DATASET_RATE_LINK", 300))
+def public_storage_rate_ip() -> int: return max(1, _int("STUDIO_PUBLIC_STORAGE_RATE_IP", 120))
+def public_storage_rate_link() -> int: return max(1, _int("STUDIO_PUBLIC_STORAGE_RATE_LINK", 300))
 def chat_attachment_max_mb() -> int:
     """The ceiling on a chat attachment's size in MB; each chat may only lower it."""
     return max(1, _int("STUDIO_CHAT_ATTACHMENT_MAX_MB", 10))

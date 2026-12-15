@@ -1,5 +1,6 @@
 import { errorText, type ApiErrorBody } from '@/lib/i18n'
 import { isDatasetSharePage } from '@/lib/dataset-shares'
+import { isStorageSharePage } from '@/lib/storage-shares'
 // the JWT lives in an HttpOnly cookie that scripts cannot read. The page keeps only the user and the expiry.
 type Session = { expires_at: number; user: { id: string; email: string } }
 localStorage.removeItem('token')  // tokens stored by older versions
@@ -24,7 +25,7 @@ export function sessionExpired() {
   if (location.pathname === '/login') return
   // Flag survives the race with <Protected> re-rendering after the session is cleared.
   clearSession(); sessionStorage.setItem('lgs_expired', '1')
-  if (!isDatasetSharePage(location.pathname)) location.href = loginUrl(true)
+  if (!isDatasetSharePage(location.pathname) && !isStorageSharePage(location.pathname)) location.href = loginUrl(true)
 }
 /** Auto-logout exactly when the token expires (call once at app start). */
 let timer: number | undefined
