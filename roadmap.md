@@ -550,6 +550,8 @@ TASK-0277 shows the handbook copyright line (Superstep, Qui Nguyen, the year) an
 
 The owner resumed TASK-0227 on 2026-11-08. `@superstep/react-native` 0.1.0, the Expo example and the `sdk-rn-v*` publish job are done on `factory/task-0227-react-native-package` (REV-0264, QA-0264). Simulator screenshots remain open. No tag or npm publish yet. REQ-0082 stays not done. The 0.12.0 note above still records that this package was outside that release.
 
+- TASK-0401 prepares `@superstep/react-native` `0.1.0` for npm publication (`sdk-rn-v0.1.0`, REV-0390, QA-0390), expanding the `@superstep/sdk` peer range to `^0.2.0 || ^0.3.0 || ^0.4.0 || ^0.5.0` and bundling `LICENSE`; the owner explicitly waived manual iOS/Android simulator screenshots (`examples/react-native/MANUAL.md`) for `0.1.0`.
+
 ## Hygiene and handbook sync
 
 REQ-0091, DEC-0090, PLAN-0011 (owner-authorised 2026-11-09).
