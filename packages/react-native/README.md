@@ -1,7 +1,7 @@
 # @superstep/react-native
 
 Native chat UI for the Superstep public chat API. Version 0.1.0. Peers are
-`react-native` >= 0.73 and `@superstep/sdk` ^0.2.0. The package does not depend
+`react-native` >= 0.73 and `@superstep/sdk` ^0.2.0 || ^0.3.0 || ^0.4.0 || ^0.5.0. The package does not depend
 on `react-dom`, React DOM, shadcn, or a markdown library.
 
 `useChat` is a thin binding over `ChatClient` and `createChatStore`. `Chat`,

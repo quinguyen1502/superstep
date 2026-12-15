@@ -4,6 +4,10 @@ All notable changes to Superstep. Versions follow [Semantic Versioning](https://
 
 ## Unreleased
 
+### Added
+
+- **@superstep/react-native 0.1.0 release preparation.** Expanded the `@superstep/sdk` peer range (`^0.2.0 || ^0.3.0 || ^0.4.0 || ^0.5.0`) and bundled the MIT `LICENSE` file for public npm distribution.
+
 ## 0.16.1 (2026-12-15)
 
 ### Changed
