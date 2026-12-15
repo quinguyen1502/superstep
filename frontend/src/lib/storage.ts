@@ -17,15 +17,36 @@ export type StorageDetail = StorageCollection & {
 export type StorageFile = { id: string; name: string; content_type: string; size: number; created: number }
 export type StoragePage<T> = { items: T[]; next_offset: number | null }
 export type StorageCatalog = StoragePage<StorageCollection> & { can_create: boolean }
-export type StorageGrant = { workflow_id: string; workflow_name: string | null; created: number }
+export type StorageGrantPermission = 'read' | 'write' | 'read_write'
+export type StorageNodeOperation = 'read_file' | 'write_file' | 'list_files'
+export type StorageAgentOperation = 'list_files' | 'read_file' | 'write_file'
+export const storageNodeOperations: readonly StorageNodeOperation[] = ['read_file', 'write_file', 'list_files']
+export const storageAgentOperations: readonly StorageAgentOperation[] = ['list_files', 'read_file', 'write_file']
+export const storageGrantPermissions: readonly StorageGrantPermission[] = ['read', 'write', 'read_write']
+
+export type StorageGrant = {
+  workflow_id: string; workflow_name: string | null; permission: StorageGrantPermission; created: number
+}
 export type StorageAccess = { grants: StorageGrant[]; workflows: { id: string; name: string | null }[] }
-export type StorageGrantStatus = { granted: boolean; in_scope: boolean; can_manage: boolean }
+export type StorageGrantStatus = {
+  granted: boolean; permission?: StorageGrantPermission | null; in_scope: boolean; can_manage: boolean
+}
 export type StorageFileSource = 'file' | 'input'
 export type StorageFileBinding = {
   collection_id: string
   source: StorageFileSource
   file_id?: string
   field?: string
+}
+
+export function storagePermissionAllows(
+  granted: StorageGrantPermission | null | undefined,
+  required: StorageGrantPermission,
+): boolean {
+  if (!granted) return false
+  if (required === 'read') return granted === 'read' || granted === 'read_write'
+  if (required === 'write') return granted === 'write' || granted === 'read_write'
+  return granted === 'read_write'
 }
 
 let storageEnabledPromise: Promise<boolean> | undefined

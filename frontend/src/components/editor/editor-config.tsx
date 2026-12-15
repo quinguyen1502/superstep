@@ -37,6 +37,7 @@ import { AgentHandoffs, MaxHandoffs } from '@/components/agent-handoffs'
 import { Separator } from '@/components/ui/separator'
 import { IncludeAttachments } from '@/components/include-attachments'
 import { isStorageBindingValid, StorageFileSettings } from '@/components/storage/storage-file-settings'
+import { isStorageNodeValid, StorageNodeSettings } from '@/components/storage/storage-node-settings'
 import { useStorageEnabled } from '@/lib/storage'
 import { DecisionData, DecisionSettings } from '@/components/decision-settings'
 import { EmailData, EmailSettings } from '@/components/email-settings'
@@ -54,9 +55,9 @@ import { StateFieldPicker } from '@/components/state-field-action'
  *  Execution: how it runs (retry, timeout, cache, limits). A tab a node does not use stays in its place, disabled. */
 const CONFIG_TABS = ['general', 'settings', 'data', 'execution'] as const
 type ConfigTab = typeof CONFIG_TABS[number]
-const FIELD_PICKERS = new Set(['email', 'decision', 'condition', 'foreach', 'dataset'])  // state fields picked besides RUNTIME's input fields
+const FIELD_PICKERS = new Set(['email', 'decision', 'condition', 'foreach', 'dataset', 'storage'])  // state fields picked besides RUNTIME's input fields
 const LIMITS = new Set(['foreach'])  // an execution limit without RUNTIME's retry / timeout / cache
-const WRITERS = new Set(['llm', 'tool', 'human', 'retriever', 'mcp', 'agent', 'dataset'])  // output_field required (backend engine/validator.py)
+const WRITERS = new Set(['llm', 'tool', 'human', 'retriever', 'mcp', 'agent', 'dataset', 'storage'])  // output_field required (backend engine/validator.py)
 
 /** Right panel: config of the selected node or edge. */
 export function EditorConfig() {
@@ -80,7 +81,7 @@ export function EditorConfig() {
   const node = !!selNode && type !== 'note'
   const runtime = RUNTIME.has(type)
   const has: Record<ConfigTab, boolean> = { general: true, settings: type !== 'end', data: type === 'start' || runtime || FIELD_PICKERS.has(type), execution: runtime || LIMITS.has(type) }
-  const issue: Record<ConfigTab, boolean> = { general: false, settings: (type === 'agent' && !(Array.isArray(d.tools) && d.tools.length)) || (type === 'dataset' && (!d.dataset_id || !!datasetBinding?.error)) || (type === 'llm' && d.storage_file != null && !isStorageBindingValid(d.storage_file, state)), data: (WRITERS.has(type) && !d.output_field) || (type === 'dataset' && !d.fields?.length), execution: false }
+  const issue: Record<ConfigTab, boolean> = { general: false, settings: (type === 'agent' && !(Array.isArray(d.tools) && d.tools.length)) || (type === 'dataset' && (!d.dataset_id || !!datasetBinding?.error)) || (type === 'llm' && d.storage_file != null && !isStorageBindingValid(d.storage_file, state)) || (type === 'storage' && !isStorageNodeValid(d, state)), data: (WRITERS.has(type) && !d.output_field) || (type === 'dataset' && !d.fields?.length), execution: false }
   const enabled = CONFIG_TABS.filter(k => has[k])
   const active = enabled.includes(tab) ? tab : enabled[0]
   const output = <F label={t('field.outputField')}><StateFieldPicker value={d.output_field} onChange={v => upd('output_field', v)} options={fieldNames} /></F>
@@ -141,6 +142,8 @@ export function EditorConfig() {
     </>}
     {type === 'dataset' && selNode && <DatasetNodeSettings key={selNode.id} data={d} binding={datasetBinding}
       disabled={!edit} onChange={patch => mark(selNode.id, patch)} />}
+    {type === 'storage' && selNode && <StorageNodeSettings key={selNode.id} wid={wid} data={d} fields={state}
+      readOnly={!edit} storageEnabled={storageEnabled} onChange={patch => mark(selNode.id, patch)} />}
     {type === 'retriever' && <>
       <RetrieverSettings kb={d.knowledge_base_id} topK={d.top_k} onKb={v => upd('knowledge_base_id', v)} onTopK={v => upd('top_k', v)} />
       <F label={t('field.queryTemplate', { field: '{{state.field}}' })}><TemplateEditor {...tpl} rows={3} id="retriever-query" value={d.query || ''} onChange={v => upd('query', v)} /></F>
@@ -160,7 +163,7 @@ export function EditorConfig() {
   const data = <>
     {type === 'start' && <BrowserRecipeData value={browserRecipe} fields={state} onChange={setBrowserRecipe} />}
     {isBrowser && selNode && <BrowserMcpData data={d} fields={state} observations={observations} recipe={!!browserRecipe} readOnly={!edit} onChange={patch => mark(selNode.id, patch)} />}
-    {['llm', 'human', 'tool', 'retriever', 'mcp'].includes(type) && output}
+    {['llm', 'human', 'tool', 'retriever', 'mcp', 'storage'].includes(type) && output}
     {type === 'dataset' && selNode && <DatasetNodeData key={`${selNode.id}-${d.operation}`} data={d} binding={datasetBinding}
       state={state} disabled={!edit} onChange={patch => mark(selNode.id, patch)} />}
     {type === 'agent' && selNode && <AgentData data={d} fields={state} readOnly={!edit} fieldNames={fieldNames} listFields={state.filter(f => f.type === 'list').map(f => f.name)} onChange={p => mark(selNode.id, p)} />}

@@ -77,10 +77,10 @@
 | `STORAGE_GRANT_SCOPE_MISMATCH` | 409 | This workflow cannot be granted access to a Storage collection outside its owner or team scope |
 | `STORAGE_WORKFLOW_NOT_SHARED` | 409 | Share the workflow with team {team} before granting Storage access |
 | `STORAGE_TRIGGER_UNAVAILABLE` | 403 | Storage files are not available in public or automated workflow triggers |
-| `STORAGE_FILE_UNSUPPORTED` | 400 | Only UTF-8 text (.txt) and CSV (.csv) files can be read by this workflow step |
+| `STORAGE_FILE_UNSUPPORTED` | 400 | Only UTF-8 text (.txt), CSV (.csv), Markdown (.md), and JSON (.json) files are supported by workflow Storage steps |
 | `STORAGE_FILE_TOO_LARGE` | 413 | The Storage file exceeds the {max_kb} KiB workflow read limit |
 | `STORAGE_FILE_INPUT_MISSING` | 400 | The workflow input field '{field}' must contain a Storage file ID |
-| `STORAGE_EXPORT_UNAVAILABLE` | 400 | Node '{node}' reads a Storage file, which cannot be exported yet |
+| `STORAGE_EXPORT_UNAVAILABLE` | 400 | Node '{node}' uses Storage files, which cannot be exported yet |
 | `DATASET_NOT_FOUND` | 404 | Dataset not found |
 | `DATASET_COLUMN_NOT_FOUND` | 404 | Dataset column not found |
 | `DATASET_COLUMN_READ_ONLY` | 400 | Dataset column {field} is read-only |

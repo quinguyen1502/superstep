@@ -63,6 +63,8 @@ def http_request(nid: str, t: Dict[str, Any], args: Dict[str, Any], state: Dict[
 def trace_arguments(ports: Ports, tool: dict | None, value: Any) -> Any:
     if tool and tool.get("source") == "dataset":
         return {}
+    if tool and tool.get("source") == "storage":
+        return {k: v for k, v in value.items() if k != "content"} if isinstance(value, dict) else {}
     return browser_approval.trace_arguments(ports, tool, value)
 
 
@@ -103,7 +105,7 @@ def dataset_step(args: Any) -> Dict[str, Any]:
 
 
 def run_tool(nid: str, t: Dict[str, Any], args: Dict[str, Any], state: Dict[str, Any], ports: Ports,
-             effects: Optional[Effects], *, group=None, ticket=None, dataset_scope=None, call_id=None) -> Any:
+             effects: Optional[Effects], *, group=None, ticket=None, dataset_scope=None, storage_scope=None, call_id=None) -> Any:
     src = t.get("source")
     if src == "mcp":
         return ports.call_mcp(t.get("server_id") or "", t.get("tool") or "", args, effects.key(nid) if effects else None, group=group, ticket=ticket)
@@ -113,6 +115,13 @@ def run_tool(nid: str, t: Dict[str, Any], args: Dict[str, Any], state: Dict[str,
         binding, query = dataset_nodes.agent_query(t, args, dataset_scope)
         key = f"{effects.key(nid)}#{call_id}" if effects is not None and call_id and binding["operation"] in dataset_nodes.AGENT_WRITES else None
         return ports.dataset_call(binding, query, key)
+    if src == "storage":
+        if ports.storage_call is None:
+            raise AppError("STORAGE_GRANT_DENIED")
+        from . import storage_files
+        binding, query = storage_files.agent_query(t, args, storage_scope)
+        key = f"{effects.key(nid)}#{call_id}" if effects is not None and call_id and binding["operation"] == "write_file" else None
+        return ports.storage_call(binding, query, key)
     if src == "knowledge":
         if ports.retrieve is None:
             raise RuntimeError("Agent knowledge base tools need a knowledge base service")
@@ -353,7 +362,7 @@ def node_fn(node: Dict[str, Any], resolve=None, usage=None, effects: Optional[Ef
                 try:
                     with embeddings.collect((lambda u: usage(nid, u)) if usage else None):
                         value = run_tool(nid, tool, args, state, ports, effects, group=owner(node), ticket=call.get("_browser_ticket"),
-                                         dataset_scope=d.get(dataset_nodes.SCOPE), call_id=call.get("id"))
+                                         dataset_scope=d.get(dataset_nodes.SCOPE), storage_scope=d.get("_storage_scope"), call_id=call.get("id"))
                     if dataset:
                         result, dataset_count = dataset_result(value)
                     else:

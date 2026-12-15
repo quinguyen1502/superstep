@@ -168,6 +168,25 @@ def node_fn(node: Dict[str, Any], resolve: Optional[Resolver] = None, usage: Opt
                     raise dataset_nodes.filter_error(node["id"], details["position"], details["field"], group=details.get("group")) from exc
                 raise
             return {d["output_field"]: result}
+    elif t == "storage":
+        def fn(state):
+            if ports.storage_call is None:
+                raise AppError("STORAGE_GRANT_DENIED")
+            op = d.get("operation", "read_file")
+            scoped = {**d, "operation": op}
+            if op == "read_file":
+                args = {"file_id": storage_files.resolve_file_id(d, state)}
+            elif op == "write_file":
+                raw_content = d.get("content")
+                if isinstance(raw_content, (dict, list)):
+                    content = render_args(raw_content, state)
+                else:
+                    content = render(str(raw_content or ""), state)
+                args = {"filename": render(str(d.get("filename") or ""), state), "content": content}
+            else:
+                args = {"query": render(str(d.get("query") or ""), state), "limit": d.get("limit", 20)}
+            key = effects.key(node["id"]) if effects is not None and op == "write_file" else None
+            return {d["output_field"]: ports.storage_call(scoped, args, key)}
     elif t == "decision":
         fn = decisions.node_fn(node, resolve, usage, offline=offline)
     elif t == "foreach":

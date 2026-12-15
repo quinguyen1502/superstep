@@ -8,7 +8,7 @@ from typing import Any, Callable, Dict, List, Optional
 from langgraph.types import Send
 
 from ..core import config
-from . import browser_recipes, dataset_nodes, subgraphs, web_contract
+from . import browser_recipes, dataset_nodes, storage_files, subgraphs, web_contract
 from .errors import ValidationError
 from .issues import Issue
 from .locale import by_locale
@@ -24,7 +24,7 @@ HANDOFF_NOTE = "The conversation was handed off to you by {source}.{reason} Cont
 NO_MORE = "You cannot hand the conversation off again in this run: answer the person yourself."
 TYPES = ("agent", "agent_model", "agent_tool", "agent_exit", "agent_join", "agent_handoff")
 ROUTERS = ("agent_model", "agent_join", "agent_handoff")
-SOURCES = ("mcp", "http", "builtin", "knowledge", "workflow", "dataset")
+SOURCES = ("mcp", "http", "builtin", "knowledge", "workflow", "dataset", "storage")
 DEFAULT_ROUNDS, MAX_ROUNDS, MAX_CALLS_PER_ROUND = 5, 25, 8
 RESULT_CHARS = 8000
 STEP_CHARS = 2000
@@ -101,6 +101,8 @@ def parameters(t: Dict[str, Any]) -> Dict[str, Any]:
         return QUERY
     if src == "dataset":
         return dataset_nodes.agent_parameters(t)
+    if src == "storage":
+        return storage_files.agent_parameters(t)
     if src == "builtin":
         return PARAMETERS.get(t.get("function") or "") or {"type": "object", "properties": {}}
     if src == "workflow":
@@ -216,6 +218,8 @@ def errors(nid: str, d: Dict[str, Any], schema: List[Dict[str, Any]]) -> List[st
                 errs.append(Issue("AGENT_TOOL_TOP_K", **who))
         if src == "dataset" and not dataset_nodes.valid_agent(dataset_nodes.agent_binding(t)):
             errs.append(Issue("AGENT_TOOL_DATASET", **who))
+        if src == "storage" and not storage_files.valid_agent_tool(t):
+            errs.append(Issue("AGENT_TOOL_STORAGE", **who))
         if src == "workflow":
             if not t.get("workflow_id"):
                 errs.append(Issue("AGENT_TOOL_WORKFLOW", **who))

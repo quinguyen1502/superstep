@@ -19,7 +19,10 @@ export function DatasetAgentSettings({ id, tool, wid, disabled, onChange }: {
   const { t } = useTranslation()
   const binding = useDatasetNodeBinding(tool.dataset_id, wid)
   const columns = binding?.dataset?.columns
-  const operations: DatasetAgentOperation[] = tool.operations?.length ? tool.operations : ['find_rows']
+  const selectedOps = (tool.operations ?? []).filter(
+    (op): op is DatasetAgentOperation => (datasetAgentOperations as readonly string[]).includes(op),
+  )
+  const operations: DatasetAgentOperation[] = selectedOps.length ? selectedOps : ['find_rows']
   const finds = operations.includes('find_rows')
   const aggregates = operations.includes('aggregate_rows')
   const upserts = operations.includes('upsert_row')

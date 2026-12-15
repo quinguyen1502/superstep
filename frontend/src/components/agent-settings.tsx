@@ -4,7 +4,7 @@
  * `backend/app/engine/agents.py`. */
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowDown, ArrowUp, Database, ExternalLink, Globe, Plug, Plus, Table2, TriangleAlert, Workflow, Wrench, X, type LucideIcon } from 'lucide-react'
+import { ArrowDown, ArrowUp, Database, ExternalLink, FolderOpen, Globe, Plug, Plus, Table2, TriangleAlert, Workflow, Wrench, X, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -31,13 +31,14 @@ import type { KnowledgeBase } from '@/lib/knowledge'
 import { browserServer, type BrowserRecipe } from '@/lib/browser-tools'
 import { AgentBrowserData } from './agent-browser-data'
 import { DatasetAgentSettings } from './datasets/dataset-agent-settings'
+import { StorageAgentSettings } from './storage/storage-agent-settings'
 import { useConfirmDelete } from './use-confirm-delete'
 import { useMcpServers } from '@/lib/use-mcp-servers'
 import type { McpServer } from '@/lib/mcp'
 import type { ProviderInfo } from '@/lib/providers'
 import { METHODS, PARAM_TYPES, SOURCES, defaultFields, newTool, toolName, type AgentTool, type BuiltinTool, type Schema, type ToolSource } from '@/lib/agent'
 
-const ICONS: Record<ToolSource, LucideIcon> = { mcp: Plug, http: Globe, builtin: Wrench, knowledge: Database, workflow: Workflow, dataset: Table2 }
+const ICONS: Record<ToolSource, LucideIcon> = { mcp: Plug, http: Globe, builtin: Wrench, knowledge: Database, workflow: Workflow, dataset: Table2, storage: FolderOpen }
 type Row = { name: string; type: string; description: string; required: boolean }
 const rowsOf = (s?: Schema): Row[] => Object.entries(s?.properties || {}).map(([name, p]) =>
   ({ name, type: p?.type || 'string', description: p?.description || '', required: (s?.required || []).includes(name) }))
@@ -172,6 +173,7 @@ function ToolCard({ tool, index, count, taken, fields, readOnly, wid, servers, k
         <p className="text-[11px] text-muted-foreground">{t('agent.kbHint')}</p></div>
     </>}
     {tool.source === 'dataset' && <DatasetAgentSettings id={id} tool={tool} wid={wid} disabled={readOnly} onChange={set} />}
+    {tool.source === 'storage' && <StorageAgentSettings id={id} tool={tool} wid={wid} disabled={readOnly} onChange={set} />}
     {tool.source === 'workflow' && <WorkflowTool id={id} tool={tool} others={others} workflows={workflows} set={set} />}
     {tool.source === 'http' && <>
       <div className="space-y-1.5"><Label className="text-xs text-muted-foreground">{t('field.method')}</Label>

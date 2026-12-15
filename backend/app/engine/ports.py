@@ -15,6 +15,7 @@ CodeAudit = Callable[[], None]                               # records that Code
 # (call key, child workflow, its version, input, {workflow_id, label}) -> child run id; at most one child per key
 Attachment = Callable[[str], Optional[Tuple[str, bytes]]]  # chat attachment id -> (MIME, bytes) or None
 StorageRead = Callable[[Dict[str, Any], str], Dict[str, Any]]  # (binding, file_id) -> transient {name, content_type, size, text}
+StorageCall = Callable[[Dict[str, Any], Dict[str, Any], Optional[str]], Dict[str, Any]]  # (binding, args, op_key) -> result
 StartChild = Callable[[str, Dict[str, Any], Optional[int], Dict[str, Any], Dict[str, Any]], str]
 
 
@@ -30,6 +31,7 @@ class Ports:
     code_environment: CodeEnvironmentResolver | None = None
     attachment: Optional[Attachment] = None  # image bytes of chat attachments, read at call time ( decision 2)
     storage_read: Optional[StorageRead] = None  # private Storage file reader, bound per run by the service layer
+    storage_call: Optional[StorageCall] = None  # private Storage node/agent operations, bound per run by the service layer
     start_child: Optional[StartChild] = None  # workflow tools of Agent nodes; bound by the run service per run
     dataset_call: Optional[Callable[[dict, dict, Optional[str]], dict]] = None  # server-bound Dataset execution
     test: bool = False         # a workflow test run: Send email nodes do a dry run

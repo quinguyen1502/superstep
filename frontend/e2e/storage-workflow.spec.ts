@@ -279,3 +279,78 @@ test('reuses one Storage file across two workflows, enforces grants, and handles
     await viContext.close()
   }
 })
+
+test('grants read_write access, runs a Storage write_file node, and lists the created file', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('lang', 'en')
+    localStorage.setItem('theme', 'light')
+  })
+  await page.goto('/login')
+  const headers = { Authorization: `Bearer ${await signIn(page, 'admin@example.com', 'admin123')}` }
+
+  const collectionName = `Writer docs ${Date.now().toString(36)}`
+  const created = await page.request.post('/api/storage/collections', {
+    headers,
+    data: { name: collectionName },
+  })
+  expect(created.ok()).toBeTruthy()
+  const cid = (await created.json()).data.id as string
+
+  const wid = await newWorkflow(page, headers, {
+    name: `Storage writer ${Date.now().toString(36)}`,
+    state: [
+      { name: 'message', type: 'string' },
+      { name: 'result', type: 'object' },
+    ],
+    nodes: [
+      N('s', 'start', 40),
+      N('st', 'storage', 300, {
+        label: 'Write file',
+        collection_id: '',
+        operation: 'write_file',
+        filename: '',
+        content: '',
+        output_field: 'result',
+      }),
+      N('e', 'end', 560),
+    ],
+    edges: [
+      { id: 'e1', source: 's', target: 'st' },
+      { id: 'e2', source: 'st', target: 'e' },
+    ],
+  })
+
+  await page.goto(`/storage/${cid}?tab=access&workflow=${wid}`)
+  await pick(page, page.getByRole('combobox', { name: 'Permission' }), 'Read & write')
+  await page.getByRole('button', { name: 'Grant read & write access' }).click()
+  await expect(page.locator('.rounded-md').filter({ hasText: 'Read & write' })).toBeVisible()
+
+  await page.goto(`/workflows/${wid}`)
+  await page.locator('.react-flow__node[data-id="st"]').click()
+  await page.locator('#config-tab-settings').click()
+  await pick(page, page.locator('#storage-node-collection'), collectionName)
+  await expect(page.locator('#storage-node-operation')).toContainText('Write file')
+
+  await page.locator('#storage-node-filename').click()
+  await page.keyboard.type('summary.md')
+  await page.locator('#storage-node-content').click()
+  await page.keyboard.type('# Summary: ')
+  await page.locator('#storage-node-content-insert').click()
+  await page.getByRole('menuitem', { name: /message/ }).click()
+
+  await page.locator('#save-btn').click()
+  await expect(page.locator('#unsaved-badge')).toHaveCount(0)
+
+  await page.locator('#run-tab').click()
+  await page.locator('#run-input').fill('{"message": "Hello from Storage node"}')
+  await page.locator('#run-btn').click()
+  await expect(page.locator('#trace-summary')).toHaveAttribute('data-status', 'ok', { timeout: 30_000 })
+
+  const filesRes = await page.request.get(`/api/storage/collections/${cid}/files`, { headers })
+  expect(filesRes.ok()).toBeTruthy()
+  const files = (await filesRes.json()).data.items as { id: string; name: string }[]
+  expect(files.map(item => item.name)).toContain('summary.md')
+
+  await page.goto(`/storage/${cid}`)
+  await expect(page.getByRole('row').filter({ hasText: 'summary.md' })).toBeVisible()
+})
