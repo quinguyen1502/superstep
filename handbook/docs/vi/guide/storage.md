@@ -24,7 +24,7 @@ Workflow không tự động truy cập được mọi bộ sưu tập Storage. 
 - **Node Storage (`read_file`, `write_file`, `list_files`)**: Node chuyên biệt trên canvas để đọc tệp, liệt kê/tìm tệp trong bộ sưu tập hoặc ghi tệp văn bản UTF-8 (`.txt`/`.csv`/`.md`/`.json`) với khoá idempotent theo lần chạy và không ghi khi `dry_run`.
 - **Công cụ Storage cho Agent (`list_files`, `read_file`, `write_file`)**: Cho phép Agent gọi thao tác đọc/liệt kê/ghi có kiểm soát trong một bộ sưu tập theo quyền workflow đã cấp.
 
-Khi thực thi, máy chủ kiểm tra lại quyền truy cập bộ sưu tập của người chạy, cấp quyền (`read`, `write`, `read_write`) và phạm vi sở hữu/nhóm. Nội dung tệp không bao giờ lưu vào state, trace hay checkpoint, và workflow dùng Storage sẽ bị chặn trên trigger công khai hoặc khi xuất mã (`STORAGE_EXPORT_UNAVAILABLE`).
+Khi thực thi, máy chủ kiểm tra lại quyền truy cập bộ sưu tập của người chạy, cấp quyền (`read`, `write`, `read_write`) và phạm vi sở hữu/nhóm. Nội dung tệp không bao giờ lưu vào state, trace hay checkpoint. Các trigger công khai từ chối đọc Storage (`STORAGE_TRIGGER_UNAVAILABLE`), còn workflow xuất sang Python/TypeScript sẽ gọi Public v1 Storage API của Superstep bằng `SUPERSTEP_URL` và token `sttok_` từ biến môi trường.
 
 ## Liên kết chia sẻ công khai {#public-shares}
 
@@ -83,7 +83,7 @@ Dịch vụ bên ngoài có thể thao tác trên một bộ sưu tập qua REST
 | Chế độ demo (`STUDIO_DEMO_MODE=true`) | Không | Có thể duyệt, xem trước và tải xuống các tệp Storage mẫu ở chế độ chỉ đọc, còn việc đọc Storage khi chạy workflow vẫn bị tắt (`STORAGE_TRIGGER_UNAVAILABLE`, hoặc `STORAGE_DISABLED` nếu đặt `STUDIO_ENABLE_STORAGE=0`). |
 | Chạy thử workflow chưa lưu | Không | Bị từ chối (`STORAGE_GRANT_DENIED`). |
 | Sandbox node Code (Python / TypeScript) | Không | Node Code không có credential Storage, không truy cập mạng và không mount thư mục Storage. |
-| Xuất workflow sang Python và TypeScript | Không | Từ chối xuất nếu workflow có cấu hình đọc tệp Storage (`STORAGE_EXPORT_UNAVAILABLE`). |
+| Xuất workflow sang Python và TypeScript | Có (qua Storage API v1) | Sinh hàm `storage_call` / `storageCall` đọc `SUPERSTEP_URL`, `STORAGE_COLLECTION_<n>_ID`, `STORAGE_COLLECTION_<n>_TOKEN` (`sttok_`) và `STORAGE_FILE_<m>_ID` từ biến môi trường; không chép ID hay bí mật Studio vào mã, và chạy mock an toàn khi chưa cấu hình. |
 
 ## Nơi lưu trữ, giới hạn và tệp đính kèm chat {#backends-and-limits}
 

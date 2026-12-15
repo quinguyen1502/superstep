@@ -13,7 +13,7 @@ from .templates import sanitize
 from .dataset_export import DatasetExport
 
 SKIP = ("start", "end", "note")  # canvas nodes that are not LangGraph nodes
-TITLES = {"agent": "Agent", "llm": "LLM", "foreach": "For each", "mcp": "MCP", "email": "Send email", "subgraph_exit": "Subgraph exit"}
+TITLES = {"agent": "Agent", "llm": "LLM", "foreach": "For each", "mcp": "MCP", "email": "Send email", "storage": "Storage", "subgraph_exit": "Subgraph exit"}
 RECURSION = 25  # LangGraph's default step limit (Python and JS)
 EMPTY = {"string": "", "number": 0, "integer": 0, "boolean": False, "list": [], "object": {}}
 
@@ -159,10 +159,21 @@ class Graph:
             data = original.get("data") or {}
             if original.get("type") == "dataset":
                 sanitized["data"]["dataset_id"] = datasets.aliases.get(data.get("dataset_id"), "")
+            if original.get("type") == "storage":
+                sanitized["data"]["_storage_collection"] = str(data.get("collection_id") or "")
+                if data.get("operation", "read_file") == "read_file" and data.get("source") == "file":
+                    sanitized["data"]["_storage_file"] = str(data.get("file_id") or "")
+            if original.get("type") == "llm" and isinstance(data.get("storage_file"), dict) and isinstance(sanitized["data"].get("storage_file"), dict):
+                sf_raw = data["storage_file"]
+                sanitized["data"]["storage_file"]["_storage_collection"] = str(sf_raw.get("collection_id") or "")
+                if sf_raw.get("source") == "file":
+                    sanitized["data"]["storage_file"]["_storage_file"] = str(sf_raw.get("file_id") or "")
             if original.get("type") == "agent":
                 for source, target in zip(data.get("tools") or [], sanitized["data"].get("tools") or []):
                     if isinstance(source, dict) and source.get("source") == "dataset":
                         target["dataset_id"] = datasets.aliases.get(source.get("dataset_id"), "")
+                    if isinstance(source, dict) and source.get("source") == "storage":
+                        target["_storage_collection"] = str(source.get("collection_id") or "")
         self.refs = {n["id"]: (n.get("data") or {}).get("workflow_id") or "" for n in raw.get("nodes") or []
                      if isinstance(n, dict) and n.get("type") == "subgraph"}
         # workflow tools of Agent nodes: their own graphs, with their own state, called by the tool
@@ -302,6 +313,14 @@ class GraphWriter:
             if t == "llm": self.llm_slot(str(d.get("_fallback_credential") or ""))
             if t == "llm" and isinstance(d.get("fallback"), dict): self.uses.add("fallback")
             if t in ("llm", "agent") and d.get("include_attachments"): self.uses.add("files")
+            if t == "llm" and isinstance(d.get("storage_file"), dict):
+                sf = d["storage_file"]
+                self.uses.update({"files", "storage"})
+                if isinstance(d.get("fallback"), dict):
+                    self.uses.add("fallback_files")
+                self.storage_prefix(sf)
+                if sf.get("source") == "file":
+                    self.storage_file_var(sf)
             if t == "llm" and isinstance(d.get("fallback"), dict) and d.get("include_attachments"): self.uses.add("fallback_files")
             if t in ("condition", "decision"): self.uses.add("routing")
             if t == "decision": self.uses.add("decide")
@@ -309,6 +328,11 @@ class GraphWriter:
             if t == "tool" and d.get("mode") == "code": self.uses.add("code")
             if t == "tool" and d.get("mode") == "http": self.uses.add("http")
             if t == "dataset": self.uses.update({"templates", "dataset"})
+            if t == "storage":
+                self.uses.update({"templates", "storage"})
+                self.storage_prefix(d)
+                if d.get("operation", "read_file") == "read_file" and d.get("source") == "file":
+                    self.storage_file_var(d)
             if t == "retriever": self.uses.add("retrieve"); self.kb_prefix(d)
             if t == "mcp": self.note_mcp(d)
             if t == "email": self.uses.add("send_email")
@@ -317,9 +341,11 @@ class GraphWriter:
                 if self.handoff_raw(g, n["id"]): self.uses.add("handoff")
                 sources = {x.get("source") for x in d.get("tools") or [] if isinstance(x, dict)}
                 if "dataset" in sources: self.uses.add("dataset")
+                if "storage" in sources: self.uses.add("storage")
                 if "knowledge" in sources: self.uses.add("retrieve")
                 for tool in d.get("tools") or []:
                     if isinstance(tool, dict) and tool.get("source") == "knowledge": self.kb_prefix(tool)
+                    if isinstance(tool, dict) and tool.get("source") == "storage": self.storage_prefix(tool)
                 if "http" in sources: self.uses.add("http")
                 for tool in d.get("tools") or []:
                     if isinstance(tool, dict) and tool.get("source") == "mcp": self.note_mcp(tool)
@@ -385,6 +411,20 @@ class GraphWriter:
         if sid not in servers: servers[sid] = f"MANAGED_{len(servers) + 1}"
         return servers[sid]
 
+    def storage_prefix(self, data: dict) -> str:
+        """STORAGE_COLLECTION_<n>: environment variable prefix per Storage collection, in order of first use."""
+        cols = self.__dict__.setdefault("storage_collections", {})
+        cid = str(data.get("_storage_collection") or "")
+        if cid not in cols: cols[cid] = f"STORAGE_COLLECTION_{len(cols) + 1}"
+        return cols[cid]
+
+    def storage_file_var(self, data: dict) -> str:
+        """STORAGE_FILE_<m>_ID: environment variable name for a statically selected Storage file ID."""
+        files = self.__dict__.setdefault("storage_files", {})
+        key = (str(data.get("_storage_collection") or ""), str(data.get("_storage_file") or ""))
+        if key not in files: files[key] = f"STORAGE_FILE_{len(files) + 1}_ID"
+        return files[key]
+
     def export_env_names(self) -> List[str]:
         """Literal environment names this file reads, so a project .env.example can list the numbered ones."""
         names: List[str] = []
@@ -392,6 +432,11 @@ class GraphWriter:
             names += [f"{slot}_PROVIDER", f"{slot}_API_KEY", f"{slot}_BASE_URL"]
         for prefix in getattr(self, "managed_servers", {}).values():
             names += [f"{prefix}_SETTINGS", f"{prefix}_SECRETS"]
+        if getattr(self, "storage_collections", None):
+            names.append("SUPERSTEP_URL")
+            for prefix in self.storage_collections.values():
+                names += [f"{prefix}_ID", f"{prefix}_TOKEN"]
+            names.extend(getattr(self, "storage_files", {}).values())
         for kind in sorted(getattr(self, "approval_channels", ())):
             if kind == "telegram": names += ["APPROVAL_TELEGRAM_BOT_TOKEN", "APPROVAL_TELEGRAM_CHAT_ID"]
             else: names.append(f"APPROVAL_{kind.upper()}_WEBHOOK_URL")

@@ -321,6 +321,7 @@ class _TypeScriptAgentMixin:
         self.add("  const batch = pending.slice(0, n);")
         self.add("  chat.pending = pending.slice(n);")
         dataset_tools = [tool["name"] for tool in d.get("tools") or [] if isinstance(tool, dict) and tool.get("source") == "dataset"]
+        storage_tools = [tool["name"] for tool in d.get("tools") or [] if isinstance(tool, dict) and tool.get("source") == "storage"]
         writes = self.dataset_writes(d)
         if writes:
             self.add("  const stepId = await datasetOperationId(config);  // one receipt per model call: this step plus the call id")
@@ -371,6 +372,10 @@ class _TypeScriptAgentMixin:
         self.add("    }")
         self.add("    const step: AgentStep = { tool: call.name, args: call.args, result: shorten(result, STEP_CHARS), status,")
         self.add("      ms: Math.round((performance.now() - started) * 100) / 100 };")
+        if storage_tools:
+            self.add(f"    if ({lit(storage_tools)}.includes(call.name) && step.args && typeof step.args === \"object\" && !Array.isArray(step.args)) {{")
+            self.add("      step.args = Object.fromEntries(Object.entries(step.args as Record<string, unknown>).filter(([k]) => k !== \"content\"));")
+            self.add("    }")
         if dataset_tools:
             if writes:
                 self.add("    const operation = (call.args as Record<string, unknown> | null)?.operation;")
@@ -439,6 +444,9 @@ class _TypeScriptAgentMixin:
                     self.add(f"    return {head}, {lit(writes)}{', operationId' if self.dataset_writes(d) else ''});")
                 else:
                     self.add(f"    return {head});")
+            elif src == "storage":
+                ops = list(t.get("operations") or ["list_files", "read_file"])
+                self.add(f"    return await storageAgent({lit(self.storage_prefix(t))}, {lit(ops)}, args, {lit(name + ':' + tname)});")
             elif src == "knowledge":
                 self.add(f"    return await retrieve({lit(self.kb_prefix(t))}, String(args.query || \"\"), {number(t.get('top_k'), int) or 4});")
             elif src == "mcp":

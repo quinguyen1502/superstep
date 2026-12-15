@@ -52,7 +52,6 @@ CATALOG: dict[str, tuple[int, str]] = {
     "STORAGE_FILE_UNSUPPORTED": (400, "Only UTF-8 text (.txt), CSV (.csv), Markdown (.md), and JSON (.json) files are supported by workflow Storage steps"),
     "STORAGE_FILE_TOO_LARGE": (413, "The Storage file exceeds the {max_kb} KiB workflow read limit"),
     "STORAGE_FILE_INPUT_MISSING": (400, "The workflow input field '{field}' must contain a Storage file ID"),
-    "STORAGE_EXPORT_UNAVAILABLE": (400, "Node '{node}' uses Storage files, which cannot be exported yet"),
     "STORAGE_SHARE_NOT_FOUND": (404, "This Storage share link is unavailable"),
     "STORAGE_TOKEN_NOT_FOUND": (404, "Storage API token not found"),
     "STORAGE_TOKEN_SCOPE": (403, "The Storage API token does not allow this operation"),

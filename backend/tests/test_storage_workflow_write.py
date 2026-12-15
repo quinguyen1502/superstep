@@ -322,15 +322,19 @@ def test_agent_storage_tools_trace_redaction_and_metadata(client, storage, db, m
         # Trace events must redact write content from args.
         assert secret_body not in (runs[0].events or "")
 
-    # Validation, template sanitization, requirement badges, and export refusal.
+    # Validation, template sanitization, requirement badges, and workflow code export.
     invalid = _storage_node_workflow("Bad", node_data={"collection_id": cid, "operation": "list_files", "limit": 99, "output_field": "result"})
     assert [e.code for e in validate(invalid)] == ["STORAGE_NODE_CONFIG_INVALID"]
     sanitized = templates.sanitize(_agent_storage_workflow("AgentStorage", collection_id=cid, operations=["read_file"]))
     assert sanitized["nodes"][1]["data"]["tools"][0]["collection_id"] == ""
     assert "storage" in templates.requirements_of(sanitized)
 
-    error(client.get(f"/api/workflows/{wf}/export/python", headers=auth("owner")), 400, "STORAGE_EXPORT_UNAVAILABLE")
-    error(client.get(f"/api/workflows/{wf}/export/typescript", headers=auth("owner")), 400, "STORAGE_EXPORT_UNAVAILABLE")
+    for lang in ("python", "typescript"):
+        exp = client.get(f"/api/workflows/{wf}/export/{lang}", headers=auth("owner"))
+        assert exp.status_code == 200, exp.text
+        code = exp.text
+        assert cid not in code and existing["id"] not in code
+        assert "STORAGE_COLLECTION_1" in code
 
     # Verify subgraph scope markers are stripped on save.
     wf_row = client.get(f"/api/workflows/{wf}", headers=auth("owner")).json()["data"]
