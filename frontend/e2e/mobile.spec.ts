@@ -1,3 +1,5 @@
+import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { login, newWorkflow, signIn, SIMPLE } from './helpers'
 import { expectRowAligned } from './helpers/alignment'
@@ -112,9 +114,15 @@ test('From 768px the editor keeps its side-by-side panels', async ({ page }) => 
 async function captureTheme(page: Page, info: TestInfo, name: string) {
   for (const theme of ['light', 'dark'] as const) {
     await page.evaluate(active => document.documentElement.classList.toggle('dark', active === 'dark'), theme)
-    const path = info.outputPath(`${name}-${theme}.png`)
+    const filename = `${name}-${theme}.png`
+    const path = info.outputPath(filename)
     await page.screenshot({ path, animations: 'disabled' })
     await info.attach(`${name}-${theme}`, { path, contentType: 'image/png' })
+    const shotsDir = process.env.MOBILE_POLISH_SHOTS_DIR
+    if (shotsDir) {
+      mkdirSync(shotsDir, { recursive: true })
+      await page.screenshot({ path: join(shotsDir, filename), animations: 'disabled' })
+    }
   }
 }
 
@@ -268,6 +276,27 @@ test('Datasets on mobile splits catalog list and dedicated detail screen, and ma
     const viewer = await viewerCtx.newPage()
     await viewer.goto('/login')
     await signIn(viewer, viewerEmail, 'secret12')
+    await viewer.evaluate(() => localStorage.setItem('lang', 'en'))
+
+    await viewer.goto('/datasets')
+    const listTitle = viewer.getByRole('heading', { name: 'Datasets', exact: true })
+    const listAlert = viewer.locator('#dataset-view-only').locator('..')
+    const listLink = viewer.getByRole('link', { name: 'Support tickets mobile' })
+    const listGroup = listLink.locator('..').locator('..')
+    await expect(listTitle).toBeVisible()
+    await expect(listAlert).toBeVisible()
+    await expect(listLink).toBeVisible()
+    const titleBox = (await listTitle.boundingBox())!
+    const alertBox = (await listAlert.boundingBox())!
+    const groupBox = (await listGroup.boundingBox())!
+    expect(Math.abs(titleBox.x - alertBox.x)).toBeLessThanOrEqual(1)
+    expect(Math.abs(titleBox.x - groupBox.x)).toBeLessThanOrEqual(1)
+    expect(alertBox.y - (titleBox.y + titleBox.height)).toBeGreaterThanOrEqual(8)
+    expect(groupBox.y - (alertBox.y + alertBox.height)).toBeGreaterThanOrEqual(8)
+    await noSideScroll(viewer)
+    await captureTheme(viewer, info, 'mobile-polish-datasets-list')
+
+    await viewer.evaluate(() => localStorage.setItem('lang', 'vi'))
     await viewer.goto(`/datasets/${dataset.id}`)
     await expect(viewer.getByTestId('dataset-row')).toHaveCount(20)
     await expect(viewer.locator('#pending-badge')).toHaveCount(0)
@@ -284,4 +313,86 @@ test('Datasets on mobile splits catalog list and dedicated detail screen, and ma
   } finally {
     await viewerCtx.close()
   }
+})
+
+test('Mobile polish: Settings inline FilterBar, Profile alert icon alignment, Studio MCP copy button, and Storage 2-screen UX', async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.route('**/api/me', async route => {
+    const response = await route.fetch()
+    const body = await response.json()
+    await route.fulfill({ response, json: { ...body, data: { ...body.data, read_only: true } } })
+  })
+  const headers = await login(page)
+  const colName = `Operations docs ${Date.now().toString(36)}`
+  const createdCol = await page.request.post('/api/storage/collections', { headers, data: { name: colName } })
+  expect(createdCol.ok()).toBeTruthy()
+  const cid = (await createdCol.json()).data.id as string
+  for (const [fname, ctype, content] of [
+    ['routing-rules.json', 'application/json', '{"tier":"priority"}\n'],
+    ['release-checklist.txt', 'text/plain', '1. Verify mobile polish\n'],
+  ] as const) {
+    expect((await page.request.post(`/api/storage/collections/${cid}/files`, {
+      headers: { ...headers, 'X-File-Name': encodeURIComponent(fname), 'Content-Type': ctype },
+      data: Buffer.from(content),
+    })).ok()).toBeTruthy()
+  }
+  await page.evaluate(() => localStorage.setItem('lang', 'en'))
+
+  await page.goto('/settings/audit')
+  await expect(page.locator('#audit-filters-action')).toBeVisible()
+  await expectRowAligned([page.locator('#audit-filters-action'), page.locator('#audit-filters-kind')], { label: 'audit mobile filter selects' })
+  await noSideScroll(page)
+  await captureTheme(page, info, 'mobile-polish-audit')
+
+  await page.goto('/settings/channels')
+  await expect(page.locator('#channel-filters-status')).toBeVisible()
+  await expectRowAligned([page.locator('#channel-filters-status'), page.locator('#channel-filters-scope')], { label: 'channels mobile filter selects' })
+  await noSideScroll(page)
+  await captureTheme(page, info, 'mobile-polish-channels')
+
+  await page.goto('/settings/activity')
+  await expect(page.locator('#activity-filters-category')).toBeVisible()
+  await expectRowAligned([page.locator('#activity-filters-category'), page.locator('#activity-filters-since')], { label: 'activity mobile filter selects' })
+  await noSideScroll(page)
+
+  await page.goto('/settings/profile')
+  const roAlert = page.locator('#password-read-only')
+  await roAlert.scrollIntoViewIfNeeded()
+  await expect(roAlert).toBeVisible()
+  const iconBox = (await roAlert.locator('svg').first().boundingBox())!
+  const textBox = (await roAlert.locator('[data-slot="alert-description"]').boundingBox())!
+  expect(Math.abs((iconBox.y + iconBox.height / 2) - (textBox.y + textBox.height / 2))).toBeLessThanOrEqual(1.5)
+  await noSideScroll(page)
+  await captureTheme(page, info, 'mobile-polish-profile-alert')
+
+  await page.goto('/settings/tokens')
+  const mcpCard = page.locator('#studio-mcp-card')
+  await mcpCard.scrollIntoViewIfNeeded()
+  const snippetBox = (await page.locator('#studio-mcp-snippet').boundingBox())!
+  const copyBtnBox = (await page.locator('#studio-mcp-copy-snippet').boundingBox())!
+  const codeHeaderBox = (await mcpCard.locator('[data-slot="code-block-header"]').boundingBox())!
+  expect(copyBtnBox.y).toBeGreaterThanOrEqual(codeHeaderBox.y + codeHeaderBox.height - 1)
+  expect(copyBtnBox.y).toBeGreaterThanOrEqual(snippetBox.y - 1)
+  expect(copyBtnBox.x + copyBtnBox.width).toBeLessThanOrEqual(snippetBox.x + snippetBox.width + 1)
+  await expectRowAligned([page.locator('#studio-mcp-endpoint').locator('..'), page.locator('#studio-mcp-copy-url')], { label: 'studio mcp endpoint row' })
+  await noSideScroll(page)
+  await captureTheme(page, info, 'mobile-polish-studio-mcp')
+
+  await page.goto('/storage')
+  const colLink = page.getByRole('link', { name: colName })
+  await expect(colLink).toBeVisible()
+  await expect(page.getByRole('banner')).toBeVisible()
+  await noSideScroll(page)
+  await captureTheme(page, info, 'mobile-polish-storage-list')
+
+  await colLink.click()
+  await expect(page.getByTestId('storage-mobile-header')).toBeVisible()
+  await expect(page.getByRole('banner')).toHaveCount(0)
+  await expectRowAligned([
+    page.getByRole('searchbox'),
+    page.getByRole('button', { name: 'List', exact: true }),
+    page.getByRole('button', { name: 'Grid', exact: true }),
+  ], { label: 'storage mobile detail search and layout row' })
+  await noSideScroll(page)
+  await captureTheme(page, info, 'mobile-polish-storage-detail')
 })

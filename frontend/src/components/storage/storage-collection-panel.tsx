@@ -1,7 +1,8 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { ChevronRight, Download, Eye, FolderOpen, Info, LayoutGrid, LayoutList, Loader2, MoreHorizontal, Search, SearchX, Trash2, Upload } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Download, Eye, FolderOpen, Info, LayoutGrid, LayoutList, Loader2, MoreHorizontal, Search, SearchX, Trash2, Upload } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
+import { Tip } from '@/components/tip'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -17,6 +18,7 @@ import { api, ApiError } from '@/lib/api'
 import { fmtDate } from '@/lib/i18n'
 import { type Team } from '@/lib/rbac'
 import { collectionUrl, fileSize, fileUrl, storageAccessLost, type StorageDetail, type StorageFile, type StoragePage } from '@/lib/storage'
+import { cn } from '@/lib/utils'
 import { StorageAccessPanel } from './storage-access-panel'
 import { fileExtensionBadge, StorageFileIcon } from './storage-file-icon'
 import { StorageFilePreviewDialog } from './storage-file-preview-dialog'
@@ -27,9 +29,10 @@ type ViewMode = 'list' | 'grid'
 
 const VIEW_KEY = 'studio-storage-view-mode'
 
-export function StorageCollectionPanel({ id, teams, tab = 'files', grantWorkflow, onTabChange, onCatalogChange }: {
+export function StorageCollectionPanel({ id, teams, mobileDetail = false, tab = 'files', grantWorkflow, onTabChange, onCatalogChange }: {
   id: string
   teams: Team[] | null
+  mobileDetail?: boolean
   tab?: 'files' | 'access'
   grantWorkflow?: string
   onTabChange?: (tab: 'files' | 'access') => void
@@ -206,29 +209,72 @@ export function StorageCollectionPanel({ id, teams, tab = 'files', grantWorkflow
     })
   }
 
-  if (detailError) return <div className="p-4 md:p-6">
-    <Alert variant="destructive">
-      <AlertDescription>
-        <span>{detailError}</span>
-        <Button variant="outline" onClick={() => setDetailError('')}>{t('common.retry')}</Button>
-      </AlertDescription>
-    </Alert>
-  </div>
-
-  if (!detail) return <div role="status" className="space-y-3 p-4 md:p-6">
-    <span className="sr-only">{t('common.loading')}</span><Skeleton className="h-7 w-44" /><Skeleton className="h-24 w-full" />
-  </div>
-
-  const usage = detail.usage
-  const teamName = detail.team_id ? teams?.find(team => team.id === detail.team_id)?.name ?? t('dataset.team') : t('dataset.personal')
+  const usage = detail?.usage
+  const teamName = detail ? (detail.team_id ? teams?.find(team => team.id === detail.team_id)?.name ?? t('dataset.team') : t('dataset.personal')) : ''
   const size = (bytes: number) => fileSize(bytes, i18n.language)
+
+  const actionsMenu = detail?.can_write && usage ? <DropdownMenu modal={false}>
+    <DropdownMenuTrigger asChild>
+      <Button variant={mobileDetail ? 'ghost' : 'outline'} size="icon" aria-label={t('storage.collectionActions')}><MoreHorizontal /></Button>
+    </DropdownMenuTrigger>
+    <DropdownMenuContent align="end" className="w-max max-w-(--radix-dropdown-menu-content-available-width)">
+      <DropdownMenuItem variant="destructive" disabled={usage.files > 0} onSelect={() => askDelete(detail.name)}>
+        <Trash2 /><span>{t('storage.deleteCollection')}</span>
+      </DropdownMenuItem>
+      {usage.files > 0 && <>
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel className="max-w-64 text-xs font-normal text-muted-foreground">
+          {t('storage.deleteCollectionNonEmpty')}
+        </DropdownMenuLabel>
+      </>}
+    </DropdownMenuContent>
+  </DropdownMenu> : null
+
+  const mobileHeader = mobileDetail ? <header data-testid="storage-mobile-header" className="flex h-14 shrink-0 items-center gap-2 border-b bg-background px-2">
+    <Tip tip={t('storage.backToStorage')}>
+      <Button variant="ghost" size="icon" asChild>
+        <Link to="/storage" id="storage-back-btn" aria-label={t('storage.backToStorage')}><ArrowLeft /></Link>
+      </Button>
+    </Tip>
+    <div className="min-w-0 flex-1">
+      <h1 id="storage-collection-name" className="truncate text-sm font-semibold">{detail ? detail.name : t('storage.title')}</h1>
+      {detail && usage && <p className="truncate text-xs tabular-nums text-muted-foreground">
+        {teamName} · {t('storage.fileUsage', { used: usage.files, limit: usage.file_limit })} · {t('storage.byteUsage', { used: size(usage.bytes), limit: size(usage.byte_limit) })}
+      </p>}
+    </div>
+    {detail?.can_write && <div className="flex shrink-0 items-center gap-1">
+      <Tip tip={t('storage.uploadFile')}>
+        <Button type="button" variant="outline" size="icon" aria-label={t('storage.uploadFile')} onClick={() => setUploadOpen(true)}><Upload /></Button>
+      </Tip>
+      {actionsMenu}
+    </div>}
+  </header> : null
+
+  if (detailError) return <section className="flex min-w-0 flex-col">
+    {mobileHeader}
+    <div className="p-4 md:p-6">
+      <Alert variant="destructive">
+        <AlertDescription>
+          <span>{detailError}</span>
+          <Button variant="outline" onClick={() => setDetailError('')}>{t('common.retry')}</Button>
+        </AlertDescription>
+      </Alert>
+    </div>
+  </section>
+
+  if (!detail || !usage) return <section className="flex min-w-0 flex-col">
+    {mobileHeader}
+    <div role="status" className="space-y-3 p-4 md:p-6">
+      <span className="sr-only">{t('common.loading')}</span><Skeleton className="h-7 w-44" /><Skeleton className="h-24 w-full" />
+    </div>
+  </section>
 
   const filesContent = <div className="space-y-4">
     {!detail.can_write && <Alert><Info /><AlertDescription>{t('storage.readOnly')}</AlertDescription></Alert>}
 
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <div className="relative w-full sm:max-w-xs">
-        <Search aria-hidden="true" className="pointer-events-none absolute top-2 left-2.5 size-4 text-muted-foreground" />
+    <div className="flex items-center justify-between gap-2">
+      <div className="relative min-w-0 flex-1 sm:max-w-xs">
+        <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input type="search" className="pl-8" aria-label={t('storage.search')} placeholder={t('storage.search')}
           value={query} maxLength={255} onChange={event => {
             setQuery(event.target.value)
@@ -236,14 +282,14 @@ export function StorageCollectionPanel({ id, teams, tab = 'files', grantWorkflow
             setFileError('')
           }} />
       </div>
-      <div role="group" aria-label={t('storage.viewMode')} className="flex items-center gap-1">
+      <div role="group" aria-label={t('storage.viewMode')} className="flex shrink-0 items-center gap-1">
         <Button type="button" variant={view === 'list' ? 'secondary' : 'outline'}
           aria-pressed={view === 'list'} onClick={() => changeView('list')}>
-          <LayoutList />{t('storage.listView')}
+          <LayoutList /><span className="max-sm:sr-only">{t('storage.listView')}</span>
         </Button>
         <Button type="button" variant={view === 'grid' ? 'secondary' : 'outline'}
           aria-pressed={view === 'grid'} onClick={() => changeView('grid')}>
-          <LayoutGrid />{t('storage.gridView')}
+          <LayoutGrid /><span className="max-sm:sr-only">{t('storage.gridView')}</span>
         </Button>
       </div>
     </div>
@@ -345,8 +391,9 @@ export function StorageCollectionPanel({ id, teams, tab = 'files', grantWorkflow
       onClick={() => { setFileError(''); setOffset(files.next_offset!) }}>{t('storage.moreFiles')}</Button>}
   </div>
 
-  return <section className="min-w-0 space-y-3" aria-labelledby="storage-collection-name">
-    <div className="flex flex-wrap items-start justify-between gap-3 px-4 pt-4 md:px-6">
+  return <section className={cn('min-w-0', mobileDetail ? 'flex flex-col' : 'space-y-3')} aria-labelledby="storage-collection-name">
+    {mobileHeader}
+    {!mobileDetail && <div className="flex flex-wrap items-start justify-between gap-3 px-4 pt-4 md:px-6">
       <div className="min-w-0 space-y-1">
         <div className="flex items-center gap-1 text-xs text-muted-foreground">
           <Link to="/storage" className="hover:text-foreground">{t('storage.title')}</Link>
@@ -365,27 +412,12 @@ export function StorageCollectionPanel({ id, teams, tab = 'files', grantWorkflow
       </div>
       {detail.can_write && <div className="flex shrink-0 items-center gap-2">
         <Button type="button" onClick={() => setUploadOpen(true)}><Upload />{t('storage.uploadFile')}</Button>
-        <DropdownMenu modal={false}>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="icon" aria-label={t('storage.collectionActions')}><MoreHorizontal /></Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-max max-w-(--radix-dropdown-menu-content-available-width)">
-            <DropdownMenuItem variant="destructive" disabled={usage.files > 0} onSelect={() => askDelete(detail.name)}>
-              <Trash2 /><span>{t('storage.deleteCollection')}</span>
-            </DropdownMenuItem>
-            {usage.files > 0 && <>
-              <DropdownMenuSeparator />
-              <DropdownMenuLabel className="max-w-64 text-xs font-normal text-muted-foreground">
-                {t('storage.deleteCollectionNonEmpty')}
-              </DropdownMenuLabel>
-            </>}
-          </DropdownMenuContent>
-        </DropdownMenu>
+        {actionsMenu}
       </div>}
-    </div>
+    </div>}
 
     {detail.can_write ? <Tabs value={tab} onValueChange={value => onTabChange?.(value as 'files' | 'access')} className="gap-0">
-      <TabsList variant="panel" className="border-t" aria-label={t('storage.title')}>
+      <TabsList variant="panel" className={cn(!mobileDetail && 'border-t')} aria-label={t('storage.title')}>
         <TabsTrigger value="files" className="flex-none">{t('storage.filesTab')}</TabsTrigger>
         <TabsTrigger value="access" className="flex-none">{t('storage.accessTab')}</TabsTrigger>
       </TabsList>
@@ -393,7 +425,7 @@ export function StorageCollectionPanel({ id, teams, tab = 'files', grantWorkflow
       <TabsContent value="access" className="p-4 md:px-6">
         <StorageAccessPanel collectionId={id} workflow={grantWorkflow} onAccessLost={clearAccess} />
       </TabsContent>
-    </Tabs> : <div className="border-t p-4 md:px-6">{filesContent}</div>}
+    </Tabs> : <div className={cn(!mobileDetail && 'border-t', 'p-4 md:px-6')}>{filesContent}</div>}
 
     {uploadOpen && detail.can_write && <StorageUploadDialog
       collectionName={detail.name}

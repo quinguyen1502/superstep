@@ -168,7 +168,9 @@ test('drops a file in a team collection and removes stale metadata after members
     })
     await viewer.goto('/login')
     await signIn(viewer, email, 'secret12')
-    await viewer.goto(page.url())
+    const collectionUrl = page.url()
+    const storageListUrl = new URL('/storage', collectionUrl).toString()
+    await viewer.goto(storageListUrl)
     const nav = viewer.getByRole('navigation', { name: vi.dataset.navigation })
     await expect(nav.getByRole('link', { name: vi.storage.title })).toBeVisible()
     const headerBounds = (await viewer.getByRole('banner').boundingBox())!
@@ -176,7 +178,26 @@ test('drops a file in a team collection and removes stale metadata after members
     const navBounds = (await nav.boundingBox())!
     expect(logoBounds.y - headerBounds.y).toBeGreaterThanOrEqual(8)
     expect(headerBounds.y + headerBounds.height - navBounds.y - navBounds.height).toBeGreaterThanOrEqual(8)
+    const collectionLink = viewer.getByRole('link', { name })
+    await expect(collectionLink).toBeVisible()
+    expect(await viewer.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+
+    await collectionLink.click()
+    await expect(viewer).toHaveURL(collectionUrl)
+    await expect(viewer.getByRole('banner')).toHaveCount(0)
+    await expect(viewer.getByRole('navigation', { name: vi.dataset.navigation })).toHaveCount(0)
+    const mobileHeader = viewer.getByTestId('storage-mobile-header')
+    await expect(mobileHeader).toBeVisible()
+    expect(Math.round((await mobileHeader.boundingBox())!.y)).toBe(0)
+    const backBtn = mobileHeader.locator('#storage-back-btn')
+    await expect(backBtn).toBeVisible()
+    await expect(mobileHeader.getByRole('heading', { name })).toBeVisible()
     await expect(viewer.getByText(vi.storage.readOnly)).toBeVisible()
+    await expectRowAligned([
+      viewer.getByRole('searchbox'),
+      viewer.getByRole('button', { name: vi.storage.listView, exact: true }),
+      viewer.getByRole('button', { name: vi.storage.gridView, exact: true }),
+    ], { label: 'mobile storage search and layout toolbar' })
     await expect(viewer.getByRole('button', { name: vi.storage.previewNamed.replace('{{name}}', filename) })).toBeEnabled()
     await expect(viewer.getByRole('button', { name: vi.storage.downloadNamed.replace('{{name}}', filename) })).toBeEnabled()
     await expect(viewer.getByRole('button', { name: vi.storage.createCollection })).toHaveCount(0)
@@ -190,9 +211,13 @@ test('drops a file in a team collection and removes stale metadata after members
     expect((await page.request.delete(`/api/teams/${teamId}/members/${viewerId}`, { headers })).ok()).toBeTruthy()
     await viewer.getByRole('searchbox').fill('meeting')
     await expect(viewer.getByRole('alert')).toContainText(vi.errors.STORAGE_COLLECTION_NOT_FOUND)
+    await expect(viewer.getByTestId('storage-mobile-header')).toBeVisible()
     await expect(viewer.getByRole('heading', { name })).toHaveCount(0)
     await expect(viewer.getByRole('link', { name })).toHaveCount(0)
     await expect(viewer.getByText(filename)).toHaveCount(0)
+    await backBtn.click()
+    await expect(viewer).toHaveURL(/\/storage$/)
+    await expect(viewer.getByRole('link', { name })).toHaveCount(0)
   } finally {
     await viewerContext.close()
   }

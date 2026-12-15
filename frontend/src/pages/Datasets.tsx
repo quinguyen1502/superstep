@@ -195,8 +195,8 @@ export function DatasetsPage() {
 
   const mobileEmpty = mobileList && Boolean(catalog && !catalog.items.length)
   const viewOnlyNotice = viewOnly ? <div className={cn('flex gap-2 px-4 pt-2 text-xs text-muted-foreground md:items-start md:px-6 md:pt-4 md:text-sm',
-    mobileDetail && 'px-3 py-2', viewOnlyOpen ? 'items-start' : 'items-center')}>
-    <Info className="size-4 shrink-0 md:mt-0.5" aria-hidden="true" />
+    mobileDetail && 'bg-muted/30 px-3 py-2', viewOnlyOpen ? 'items-start' : 'items-center')}>
+    <Info className={cn('size-4 shrink-0 md:mt-0.5', viewOnlyOpen && 'mt-0.5')} aria-hidden="true" />
     <p id="dataset-view-only" className={cn('min-w-0 flex-1', !viewOnlyOpen && 'max-md:line-clamp-1')}>{viewOnly}</p>
     <Button type="button" variant="ghost" size="icon-xs" className={cn('shrink-0 md:hidden', viewOnlyOpen && '-mt-1')}
       aria-expanded={viewOnlyOpen} aria-controls="dataset-view-only"
@@ -221,8 +221,8 @@ export function DatasetsPage() {
       ? 'md:grid-cols-[3.25rem_minmax(0,1fr)]' : 'md:grid-cols-[13rem_minmax(0,1fr)]')}>
       {!(mobileDetail || mobileEmpty) && <aside aria-label={t('dataset.catalog')}
         className={cn('min-w-0 border-b bg-sidebar text-sidebar-foreground md:border-r md:border-b-0',
-          mobileList && 'max-md:border-b-0 max-md:bg-background max-md:text-foreground')}>
-        <div className={cn('flex items-center gap-1 p-2', sidebarCollapsed && 'md:flex-col', mobileList && 'gap-2 px-4 py-3')}>
+          mobileList && 'space-y-4 max-md:border-b-0 max-md:bg-background max-md:p-4 max-md:text-foreground')}>
+        <div className={cn('flex items-center gap-1', mobileList ? 'gap-3' : 'p-2', sidebarCollapsed && 'md:flex-col')}>
           {!mobile && <Tip tip={t(sidebarCollapsed ? 'dataset.expandCatalog' : 'dataset.collapseCatalog')}>
             <Button type="button" variant="ghost" size="icon" aria-label={t(sidebarCollapsed ? 'dataset.expandCatalog' : 'dataset.collapseCatalog')}
               aria-controls="dataset-catalog-list" aria-expanded={!sidebarCollapsed} onClick={() => {
@@ -230,7 +230,7 @@ export function DatasetsPage() {
                 localStorage.setItem(SIDEBAR_KEY, collapsed ? '0' : '1')
               }}>{sidebarCollapsed ? <PanelLeftOpen /> : <PanelLeftClose />}</Button>
           </Tip>}
-          <h1 className={cn('min-w-0 flex-1 truncate font-semibold', mobileList ? 'text-base' : 'text-sm', sidebarCollapsed && 'md:sr-only')}>{t('dataset.title')}</h1>
+          <h1 className={cn('min-w-0 flex-1 truncate font-semibold', mobileList ? 'text-2xl tracking-tight' : 'text-sm', sidebarCollapsed && 'md:sr-only')}>{t('dataset.title')}</h1>
           <Tip tip={viewOnly ?? t('dataset.createDataset')}>
             <span className={cn('inline-flex', sidebarCollapsed && 'ml-auto md:ml-0')} tabIndex={viewOnly ? 0 : undefined}>
               <Button size="icon" variant="outline" disabled={!editable} aria-describedby={viewOnly ? 'dataset-view-only' : undefined}
@@ -238,32 +238,58 @@ export function DatasetsPage() {
             </span>
           </Tip>
         </div>
-        {mobileList && !mobileEmpty && viewOnlyNotice}
-        <div id="dataset-catalog-list" className={cn('space-y-2 pb-2', mobileList ? 'px-4' : 'px-2', sidebarCollapsed && 'max-md:hidden')}>
+        {mobileList && !mobileEmpty && viewOnly && <Alert>
+          <Info aria-hidden="true" />
+          <AlertDescription id="dataset-view-only">{viewOnly}</AlertDescription>
+        </Alert>}
+        <div id="dataset-catalog-list" className={cn(mobileList ? 'space-y-4' : 'space-y-2 px-2 pb-2', sidebarCollapsed && 'max-md:hidden')}>
           {catalogError && !sidebarCollapsed && <Alert variant="destructive"><AlertDescription>{catalogError}
             <Button variant="outline" onClick={() => void loadCatalog()}>{t('common.retry')}</Button>
           </AlertDescription></Alert>}
           {!catalog && !catalogError && !sidebarCollapsed && <p className="text-sm text-muted-foreground">{t('common.loading')}</p>}
           {catalog && !catalog.items.length && !sidebarCollapsed && <p className="text-sm text-muted-foreground">{t('dataset.noDatasets')}</p>}
-          {Array.from(groups, ([scope, items]) => <div key={scope} className="grid gap-1">
-            {!sidebarCollapsed && <span className="truncate px-2 text-xs font-medium text-muted-foreground">{scopeName(items[0])}</span>}
-            {items.map(item => {
-              const entry = <Button key={item.id} asChild size={sidebarCollapsed ? 'icon' : 'default'} variant={item.id === id ? 'secondary' : 'ghost'}
-                className={cn('min-w-0', !sidebarCollapsed && 'justify-start')}>
-                <Link to={`/datasets/${item.id}`} aria-label={item.name} aria-current={item.id === id ? 'page' : undefined}>
-                  <Table2 />{!sidebarCollapsed && <span className="truncate">{item.name}</span>}
-                  {mobile && <ChevronRight aria-hidden="true" className="ml-auto text-muted-foreground" />}
-                </Link>
-              </Button>
-              return sidebarCollapsed ? <Tooltip key={item.id}>
-                <TooltipTrigger asChild>{entry}</TooltipTrigger>
-                <TooltipContent side="right" sideOffset={8}>{item.name}</TooltipContent>
-              </Tooltip> : entry
-            })}
-          </div>)}
+          {Array.from(groups, ([scope, items]) => mobileList ? (
+            <div key={scope} className="space-y-2">
+              <h2 className="truncate text-xs font-medium text-muted-foreground">{scopeName(items[0])}</h2>
+              <div className="divide-y overflow-hidden rounded-lg border bg-card">
+                {items.map(item => (
+                  <Link
+                    key={item.id}
+                    to={`/datasets/${item.id}`}
+                    aria-label={item.name}
+                    aria-current={item.id === id ? 'page' : undefined}
+                    className="flex min-h-11 items-center gap-3 px-3.5 py-2.5 text-sm font-medium text-card-foreground transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  >
+                    <Table2 aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                    <span className="min-w-0 flex-1 truncate">{item.name}</span>
+                    <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                  </Link>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div key={scope} className="grid gap-1">
+              {!sidebarCollapsed && <span className="truncate px-2 text-xs font-medium text-muted-foreground">{scopeName(items[0])}</span>}
+              {items.map(item => {
+                const entry = <Button key={item.id} asChild size={sidebarCollapsed ? 'icon' : 'default'} variant={item.id === id ? 'secondary' : 'ghost'}
+                  className={cn('min-w-0', !sidebarCollapsed && 'justify-start')}>
+                  <Link to={`/datasets/${item.id}`} aria-label={item.name} aria-current={item.id === id ? 'page' : undefined}>
+                    <Table2 />{!sidebarCollapsed && <span className="truncate">{item.name}</span>}
+                    {mobile && <ChevronRight aria-hidden="true" className="ml-auto text-muted-foreground" />}
+                  </Link>
+                </Button>
+                return sidebarCollapsed ? <Tooltip key={item.id}>
+                  <TooltipTrigger asChild>{entry}</TooltipTrigger>
+                  <TooltipContent side="right" sideOffset={8}>{item.name}</TooltipContent>
+                </Tooltip> : entry
+              })}
+            </div>
+          ))}
           {catalog?.next_offset != null && <Tip tip={t('dataset.moreDatasets')}>
-            <Button variant="outline" size={sidebarCollapsed ? 'icon' : 'default'} aria-label={t('dataset.moreDatasets')}
-              onClick={() => void loadCatalog(catalog.next_offset!)}>{sidebarCollapsed ? <Plus /> : t('dataset.moreDatasets')}</Button>
+            <Button variant="outline" size={sidebarCollapsed ? 'icon' : 'default'} className={cn(mobileList && 'w-full')}
+              aria-label={t('dataset.moreDatasets')} onClick={() => void loadCatalog(catalog.next_offset!)}>
+              {sidebarCollapsed ? <Plus /> : t('dataset.moreDatasets')}
+            </Button>
           </Tip>}
         </div>
       </aside>}

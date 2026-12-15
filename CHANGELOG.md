@@ -4,6 +4,23 @@ All notable changes to Superstep. Versions follow [Semantic Versioning](https://
 
 ## Unreleased
 
+## 0.16.1 (2026-12-15)
+
+### Changed
+
+- **Mobile Storage two-screen flow and Datasets list layout.** Split mobile Storage into a catalog list screen and a dedicated full-height detail bar that hides the app header, centers the search icon, and keeps the search box inline with List/Grid controls. Rebalanced the mobile Datasets list with a page-scale header, framed read-only alert, and bordered grouped cards aligned to one edge.
+- **Inline Settings filter selectors on mobile.** Arranged `FilterBar` filter dropdowns side-by-side in a two-column grid on narrow viewports across Audit log, Channels, and Activity while keeping desktop row layout unchanged.
+- **Studio MCP code snippet copy placement.** Moved the Studio MCP snippet copy button inside the top-right corner of the code content area with right text clearance and aligned the endpoint URL row.
+
+### Fixed
+
+- **Alert icon vertical alignment.** Aligned leading SVG icons with the first text line on single-line, multi-line, and titled `Alert` components in `@superstep/react`, and matched multi-line icon alignment on the Approvals sent status banner.
+
+### Upgrade
+
+- The server, frontend, Python SDK, CLI, and installer use **0.16.1**. `@superstep/react` (**0.1.7**) ships the `Alert` icon alignment fix. `@superstep/sdk` (**0.5.0**) is unchanged and is not republished.
+- No new database migrations since **0.16.0** (migration **0079** remains head).
+
 ## 0.16.0 (2026-12-09)
 
 ### Added
