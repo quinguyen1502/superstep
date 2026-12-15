@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import get_args
 
 from ..core.dataset_types import COLUMN_KEY_PATTERN, ColumnKind, FILTER_OPERATORS, SummaryFunction
-from . import checks as C
+from . import checks as C, storage_files
 from .tools import PARAMETERS as BUILTIN_TOOL_PARAMETERS
 from .validator import TYPES as NODE_TYPES
 
@@ -24,6 +24,12 @@ def capabilities_payload() -> dict:
             "node_operations": ["find_rows", "aggregate_rows", "get_row", "insert_row", "upsert_row"],
             "grant_permissions": ["read", "write", "read_write"],
         },
+        "storage": {
+            "node_operations": list(storage_files.NODE_OPERATIONS),
+            "agent_operations": list(storage_files.AGENT_OPERATIONS),
+            "grant_permissions": ["read", "write", "read_write"],
+            "supported_text_extensions": sorted(storage_files.ALLOWED_EXTS),
+        },
         "test_checks": {
             "kinds": list(C.KINDS),
             "status_values": list(C.STATUSES),
@@ -37,7 +43,7 @@ def capabilities_payload() -> dict:
                 "start_and_end": "Every workflow needs exactly one start node and at least one end node.",
                 "state_entry": {"name": "snake_case_key", "type": "string|number|boolean|object|array", "reducer": "replace|append"},
             },
-            "safety": "Studio Authoring MCP is non-destructive: delete tools are omitted and workflow dataset grants always set allow_delete=false.",
+            "safety": "Studio Authoring MCP is non-destructive: delete/revoke tools are omitted and workflow dataset grants always set allow_delete=false.",
         },
     }
 
@@ -296,6 +302,94 @@ TOOLS: list[dict] = [
                 "test_ids": {"type": "array", "items": {"type": "string"}},
                 "mock": {"type": "boolean", "default": True},
                 "version": {"type": "integer", "minimum": 1},
+            },
+        },
+    },
+    {
+        "name": "studio_list_storage_collections",
+        "scope": READ_SCOPE,
+        "read_only": True,
+        "description": "List private Storage collections visible to the authenticated user.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 50},
+                "offset": {"type": "integer", "minimum": 0, "default": 0},
+            },
+        },
+    },
+    {
+        "name": "studio_list_storage_files",
+        "scope": READ_SCOPE,
+        "read_only": True,
+        "description": "List or search ready files in a Storage collection.",
+        "input_schema": {
+            "type": "object",
+            "required": ["collection_id"],
+            "properties": {
+                "collection_id": {"type": "string"},
+                "q": {"type": "string", "maxLength": 255},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 50},
+                "offset": {"type": "integer", "minimum": 0, "default": 0},
+            },
+        },
+    },
+    {
+        "name": "studio_read_storage_file",
+        "scope": READ_SCOPE,
+        "read_only": True,
+        "description": "Read metadata and bounded UTF-8 text content of a supported Storage file (.txt, .csv, .md, .json).",
+        "input_schema": {
+            "type": "object",
+            "required": ["collection_id", "file_id"],
+            "properties": {
+                "collection_id": {"type": "string"},
+                "file_id": {"type": "string"},
+            },
+        },
+    },
+    {
+        "name": "studio_create_storage_collection",
+        "scope": WRITE_SCOPE,
+        "read_only": False,
+        "description": "Create a personal or team-scoped Storage collection.",
+        "input_schema": {
+            "type": "object",
+            "required": ["name"],
+            "properties": {
+                "name": {"type": "string"},
+                "team_id": {"type": "string"},
+            },
+        },
+    },
+    {
+        "name": "studio_upload_storage_text_file",
+        "scope": WRITE_SCOPE,
+        "read_only": False,
+        "description": "Upload a bounded UTF-8 text, CSV, Markdown, or JSON file (.txt, .csv, .md, .json) into a Storage collection.",
+        "input_schema": {
+            "type": "object",
+            "required": ["collection_id", "name", "content"],
+            "properties": {
+                "collection_id": {"type": "string"},
+                "name": {"type": "string"},
+                "content": {},
+                "upload_key": {"type": "string", "maxLength": 128},
+            },
+        },
+    },
+    {
+        "name": "studio_grant_storage_workflow",
+        "scope": WRITE_SCOPE,
+        "read_only": False,
+        "description": "Grant a workflow read, write, or read_write access to a Storage collection.",
+        "input_schema": {
+            "type": "object",
+            "required": ["collection_id", "workflow_id"],
+            "properties": {
+                "collection_id": {"type": "string"},
+                "workflow_id": {"type": "string"},
+                "permission": {"type": "string", "enum": ["read", "write", "read_write"], "default": "read"},
             },
         },
     },

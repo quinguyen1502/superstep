@@ -415,6 +415,7 @@ def studio_mcp_service() -> StudioMcpService:
         knowledge=knowledge_service(),
         mcp=mcp_service(),
         storage=storage_service(),
+        storage_runtime=storage_runtime_service(),
         channels=channel_service(),
     )
 
