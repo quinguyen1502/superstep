@@ -4,6 +4,7 @@ import { api, ApiError } from '@/lib/api'
 export const collectionsUrl = '/api/storage/collections'
 export const collectionUrl = (id: string) => `${collectionsUrl}/${encodeURIComponent(id)}`
 export const collectionAccessUrl = (id: string) => `${collectionUrl(id)}/access`
+export const collectionTokensUrl = (id: string) => `${collectionUrl(id)}/tokens`
 export const collectionGrantUrl = (id: string, workflowId: string) =>
   `${collectionAccessUrl(id)}/grants/${encodeURIComponent(workflowId)}`
 export const storagePath = (id: string) => `/storage/${encodeURIComponent(id)}`
@@ -27,6 +28,10 @@ export const storageGrantPermissions: readonly StorageGrantPermission[] = ['read
 export type StorageGrant = {
   workflow_id: string; workflow_name: string | null; permission: StorageGrantPermission; created: number
 }
+export type StorageApiToken = {
+  id: string; name: string; permission: StorageGrantPermission; allow_delete: boolean; prefix: string; created: number
+}
+export type StorageApiTokenCreated = StorageApiToken & { token: string }
 export type StorageAccess = { grants: StorageGrant[]; workflows: { id: string; name: string | null }[] }
 export type StorageGrantStatus = {
   granted: boolean; permission?: StorageGrantPermission | null; in_scope: boolean; can_manage: boolean

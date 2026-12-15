@@ -13,6 +13,7 @@ STORAGE_VIEW_PAGE = "/storage-view"
 PUBLIC_STORAGE_VIEW = "/api/public/v1/storage-view"
 STORAGE_SHARE_HEADER = "X-Storage-Share"
 STORAGE_SHARE_MANAGEMENT = re.compile(r"^/api/storage/collections/[^/]+/shares(?:/.*)?$")
+STORAGE_TOKEN_MANAGEMENT = re.compile(r"^/api/storage/collections/[^/]+/tokens(?:/.*)?$")
 
 PUBLIC_VIEW_HEADERS = {
     "Cache-Control": "no-store",
@@ -31,7 +32,11 @@ def share_response_headers(path: str) -> dict[str, str]:
         or path.startswith(PUBLIC_STORAGE_VIEW + "/")
     ):
         return PUBLIC_VIEW_HEADERS
-    if SHARE_MANAGEMENT.fullmatch(path) or STORAGE_SHARE_MANAGEMENT.fullmatch(path):
+    if (
+        SHARE_MANAGEMENT.fullmatch(path)
+        or STORAGE_SHARE_MANAGEMENT.fullmatch(path)
+        or STORAGE_TOKEN_MANAGEMENT.fullmatch(path)
+    ):
         return {"Cache-Control": "no-store"}
     return {}
 

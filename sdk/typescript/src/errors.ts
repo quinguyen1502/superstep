@@ -98,6 +98,15 @@ export const BY_CODE: Record<string, ErrorClass> = {
   DATASET_ROW_LIMIT: SuperstepError,
   DATASET_ROW_TOO_LARGE: PayloadTooLargeError,
   WORKFLOW_TOO_LARGE: PayloadTooLargeError,
+  // Storage v1
+  STORAGE_DISABLED: NotFoundError,
+  STORAGE_FILE_NOT_FOUND: NotFoundError,
+  STORAGE_NAME_INVALID: InvalidRequestError,
+  STORAGE_UPLOAD_KEY_INVALID: InvalidRequestError,
+  STORAGE_UPLOAD_KEY_CONFLICT: SuperstepError,
+  STORAGE_UPLOAD_PENDING: SuperstepError,
+  STORAGE_QUOTA_EXCEEDED: SuperstepError,
+  STORAGE_TOKEN_SCOPE: PermissionDeniedError,
   // the Chat API v1
   CHAT_NOT_PUBLISHED: NotFoundError,
   CHAT_SESSION_NOT_FOUND: NotFoundError,

@@ -12,6 +12,15 @@ from app.schemas.public_api import RunAcceptedEnvelope, RunResultEnvelope, Sched
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 DATASET_PATH = "/api/datasets/{dataset_id}/connected"
 DATASET_OPS = {"find_rows", "aggregate_rows", "get_row", "insert_row", "upsert_row", "delete_row"}
+STORAGE_FILES_PATH = "/api/v1/storage/collections/{collection_id}/files"
+STORAGE_FILE_PATH = "/api/v1/storage/collections/{collection_id}/files/{file_id}"
+STORAGE_OPS = {
+    ("get", STORAGE_FILES_PATH): "listStorageFiles",
+    ("post", STORAGE_FILES_PATH): "uploadStorageFile",
+    ("get", STORAGE_FILE_PATH): "getStorageFile",
+    ("get", f"{STORAGE_FILE_PATH}/download"): "downloadStorageFile",
+    ("delete", STORAGE_FILE_PATH): "deleteStorageFile",
+}
 PUBLIC_OPS = {
     ("post", "/api/hooks/workflows/{wid}/runs"): "startRun",
     ("get", "/api/hooks/workflows/{wid}/runs/{run_id}"): "getRun",
@@ -54,11 +63,24 @@ def test_public_spec_has_only_the_public_routes(c):
         for method, op in item.items()
     }
     assert {key: op["operationId"] for key, op in ops.items()} == {
-        **PUBLIC_OPS, ("post", DATASET_PATH): "executeDatasetOperation",
+        **PUBLIC_OPS, **STORAGE_OPS, ("post", DATASET_PATH): "executeDatasetOperation",
     }
     schemes = spec["components"]["securitySchemes"]
     assert schemes["WorkflowToken"] == {**schemes["WorkflowToken"], "type": "apiKey", "in": "header", "name": "X-Workflow-Token"}
     assert schemes["WorkflowBearer"]["scheme"] == "bearer"
+    storage_scheme = schemes["StorageBearer"]
+    assert storage_scheme["type"] == "http" and storage_scheme["scheme"] == "bearer" and storage_scheme["bearerFormat"] == "sttok_…"
+    for key in STORAGE_OPS:
+        op = ops[key]
+        assert op["tags"] == ["Storage"] and op["security"] == [{"StorageBearer": []}]
+        for status, r in op["responses"].items():
+            if key == ("get", f"{STORAGE_FILE_PATH}/download") and status == "200":
+                assert r["content"]["application/octet-stream"]["schema"] == {"type": "string", "format": "binary"}
+                continue
+            schema = r["content"]["application/json"]["schema"]
+            assert "$ref" in schema, f"untyped {key} {status} response"
+            if status.startswith(("4", "5")):
+                assert schema["$ref"].endswith("/ErrorEnvelope") and r["content"]["application/json"]["examples"]
     for key in PUBLIC_OPS:
         op = ops[key]
         assert op["tags"] == ["public"] and op["security"] == [{"WorkflowToken": []}, {"WorkflowBearer": []}]

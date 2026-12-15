@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Superstep public API",
-    "description": "Start workflow runs from other services, manage that workflow's schedules, talk to a published chat, and work with Dataset rows.\n\nAuthenticate with a **workflow token** (`wft_…`) in `X-Workflow-Token` or `Authorization: Bearer`. The workflow owner\ncreates tokens in the editor under **⋯ → API**; each token acts on one workflow only. A schedule it creates runs as\nthe token's owner.\n\nEvery response is an envelope: `{\"success\": true, \"data\": …, \"error\": null}` or\n`{\"success\": false, \"data\": null, \"error\": {\"code\", \"message\", \"details\"}}`. `code` is the stable contract.\n\n**Chat API v1** (`/api/public/v1/chat/{slug}`): the published chat page of a workflow. An anonymous visitor is identified\nby a visitor token: send `X-Chat-Visitor: new` once, keep the `visitor_token` of the answer and send it back in\n`X-Chat-Visitor`. Messages are sent over the WebSocket `/ws/public/v1/chat/{slug}`. Clients must ignore fields they do\nnot know: v1 only grows.\n\n**Dataset Connected v1** (`/api/datasets/{dataset_id}/connected`): run row operations with a scoped Dataset token\n(`dsat_…`) issued under **Datasets → Access → Dataset API tokens**.\n",
-    "version": "1.2.0"
+    "description": "Start workflow runs from other services, manage that workflow's schedules, talk to a published chat, work with Dataset rows, and manage Storage files.\n\nAuthenticate with a **workflow token** (`wft_…`) in `X-Workflow-Token` or `Authorization: Bearer`. The workflow owner\ncreates tokens in the editor under **⋯ → API**; each token acts on one workflow only. A schedule it creates runs as\nthe token's owner.\n\nEvery response is an envelope: `{\"success\": true, \"data\": …, \"error\": null}` or\n`{\"success\": false, \"data\": null, \"error\": {\"code\", \"message\", \"details\"}}`. `code` is the stable contract.\n\n**Chat API v1** (`/api/public/v1/chat/{slug}`): the published chat page of a workflow. An anonymous visitor is identified\nby a visitor token: send `X-Chat-Visitor: new` once, keep the `visitor_token` of the answer and send it back in\n`X-Chat-Visitor`. Messages are sent over the WebSocket `/ws/public/v1/chat/{slug}`. Clients must ignore fields they do\nnot know: v1 only grows.\n\n**Dataset Connected v1** (`/api/datasets/{dataset_id}/connected`): run row operations with a scoped Dataset token\n(`dsat_…`) issued under **Datasets → Access → Dataset API tokens**.\n\n**Storage API v1** (`/api/v1/storage/collections/{collection_id}/files`): list, upload, download, and delete files with a\nscoped Storage token (`sttok_…`) issued under **Storage → Workflow access → Storage API tokens**.\n",
+    "version": "1.3.0"
   },
   "paths": {
     "/api/hooks/workflows/{wid}/runs": {
@@ -3155,6 +3155,897 @@
         }
       }
     },
+    "/api/v1/storage/collections/{collection_id}/files": {
+      "get": {
+        "tags": [
+          "Storage"
+        ],
+        "summary": "List files",
+        "description": "List or search ready files inside the token's Storage collection.",
+        "operationId": "listStorageFiles",
+        "security": [
+          {
+            "StorageBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "collection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "ID of the Storage collection for which the token was issued.",
+              "title": "Collection Id"
+            },
+            "description": "ID of the Storage collection for which the token was issued."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255,
+              "default": "",
+              "title": "Q"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated page of ready files inside the Storage collection.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoragePublicFileListEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED, AUTH_TOKEN_INVALID",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "AUTH_REQUIRED": {
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTH_REQUIRED",
+                        "message": "Authentication required"
+                      }
+                    }
+                  },
+                  "AUTH_TOKEN_INVALID": {
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTH_TOKEN_INVALID",
+                        "message": "Invalid token"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STORAGE_TOKEN_SCOPE",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "STORAGE_TOKEN_SCOPE": {
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "STORAGE_TOKEN_SCOPE",
+                        "message": "The Storage API token does not allow this operation"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "STORAGE_DISABLED",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "STORAGE_DISABLED": {
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "STORAGE_DISABLED",
+                        "message": "Storage is turned off on this server"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Storage"
+        ],
+        "summary": "Upload a file",
+        "description": "Upload a raw binary or text file into the token's Storage collection.",
+        "operationId": "uploadStorageFile",
+        "security": [
+          {
+            "StorageBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "collection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "ID of the Storage collection for which the token was issued.",
+              "title": "Collection Id"
+            },
+            "description": "ID of the Storage collection for which the token was issued."
+          },
+          {
+            "name": "x-file-name",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 4096,
+              "description": "Percent-encoded UTF-8 filename basename.",
+              "title": "X-File-Name"
+            },
+            "description": "Percent-encoded UTF-8 filename basename."
+          },
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 128
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional idempotency key for safe retries.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Optional idempotency key for safe retries."
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Metadata of the uploaded file.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoragePublicFileEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "STORAGE_NAME_INVALID, STORAGE_UPLOAD_KEY_INVALID",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "STORAGE_NAME_INVALID": {
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "STORAGE_NAME_INVALID",
+                        "message": "Enter a valid collection or file name"
+                      }
+                    }
+                  },
+                  "STORAGE_UPLOAD_KEY_INVALID": {
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "STORAGE_UPLOAD_KEY_INVALID",
+                        "message": "Enter a valid upload idempotency key"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED, AUTH_TOKEN_INVALID",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "AUTH_REQUIRED": {
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTH_REQUIRED",
+                        "message": "Authentication required"
+                      }
+                    }
+                  },
+                  "AUTH_TOKEN_INVALID": {
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTH_TOKEN_INVALID",
+                        "message": "Invalid token"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STORAGE_TOKEN_SCOPE",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "STORAGE_TOKEN_SCOPE": {
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "STORAGE_TOKEN_SCOPE",
+                        "message": "The Storage API token does not allow this operation"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "STORAGE_DISABLED",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "STORAGE_DISABLED": {
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "STORAGE_DISABLED",
+                        "message": "Storage is turned off on this server"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STORAGE_UPLOAD_KEY_CONFLICT, STORAGE_UPLOAD_PENDING, STORAGE_QUOTA_EXCEEDED",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "STORAGE_UPLOAD_KEY_CONFLICT": {
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "STORAGE_UPLOAD_KEY_CONFLICT",
+                        "message": "This upload key was already used with a different file"
+                      }
+                    }
+                  },
+                  "STORAGE_UPLOAD_PENDING": {
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "STORAGE_UPLOAD_PENDING",
+                        "message": "The upload is still being processed. Try again shortly"
+                      }
+                    }
+                  },
+                  "STORAGE_QUOTA_EXCEEDED": {
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "STORAGE_QUOTA_EXCEEDED",
+                        "message": "This collection has reached its file count or size limit"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "PAYLOAD_TOO_LARGE": {
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PAYLOAD_TOO_LARGE",
+                        "message": "Payload too large"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/storage/collections/{collection_id}/files/{file_id}": {
+      "get": {
+        "tags": [
+          "Storage"
+        ],
+        "summary": "Get file metadata",
+        "description": "Return metadata for a single ready file inside the token's Storage collection.",
+        "operationId": "getStorageFile",
+        "security": [
+          {
+            "StorageBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "collection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "ID of the Storage collection for which the token was issued.",
+              "title": "Collection Id"
+            },
+            "description": "ID of the Storage collection for which the token was issued."
+          },
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "ID of the ready file inside the Storage collection.",
+              "title": "File Id"
+            },
+            "description": "ID of the ready file inside the Storage collection."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Metadata for the requested Storage file.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoragePublicFileEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED, AUTH_TOKEN_INVALID",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "AUTH_REQUIRED": {
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTH_REQUIRED",
+                        "message": "Authentication required"
+                      }
+                    }
+                  },
+                  "AUTH_TOKEN_INVALID": {
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTH_TOKEN_INVALID",
+                        "message": "Invalid token"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STORAGE_TOKEN_SCOPE",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "STORAGE_TOKEN_SCOPE": {
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "STORAGE_TOKEN_SCOPE",
+                        "message": "The Storage API token does not allow this operation"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "STORAGE_FILE_NOT_FOUND, STORAGE_DISABLED",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "STORAGE_FILE_NOT_FOUND": {
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "STORAGE_FILE_NOT_FOUND",
+                        "message": "Storage file not found"
+                      }
+                    }
+                  },
+                  "STORAGE_DISABLED": {
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "STORAGE_DISABLED",
+                        "message": "Storage is turned off on this server"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Storage"
+        ],
+        "summary": "Delete a file",
+        "description": "Delete a ready file when the Storage API token enables `allow_delete`.",
+        "operationId": "deleteStorageFile",
+        "security": [
+          {
+            "StorageBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "collection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "ID of the Storage collection for which the token was issued.",
+              "title": "Collection Id"
+            },
+            "description": "ID of the Storage collection for which the token was issued."
+          },
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "ID of the ready file inside the Storage collection.",
+              "title": "File Id"
+            },
+            "description": "ID of the ready file inside the Storage collection."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmation that the file was deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoragePublicDeletedEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED, AUTH_TOKEN_INVALID",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "AUTH_REQUIRED": {
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTH_REQUIRED",
+                        "message": "Authentication required"
+                      }
+                    }
+                  },
+                  "AUTH_TOKEN_INVALID": {
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTH_TOKEN_INVALID",
+                        "message": "Invalid token"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STORAGE_TOKEN_SCOPE",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "STORAGE_TOKEN_SCOPE": {
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "STORAGE_TOKEN_SCOPE",
+                        "message": "The Storage API token does not allow this operation"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "STORAGE_FILE_NOT_FOUND, STORAGE_DISABLED",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "STORAGE_FILE_NOT_FOUND": {
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "STORAGE_FILE_NOT_FOUND",
+                        "message": "Storage file not found"
+                      }
+                    }
+                  },
+                  "STORAGE_DISABLED": {
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "STORAGE_DISABLED",
+                        "message": "Storage is turned off on this server"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/storage/collections/{collection_id}/files/{file_id}/download": {
+      "get": {
+        "tags": [
+          "Storage"
+        ],
+        "summary": "Download a file",
+        "description": "Stream raw bytes of a ready file with safe attachment headers.",
+        "operationId": "downloadStorageFile",
+        "security": [
+          {
+            "StorageBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "collection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "ID of the Storage collection for which the token was issued.",
+              "title": "Collection Id"
+            },
+            "description": "ID of the Storage collection for which the token was issued."
+          },
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "ID of the ready file inside the Storage collection.",
+              "title": "File Id"
+            },
+            "description": "ID of the ready file inside the Storage collection."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Raw file bytes.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED, AUTH_TOKEN_INVALID",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "AUTH_REQUIRED": {
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTH_REQUIRED",
+                        "message": "Authentication required"
+                      }
+                    }
+                  },
+                  "AUTH_TOKEN_INVALID": {
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTH_TOKEN_INVALID",
+                        "message": "Invalid token"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STORAGE_TOKEN_SCOPE",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "STORAGE_TOKEN_SCOPE": {
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "STORAGE_TOKEN_SCOPE",
+                        "message": "The Storage API token does not allow this operation"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "STORAGE_FILE_NOT_FOUND, STORAGE_DISABLED",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "STORAGE_FILE_NOT_FOUND": {
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "STORAGE_FILE_NOT_FOUND",
+                        "message": "Storage file not found"
+                      }
+                    }
+                  },
+                  "STORAGE_DISABLED": {
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "STORAGE_DISABLED",
+                        "message": "Storage is turned off on this server"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/datasets/{dataset_id}/connected": {
       "post": {
         "tags": [
@@ -6252,6 +7143,189 @@
           }
         ]
       },
+      "StoragePublicDeleted": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "examples": [
+              "f1a2b3c4d5e6"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "StoragePublicDeleted",
+        "description": "Confirmation returned after deleting a file with an authorized token."
+      },
+      "StoragePublicDeletedEnvelope": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/StoragePublicDeleted"
+          },
+          "error": {
+            "type": "null",
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "StoragePublicDeletedEnvelope",
+        "description": "Success envelope carrying file deletion confirmation."
+      },
+      "StoragePublicFile": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "examples": [
+              "f1a2b3c4d5e6"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "examples": [
+              "notes.txt"
+            ]
+          },
+          "content_type": {
+            "type": "string",
+            "title": "Content Type",
+            "examples": [
+              "text/plain"
+            ]
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Size",
+            "examples": [
+              1024
+            ]
+          },
+          "created": {
+            "type": "number",
+            "title": "Created",
+            "description": "Unix time (seconds).",
+            "examples": [
+              1761292800.0
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "content_type",
+          "size",
+          "created"
+        ],
+        "title": "StoragePublicFile",
+        "description": "Metadata of a ready file stored inside a Storage collection."
+      },
+      "StoragePublicFileEnvelope": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/StoragePublicFile"
+          },
+          "error": {
+            "type": "null",
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "StoragePublicFileEnvelope",
+        "description": "Success envelope carrying a single Storage file record."
+      },
+      "StoragePublicFileList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StoragePublicFile"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_offset": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Offset",
+            "examples": [
+              50
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "StoragePublicFileList",
+        "description": "Paginated listing of ready files inside a Storage collection."
+      },
+      "StoragePublicFileListEnvelope": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/StoragePublicFileList"
+          },
+          "error": {
+            "type": "null",
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "StoragePublicFileListEnvelope",
+        "description": "Success envelope carrying a page of Storage file records."
+      },
       "DatasetAggregateQuery": {
         "additionalProperties": false,
         "properties": {
@@ -7166,6 +8240,12 @@
         "type": "http",
         "scheme": "bearer"
       },
+      "StorageBearer": {
+        "type": "http",
+        "description": "Storage API token scoped to one Storage collection. Create it in the collection's Workflow access tab.",
+        "scheme": "bearer",
+        "bearerFormat": "sttok_…"
+      },
       "ChatUserToken": {
         "type": "http",
         "scheme": "bearer",
@@ -7198,6 +8278,10 @@
     {
       "name": "Datasets",
       "description": "Dataset Connected v1: typed row queries and writes with a dataset-scoped token."
+    },
+    {
+      "name": "Storage",
+      "description": "Storage API v1: scoped file listing, upload, download, and deletion for one Storage collection."
     }
   ]
 }

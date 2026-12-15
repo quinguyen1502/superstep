@@ -276,6 +276,23 @@
       "noFiles": "Chưa có tệp nào trong bộ sưu tập được chia sẻ này.",
       "unavailable": "Liên kết không khả dụng",
       "unavailableHelp": "Hãy xin liên kết hiện tại từ người đã chia sẻ các tệp này."
+    },
+    "tokens": {
+      "heading": "Token API Kho lưu trữ",
+      "help": "Cấp Bearer token giới hạn phạm vi (sttok_…) để đọc, tải lên hoặc xoá tệp trong bộ sưu tập này qua Storage API v1 công khai và các SDK.",
+      "none": "Chưa có token API nào.",
+      "name": "Tên token",
+      "create": "Tạo token",
+      "allowDelete": "Cho phép xoá tệp",
+      "secret": "Token API Kho lưu trữ mới",
+      "once": "Hãy sao chép token này ngay. Token sẽ không hiển thị lại nữa.",
+      "copy": "Sao chép token API",
+      "copyFailed": "Không truy cập được bảng nhớ tạm. Hãy sao chép token thủ công.",
+      "rotate": "Đổi token",
+      "rotateNamed": "Đổi token {{name}}",
+      "revoke": "Thu hồi token",
+      "revokeNamed": "Thu hồi token {{name}}",
+      "revokeDescription": "Các ứng dụng dùng token này sẽ mất quyền truy cập ngay lập tức."
     }
   },
   "dataset": {
@@ -1180,6 +1197,8 @@
     "STORAGE_FILE_INPUT_MISSING": "Trường đầu vào '{{field}}' của workflow phải chứa một ID tệp Storage",
     "STORAGE_EXPORT_UNAVAILABLE": "Node '{{node}}' có dùng tệp Storage nên chưa thể xuất",
     "STORAGE_SHARE_NOT_FOUND": "Liên kết chia sẻ Storage này không khả dụng",
+    "STORAGE_TOKEN_NOT_FOUND": "Không tìm thấy token API Storage",
+    "STORAGE_TOKEN_SCOPE": "Token API Storage không có quyền thực hiện thao tác này",
     "DATASET_NOT_FOUND": "Không tìm thấy tập dữ liệu",
     "DATASET_COLUMN_NOT_FOUND": "Không tìm thấy cột trong tập dữ liệu",
     "DATASET_COLUMN_READ_ONLY": "Cột {{field}} của tập dữ liệu chỉ có thể đọc.",

@@ -16,21 +16,59 @@ Mở **Kho lưu trữ** từ thanh điều hướng Studio để xem các bộ s
 - **Xem trước giới hạn dung lượng**: Mở trực tiếp các tệp văn bản UTF-8 CSV/TSV (chế độ Bảng và Văn bản thô), JSON định dạng đẹp, văn bản thuần, hình ảnh, PDF, âm thanh hoặc video ngay trên trình duyệt. Tệp quá lớn hoặc định dạng khác sẽ hiện nút **Tải xuống**.
 - **Xác nhận khi xoá**: Khi xoá tệp hoặc bộ sưu tập trống, bạn phải gõ đúng tên mục đó để xác nhận. Không thể xoá bộ sưu tập khi bên trong vẫn còn tệp.
 
-## Đọc tệp trong workflow {#workflows}
+## Đọc và ghi tệp trong workflow {#workflows}
 
-Workflow không tự động đọc được mọi bộ sưu tập Storage. Người quản lý bộ sưu tập cần cấp quyền đọc trên tab **Quyền workflow** của bộ sưu tập trước:
+Workflow không tự động truy cập được mọi bộ sưu tập Storage. Người quản lý bộ sưu tập cần cấp quyền trên tab **Quyền workflow** của bộ sưu tập trước (`read`, `write`, hoặc `read_write`; thao tác ghi yêu cầu quyền `resources.manage`):
 
-- **Bộ sưu tập cá nhân**: Chỉ cấp quyền được cho workflow thuộc cùng chủ sở hữu.
-- **Bộ sưu tập nhóm**: Chỉ cấp quyền được cho workflow thuộc sở hữu của một thành viên hiện tại trong nhóm và đã được chia sẻ cho nhóm đó.
+- **Node LLM (Cài đặt → Đọc tệp Storage)**: Chọn tệp cố định hoặc gắn một trường state (`doc_id`) để đọc tối đa `STUDIO_STORAGE_READ_MAX_KB` KiB (mặc định `64`) nội dung UTF-8 `.txt`, `.csv`, `.md` hoặc `.json` đưa thẳng vào prompt.
+- **Node Storage (`read_file`, `write_file`, `list_files`)**: Node chuyên biệt trên canvas để đọc tệp, liệt kê/tìm tệp trong bộ sưu tập hoặc ghi tệp văn bản UTF-8 (`.txt`/`.csv`/`.md`/`.json`) với khoá idempotent theo lần chạy và không ghi khi `dry_run`.
+- **Công cụ Storage cho Agent (`list_files`, `read_file`, `write_file`)**: Cho phép Agent gọi thao tác đọc/liệt kê/ghi có kiểm soát trong một bộ sưu tập theo quyền workflow đã cấp.
 
-Trong tab **Cài đặt** của node **LLM**, bật **Đọc tệp Storage**, chọn bộ sưu tập và chọn một trong hai nguồn tệp:
+Khi thực thi, máy chủ kiểm tra lại quyền truy cập bộ sưu tập của người chạy, cấp quyền (`read`, `write`, `read_write`) và phạm vi sở hữu/nhóm. Nội dung tệp không bao giờ lưu vào state, trace hay checkpoint, và workflow dùng Storage sẽ bị chặn trên trigger công khai hoặc khi xuất mã (`STORAGE_EXPORT_UNAVAILABLE`).
 
-- **Tệp đã chọn**: Chọn cố định một tệp sẵn sàng trong bộ sưu tập.
-- **ID tệp từ trường state**: Gắn một trường state kiểu string (ví dụ `doc_id`) truyền ID tệp lúc chạy workflow.
+## Liên kết chia sẻ công khai {#public-shares}
 
-![Node LLM được cấu hình đọc tệp Storage cùng trace sau khi chạy](../images/storage-workflow.png)
+Người quản lý bộ sưu tập có thể mở tab **Liên kết chia sẻ** (hoặc nhấn biểu tượng chia sẻ ở từng dòng tệp) để tạo liên kết chỉ đọc cho cả bộ sưu tập hoặc một tệp riêng lẻ, kèm tuỳ chọn thời hạn (`24 giờ`, `7 ngày`, `30 ngày`, `90 ngày`, hoặc không hết hạn).
 
-Khi chạy, máy chủ kiểm tra lại quyền truy cập bộ sưu tập của người chạy, quyền đọc đã cấp cho workflow và phạm vi sở hữu/nhóm trước khi đọc tối đa `STUDIO_STORAGE_READ_MAX_KB` KiB (mặc định `64`) nội dung UTF-8 `.txt` hoặc `.csv` đưa thẳng vào lần gọi model. Nội dung tệp chỉ tồn tại tạm thời ở ranh giới gọi model và không bao giờ lưu vào state, trace hay checkpoint. Nếu bộ sưu tập hoặc tệp bị xoá hay bị thu hồi quyền, phần Cài đặt sẽ ẩn thông tin không còn quyền xem và hướng dẫn bạn chọn tệp khác hoặc khôi phục quyền.
+- **Bảo mật token**: Token chia sẻ (`stsh_…`) chỉ nằm trong fragment URL (`/storage-view#<token>`) và gửi qua header `X-Storage-Share` tới `/api/public/v1/storage-view`, không lộ ra nhật ký truy cập hay header `Referer`. Hệ thống chỉ lưu mã băm SHA-256 trong `storage_shares`.
+- **Quản lý vòng đời**: Có thể đổi liên kết để vô hiệu hoá URL cũ ngay lập tức hoặc thu hồi bằng hộp thoại xác nhận nhập đúng tên. Tệp tải về luôn đính kèm `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: sandbox`, `Cache-Control: no-store` và giới hạn tần suất (`STUDIO_PUBLIC_STORAGE_RATE_IP`, `STUDIO_PUBLIC_STORAGE_RATE_LINK`).
+
+## Công cụ Storage trong Studio MCP {#studio-mcp}
+
+Máy chủ Studio Authoring MCP (`/mcp/studio`, phạm vi `studio:read` và `studio:write`) cung cấp 6 công cụ Storage không huỷ hoại cho trợ lý AI:
+
+- `studio_list_storage_collections`, `studio_list_storage_files`, `studio_read_storage_file` (`studio:read`)
+- `studio_create_storage_collection`, `studio_upload_storage_text_file`, `studio_grant_storage_workflow` (`studio:write`)
+
+## Storage API v1 và các SDK {#api-and-sdks}
+
+Dịch vụ bên ngoài có thể thao tác trên một bộ sưu tập qua REST API công khai (`/api/v1/storage/collections/{collection_id}/files`) bằng Bearer token giới hạn phạm vi (`sttok_…`) tạo trong **Quyền workflow → Token API Kho lưu trữ** (`read`, `write`, `read_write`, tuỳ chọn **Cho phép xoá tệp**).
+
+=== "Python SDK"
+
+    ```python
+    from superstep import StorageClient
+
+    with StorageClient(base_url="https://studio.example.com", collection_id="<collection_id>", token="sttok_...") as storage:
+        uploaded = storage.upload_file("notes.md", "# Tóm tắt\nSẵn sàng\n", content_type="text/markdown")
+        files = storage.list_files(q="notes")
+        data = storage.download_file(uploaded["id"])
+    ```
+
+=== "TypeScript SDK"
+
+    ```ts
+    import { StorageClient } from '@superstep/sdk'
+
+    const storage = new StorageClient({
+      baseUrl: 'https://studio.example.com',
+      collectionId: '<collection_id>',
+      token: 'sttok_...',
+    })
+    const uploaded = await storage.uploadFile('notes.md', '# Tóm tắt\nSẵn sàng\n', { contentType: 'text/markdown' })
+    const files = await storage.listFiles({ q: 'notes' })
+    const bytes = await storage.downloadFile(uploaded.id)
+    ```
 
 ### Phạm vi chạy được hỗ trợ {#execution-scope}
 
@@ -61,11 +99,13 @@ Tệp đính kèm trong chat (`STUDIO_ATTACHMENT_STORAGE`) vẫn giữ bảng d�
 | Dung lượng tối đa mỗi tệp tải lên | `STUDIO_STORAGE_MAX_FILE_MB` | `10` MiB |
 | Hạn mức dung lượng mỗi bộ sưu tập | `STUDIO_STORAGE_MAX_COLLECTION_MB` | `512` MiB |
 | Số tệp tối đa mỗi bộ sưu tập | `STUDIO_STORAGE_MAX_COLLECTION_FILES` | `1.000` tệp |
-| Ngân sách đọc của node LLM | `STUDIO_STORAGE_READ_MAX_KB` | `64` KiB (UTF-8 `.txt`, `.csv`) |
+| Ngân sách đọc của workflow | `STUDIO_STORAGE_READ_MAX_KB` | `64` KiB (UTF-8 `.txt`, `.csv`, `.md`, `.json`) |
+| Giới hạn request chia sẻ công khai theo IP | `STUDIO_PUBLIC_STORAGE_RATE_IP` | `120` request / phút |
+| Giới hạn request chia sẻ công khai theo link | `STUDIO_PUBLIC_STORAGE_RATE_LINK` | `300` request / phút |
 
 ## Sao lưu, khôi phục, nâng cấp và tắt tính năng {#backup-and-recovery}
 
-Do dữ liệu tệp nằm ngoài cơ sở dữ liệu quan hệ, **chỉ sao lưu cơ sở dữ liệu là không đủ để khôi phục Kho lưu trữ**. Luôn sao lưu siêu dữ liệu trong cơ sở dữ liệu (`storage_collections`, `storage_files`, `storage_workflow_grants`) cùng lúc với các tệp nội dung ở backend lưu trữ.
+Do dữ liệu tệp nằm ngoài cơ sở dữ liệu quan hệ, **chỉ sao lưu cơ sở dữ liệu là không đủ để khôi phục Kho lưu trữ**. Luôn sao lưu siêu dữ liệu trong cơ sở dữ liệu (`storage_collections`, `storage_files`, `storage_workflow_grants`, `storage_shares`, `storage_api_tokens`) cùng lúc với các tệp nội dung ở backend lưu trữ.
 
 ### Sao lưu và khôi phục với Filesystem (`fs`)
 

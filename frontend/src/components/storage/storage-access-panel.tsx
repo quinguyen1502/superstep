@@ -12,6 +12,7 @@ import {
   collectionAccessUrl, collectionGrantUrl, storageAccessLost, storageGrantPermissions,
   type StorageAccess, type StorageGrantPermission,
 } from '@/lib/storage'
+import { StorageTokensPanel } from './storage-tokens-panel'
 
 export function StorageAccessPanel({ collectionId, workflow, onAccessLost }: {
   collectionId: string
@@ -97,7 +98,8 @@ export function StorageAccessPanel({ collectionId, workflow, onAccessLost }: {
     })
   }
 
-  return <section className="max-w-2xl space-y-4" aria-label={t('storage.workflowGrants')}>
+  return <div className="space-y-6">
+    <section className="max-w-2xl space-y-4" aria-label={t('storage.workflowGrants')}>
     {!access && !error && <p role="status" className="text-sm text-muted-foreground">{t('common.loading')}</p>}
     {access && <>
       <div className="space-y-2">
@@ -160,4 +162,6 @@ export function StorageAccessPanel({ collectionId, workflow, onAccessLost }: {
     {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
     {confirm.dialog}
   </section>
+  <StorageTokensPanel collectionId={collectionId} onAccessLost={onAccessLost} />
+  </div>
 }

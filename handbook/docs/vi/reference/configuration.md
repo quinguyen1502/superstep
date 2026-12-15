@@ -129,6 +129,8 @@ Thiết lập các biến này trên cả tiến trình API và worker. Kho lưu
 | `STUDIO_STORAGE_MAX_FILE_MB` | `10` | Dung lượng tối đa mỗi tệp tải lên (MiB). |
 | `STUDIO_STORAGE_MAX_COLLECTION_MB` | `512` | Hạn mức dung lượng mỗi bộ sưu tập (MiB). |
 | `STUDIO_STORAGE_MAX_COLLECTION_FILES` | `1000` | Số tệp tối đa mỗi bộ sưu tập. |
+| `STUDIO_PUBLIC_STORAGE_RATE_IP` | `120` | Số request xem chia sẻ Kho lưu trữ công khai mỗi IP mỗi phút. |
+| `STUDIO_PUBLIC_STORAGE_RATE_LINK` | `300` | Số request xem chia sẻ Kho lưu trữ công khai mỗi liên kết chia sẻ mỗi phút. |
 | `STUDIO_STORAGE_S3_BUCKET`, `STUDIO_STORAGE_S3_PREFIX` | trống | Bucket S3 riêng tư và tiền tố tuỳ chọn (tự nối thêm `storage-library/`). |
 | `STUDIO_STORAGE_S3_ENDPOINT`, `STUDIO_STORAGE_S3_REGION`, `STUDIO_STORAGE_S3_PATH_STYLE` | trống | Endpoint, region và kiểu URL path cho dịch vụ tương thích S3. |
 | `STUDIO_STORAGE_S3_ACCESS_KEY_ID`, `STUDIO_STORAGE_S3_SECRET_ACCESS_KEY` | trống | Khoá truy cập S3 tường minh hoặc chuỗi credential mặc định của AWS. |

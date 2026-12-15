@@ -276,6 +276,23 @@
       "noFiles": "There are no files in this shared collection.",
       "unavailable": "Link unavailable",
       "unavailableHelp": "Ask the person who shared these files for a current link."
+    },
+    "tokens": {
+      "heading": "Storage API tokens",
+      "help": "Issue scoped Bearer tokens (sttok_…) to read, upload, or delete files in this collection via the public v1 Storage API and SDKs.",
+      "none": "No API tokens yet.",
+      "name": "Token name",
+      "create": "Create token",
+      "allowDelete": "Allow file deletion",
+      "secret": "New Storage API token",
+      "once": "Copy this token now. It will not be shown again.",
+      "copy": "Copy API token",
+      "copyFailed": "Clipboard access failed. Copy the token manually.",
+      "rotate": "Rotate token",
+      "rotateNamed": "Rotate token {{name}}",
+      "revoke": "Revoke token",
+      "revokeNamed": "Revoke token {{name}}",
+      "revokeDescription": "Clients using this token will lose access immediately."
     }
   },
   "dataset": {
@@ -1180,6 +1197,8 @@
     "STORAGE_FILE_INPUT_MISSING": "The workflow input field '{{field}}' must contain a Storage file ID",
     "STORAGE_EXPORT_UNAVAILABLE": "Node '{{node}}' uses Storage files, which cannot be exported yet",
     "STORAGE_SHARE_NOT_FOUND": "This Storage share link is unavailable",
+    "STORAGE_TOKEN_NOT_FOUND": "Storage API token not found",
+    "STORAGE_TOKEN_SCOPE": "The Storage API token does not allow this operation",
     "DATASET_NOT_FOUND": "Dataset not found",
     "DATASET_COLUMN_NOT_FOUND": "Dataset column not found",
     "DATASET_COLUMN_READ_ONLY": "Dataset column {{field}} is read-only.",
