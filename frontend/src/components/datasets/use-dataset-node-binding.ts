@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '@/lib/api'
 import { datasetUrl, type Dataset, type DatasetGrantPermission } from '@/lib/datasets'
 
@@ -10,9 +10,12 @@ export type BindingLookup = {
   allowDelete?: boolean
   error?: string
   grantError?: string
+  reload?: () => void
 }
 export function useDatasetNodeBinding(datasetId?: string, workflowId?: string) {
   const [lookup, setLookup] = useState<BindingLookup | null>(null)
+  const [tick, setTick] = useState(0)
+  const reload = useCallback(() => setTick(n => n + 1), [])
   useEffect(() => {
     if (!datasetId) return
     const id = datasetId
@@ -42,6 +45,9 @@ export function useDatasetNodeBinding(datasetId?: string, workflowId?: string) {
     void load()
     window.addEventListener('focus', load)
     return () => { active = false; window.removeEventListener('focus', load) }
-  }, [datasetId, workflowId])
-  return lookup?.id === datasetId && lookup?.workflowId === workflowId ? lookup : null
+  }, [datasetId, workflowId, tick])
+  return useMemo<BindingLookup | null>(
+    () => (lookup && lookup.id === datasetId && lookup.workflowId === workflowId ? { ...lookup, reload } : null),
+    [lookup, datasetId, workflowId, reload],
+  )
 }

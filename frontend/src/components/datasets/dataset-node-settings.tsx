@@ -62,7 +62,7 @@ export function DatasetNodeSettings({ data, binding, disabled, onChange }: {
           <SelectItem key={operation} value={operation}>{t(`datasetNode.operations.${operation}`)}</SelectItem>)}</SelectContent>
       </Select>
     </div>
-    <DatasetBindingNotice value={data.dataset_id} binding={binding} permission={permission} />
+    <DatasetBindingNotice value={data.dataset_id} binding={binding} permission={permission} disabled={disabled} />
   </div>
 }
 

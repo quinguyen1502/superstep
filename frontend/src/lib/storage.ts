@@ -54,6 +54,15 @@ export function storagePermissionAllows(
   return granted === 'read_write'
 }
 
+export function mergeStoragePermission(
+  current: StorageGrantPermission | null | undefined,
+  required: StorageGrantPermission,
+): StorageGrantPermission {
+  if (!current) return required
+  if (current === required) return current
+  return 'read_write'
+}
+
 let storageEnabledPromise: Promise<boolean> | undefined
 
 export function useStorageEnabled(initial = false) {

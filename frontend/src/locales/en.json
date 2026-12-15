@@ -44,6 +44,12 @@
       "delete": "Turn on Allow row deletion for this workflow in the dataset’s Access menu.",
       "read_write": "Grant this workflow read and write access from the dataset’s Access menu."
     },
+    "grantNow": {
+      "read": "Grant read access",
+      "write": "Grant write access",
+      "read_write": "Grant read & write access",
+      "delete": "Allow row deletion"
+    },
     "openDataset": "Open dataset",
     "chooseFirst": "Choose a dataset in Settings to configure the mapping.",
     "operations": {
@@ -170,6 +176,11 @@
     "grantAccess": "Grant read access",
     "grantWriteAccess": "Grant write access",
     "grantReadWriteAccess": "Grant read & write access",
+    "grantNow": {
+      "read": "Grant read access",
+      "write": "Grant write access",
+      "read_write": "Grant read & write access"
+    },
     "revokeGrant": "Revoke workflow access",
     "revokeGrantNamed": "Revoke access for {{name}}",
     "revokeGrantDescription": "This workflow will no longer be able to access files in this collection.",

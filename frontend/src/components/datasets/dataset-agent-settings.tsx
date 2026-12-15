@@ -65,7 +65,7 @@ export function DatasetAgentSettings({ id, tool, wid, disabled, onChange }: {
   return <div className="space-y-3">
     <DatasetPicker id={`${id}-dataset`} value={tool.dataset_id} binding={binding} disabled={disabled}
       onChange={dataset_id => onChange({ dataset_id })} />
-    <DatasetBindingNotice value={tool.dataset_id} binding={binding} permission={permission} />
+    <DatasetBindingNotice value={tool.dataset_id} binding={binding} permission={permission} disabled={disabled} />
     <fieldset className="space-y-2">
       <legend className="mb-2 text-sm font-medium">{t('datasetTool.operations')}</legend>
       {datasetAgentOperations.map(operation => <Label key={operation} className="gap-1.5">

@@ -44,6 +44,12 @@
       "delete": "Bật Cho phép xoá dòng cho quy trình trong menu Quyền truy cập của tập dữ liệu.",
       "read_write": "Cấp quyền đọc và ghi cho quy trình trong menu Quyền truy cập của tập dữ liệu."
     },
+    "grantNow": {
+      "read": "Cấp quyền đọc",
+      "write": "Cấp quyền ghi",
+      "read_write": "Cấp quyền đọc & ghi",
+      "delete": "Cho phép xoá dòng"
+    },
     "openDataset": "Mở tập dữ liệu",
     "chooseFirst": "Chọn tập dữ liệu trong phần Cài đặt để cấu hình ánh xạ.",
     "operations": {
@@ -170,6 +176,11 @@
     "grantAccess": "Cấp quyền đọc",
     "grantWriteAccess": "Cấp quyền ghi",
     "grantReadWriteAccess": "Cấp quyền đọc và ghi",
+    "grantNow": {
+      "read": "Cấp quyền đọc",
+      "write": "Cấp quyền ghi",
+      "read_write": "Cấp quyền đọc & ghi"
+    },
     "revokeGrant": "Thu hồi quyền workflow",
     "revokeGrantNamed": "Thu hồi quyền của {{name}}",
     "revokeGrantDescription": "Workflow này sẽ không còn truy cập được tệp trong bộ sưu tập này.",
