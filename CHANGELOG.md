@@ -4,6 +4,8 @@ All notable changes to Superstep. Versions follow [Semantic Versioning](https://
 
 ## Unreleased
 
+## 0.17.0 (2026-12-15)
+
 ### Added
 
 - **Python and TypeScript code export for Private Storage.** Exported Python (LangGraph) and TypeScript (LangGraph.js) single files and runnable project zips now support `storage` nodes (`read_file`, `write_file`, `list_files`), LLM `storage_file` attachments (with fallback and chat attachments), and Agent `storage` tools via Superstep's Public v1 Storage API using `SUPERSTEP_URL`, `STORAGE_COLLECTION_<n>_ID`, `STORAGE_COLLECTION_<n>_TOKEN` (`sttok_`), and static `STORAGE_FILE_<m>_ID` environment variables without embedding Studio IDs or secrets.
@@ -11,7 +13,11 @@ All notable changes to Superstep. Versions follow [Semantic Versioning](https://
 - **Scoped Storage API tokens, public v1 Storage API, and SDK clients.** Added collection-scoped Storage API tokens (`sttok_` with `read`, `write`, `read_write`, and optional `allow_delete`), OpenAPI-typed `/api/v1/storage/collections/{collection_id}/files` endpoints (list, upload, metadata, download, delete), Python (`StorageClient` / `AsyncStorageClient`) and TypeScript (`StorageClient`) SDK clients, and token management with rotation and exact-name revocation inside the Studio Storage `Workflow access` tab.
 - **Studio MCP Storage authoring tools.** Added 6 non-destructive Storage tools (`studio_list_storage_collections`, `studio_list_storage_files`, `studio_read_storage_file`, `studio_create_storage_collection`, `studio_upload_storage_text_file`, `studio_grant_storage_workflow`) and Storage capability metadata to `/mcp/studio`.
 - **Storage public share links.** Added token-based read-only public sharing for whole Storage collections or individual files (`/storage-view#<token>` and `/api/public/v1/storage-view` via `X-Storage-Share`) with optional expiration, link rotation, `ConfirmDeleteDialog` revocation, IP/link rate limits, XSS-safe download headers, and a Studio `Share links` management tab.
-- **@superstep/react-native 0.1.0 release preparation.** Expanded the `@superstep/sdk` peer range (`^0.2.0 || ^0.3.0 || ^0.4.0 || ^0.5.0`) and bundled the MIT `LICENSE` file for public npm distribution.
+
+### Upgrade
+
+- The server, frontend, Python SDK, CLI, and installer use **0.17.0**. `@superstep/sdk` (**0.6.0**) adds `StorageClient`, Public v1 Storage OpenAPI types, and `STORAGE_*` error mappings. `@superstep/react` (**0.1.8**) adds the `storage` node icon and accepts `@superstep/sdk` **0.2.x**, **0.3.x**, **0.4.x**, **0.5.x**, and **0.6.x**. `@superstep/react-native` (**0.1.0**, published separately under `sdk-rn-v0.1.0`) is unchanged and is not republished.
+- Back up the database before upgrading. Migrations **0080–0082** add Storage workflow grant permissions (`storage_workflow_grants.permission`), public share links (`storage_shares`), and scoped Storage API tokens (`storage_api_tokens`). Apply them before serving traffic.
 
 ## 0.16.1 (2026-12-15)
 
