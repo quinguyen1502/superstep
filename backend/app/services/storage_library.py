@@ -153,6 +153,19 @@ class StorageService:
                 self._purge(retired, store)
         return file_meta(row)
 
+    def managed_collection(self, uid: str, collection_id: str) -> StorageCollection:
+        """Return an authorized Storage collection for administrative or share writes."""
+        return self._collection(uid, collection_id, write=True)
+
+    def open_file_chunks(self, row: StorageFile):
+        """Open a stored file stream or raise a uniform storage AppError."""
+        self.available()
+        try:
+            return self._stored_backend(row).open(object_key(row.id))
+        except StoreError as exc:
+            code = "STORAGE_FILE_NOT_FOUND" if exc.missing else "STORAGE_BACKEND_UNAVAILABLE"
+            raise AppError(code) from None
+
     def _file(self, uid: str, collection_id: str, file_id: str) -> StorageFile:
         self._collection(uid, collection_id)
         row = self.repo.file(collection_id, file_id)
@@ -168,12 +181,7 @@ class StorageService:
 
     def download(self, uid: str, collection_id: str, file_id: str):
         row = self._file(uid, collection_id, file_id)
-        try:
-            chunks = self._stored_backend(row).open(object_key(row.id))
-        except StoreError as exc:
-            code = "STORAGE_FILE_NOT_FOUND" if exc.missing else "STORAGE_BACKEND_UNAVAILABLE"
-            raise AppError(code) from None
-        return row, chunks
+        return row, self.open_file_chunks(row)
 
     def delete_file(self, uid: str, collection_id: str, file_id: str) -> dict:
         self._collection(uid, collection_id, write=True)

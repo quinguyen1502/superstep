@@ -128,14 +128,15 @@ type LoadedPreview =
   | { kind: 'text'; text: string; truncatedBytes: boolean }
   | { kind: 'media'; blob: Blob }
 
-export function StorageFilePreviewDialog({ collectionId, file, downloading, onClose, onDownload, onAccessLost, onMissing }: {
-  collectionId: string
+export function StorageFilePreviewDialog({ collectionId, file, downloading, loadBlob, onClose, onDownload, onAccessLost, onMissing }: {
+  collectionId?: string
   file: StorageFile
   downloading: boolean
+  loadBlob?: (signal: AbortSignal) => Promise<Blob>
   onClose: () => void
   onDownload: (file: StorageFile) => void
-  onAccessLost: (error: Error) => void
-  onMissing: (message: string) => void
+  onAccessLost?: (error: Error) => void
+  onMissing?: (message: string) => void
 }) {
   const { t, i18n } = useTranslation()
   const mode = previewMode(file.name, file.content_type)
@@ -159,12 +160,12 @@ export function StorageFilePreviewDialog({ collectionId, file, downloading, onCl
   }, [])
 
   const handleAccessLost = useEffectEvent((failure: Error) => {
-    onAccessLost(failure)
+    onAccessLost?.(failure)
     onClose()
   })
 
   const handleMissing = useEffectEvent((message: string) => {
-    onMissing(message)
+    onMissing?.(message)
     onClose()
   })
 
@@ -180,10 +181,14 @@ export function StorageFilePreviewDialog({ collectionId, file, downloading, onCl
     setError('')
     setLoaded(null)
 
-    void api<Blob>(`${fileUrl(collectionId, file.id)}/download`, {
-      response: 'blob',
-      signal: controller.signal,
-    }).then(async blob => {
+    const request = loadBlob
+      ? loadBlob(controller.signal)
+      : api<Blob>(`${fileUrl(collectionId ?? '', file.id)}/download`, {
+          response: 'blob',
+          signal: controller.signal,
+        })
+
+    void request.then(async blob => {
       if (controller.signal.aborted) return
       if (isTextMode) {
         const sliced = blob.slice(0, MAX_TEXT_PREVIEW_BYTES)
@@ -198,7 +203,7 @@ export function StorageFilePreviewDialog({ collectionId, file, downloading, onCl
       }
     }).catch((failure: Error) => {
       if (controller.signal.aborted) return
-      if (storageAccessLost(failure)) {
+      if (storageAccessLost(failure) || (failure instanceof ApiError && failure.code === 'STORAGE_SHARE_NOT_FOUND')) {
         handleAccessLost(failure)
         return
       }
@@ -212,7 +217,7 @@ export function StorageFilePreviewDialog({ collectionId, file, downloading, onCl
     })
 
     return () => controller.abort()
-  }, [collectionId, file, isTextMode, mode, tooLarge, revision, t])
+  }, [collectionId, file, isTextMode, loadBlob, mode, tooLarge, revision, t])
 
   useEffect(() => {
     if (loaded?.kind !== 'media') {

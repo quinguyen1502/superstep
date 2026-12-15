@@ -70,7 +70,11 @@ from ..services.chat_attachment_service import ChatAttachmentService
 from ..services.attachment_files import AttachmentFiles
 from ..services.storage_library import StorageService
 from ..services.storage_runtime import StorageRuntimeService
+from ..services.storage_shares import StorageShareService
+from ..services.storage_tokens import StorageTokenService
 from ..repositories.storage_library import StorageRepository
+from ..repositories.storage_shares import StorageShareRepository
+from ..repositories.storage_tokens import StorageTokenRepository
 from ..services.browser_artifact_service import BrowserArtifactService
 from ..repositories.browser_artifacts import BrowserArtifactRepository
 from ..repositories.browser_sessions import BrowserSessionRepository
@@ -190,6 +194,14 @@ def storage_service() -> StorageService:
 
 def storage_runtime_service() -> StorageRuntimeService:
     return StorageRuntimeService(storage_service(), audit_service())
+
+
+def storage_share_service() -> StorageShareService:
+    return StorageShareService(storage_service(), StorageShareRepository(get_db()), get_rate_limiter(), audit_service())
+
+
+def storage_token_service() -> StorageTokenService:
+    return StorageTokenService(storage_service(), StorageTokenRepository(get_db()), audit_service())
 
 
 def attachment_migration():
@@ -409,6 +421,7 @@ def studio_mcp_service() -> StudioMcpService:
         knowledge=knowledge_service(),
         mcp=mcp_service(),
         storage=storage_service(),
+        storage_runtime=storage_runtime_service(),
         channels=channel_service(),
     )
 

@@ -4,7 +4,7 @@ import json, time
 from typing import Any, Dict, List, Optional
 from langgraph.checkpoint.memory import InMemorySaver
 from .compiler import compile_workflow
-from . import agents, foreach, browser_recipes, browser_presentation, dataset_nodes
+from . import agents, foreach, browser_recipes, browser_presentation, dataset_nodes, storage_files
 from .effects import Effects
 from .errors import Interrupt, ValidationError
 from .issues import Issue
@@ -90,8 +90,11 @@ def run_stream(wf: Dict[str, Any], inputs: Dict[str, Any], resolve=None, resume:
     state = dict(inputs); cp_state, cp_counts = dict(state), dict(counts); first = True
 
     browser_private = browser_presentation.private_workflow(wf, ports)
-    # Dataset tool messages are private to the agent and its recovery checkpoint.
-    dataset_agent = any("filter_ops" in binding for binding in dataset_nodes.bindings(wf).values())
+    # Dataset and Storage tool messages stay private to the agent and its recovery checkpoint.
+    private_agent = (
+        any("filter_ops" in binding for binding in dataset_nodes.bindings(wf).values())
+        or bool(storage_files.bindings(wf))
+    )
     def meta(nid):
         return {"node": nid, "label": nodes[nid]["data"].get("label"), "node_type": nodes[nid]["type"],
                 **({'browser_private': True} if browser_private else {})}
@@ -157,7 +160,7 @@ def run_stream(wf: Dict[str, Any], inputs: Dict[str, Any], resolve=None, resume:
                 finished_ids.add(nid)
                 yield {"type": "node_finished", **meta(nid), "iteration": counts.get(nid, 1), "superstep": superstep,
                        "duration_ms": round((time.perf_counter() - t0) * 1000, 2),
-                       "input": cap_payload(agents.visible(before) if dataset_agent else before), "delta": cap_payload(agents.visible(delta)),
+                       "input": cap_payload(agents.visible(before) if private_agent else before), "delta": cap_payload(agents.visible(delta)),
                        **({'browser': browser_presentation.detail(nodes[nid]['data'].get('tool'), delta.get(nodes[nid]['data'].get('output_field')) or {})}
                           if nodes[nid]['type'] == 'mcp' and browser_private and ports is not None and ports.browser is not None and ports.browser.is_browser(nodes[nid]['data'].get('server_id')) else {}),  # input: time travel forks from it
                        **dataset_summary(nid, delta),
@@ -185,7 +188,8 @@ def run_stream(wf: Dict[str, Any], inputs: Dict[str, Any], resolve=None, resume:
         if getattr(e, "fenced", False): raise  # this worker lost the run: the service layer stops without writing
         nid = pending[-1] if pending else None
         yield {"type": "error", **(meta(nid) if nid in nodes else {}), "iteration": counts.get(nid, 1) if nid else None,
-               "duration_ms": round((time.perf_counter() - t0) * 1000, 2), "input": cap_payload(dict(state)),
+               "duration_ms": round((time.perf_counter() - t0) * 1000, 2),
+               "input": cap_payload(agents.visible(state) if private_agent else dict(state)),
                "code": getattr(e, "code", "NODE_FAILED"), "errors": [safe_error(e)],
                **({"error": {**e.to_dict(), "message": safe_error(e)}}
                   if isinstance(e, AppError) and e.code == "DATASET_FILTER_INVALID" else {}),

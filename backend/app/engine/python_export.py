@@ -29,6 +29,7 @@ from .python_export_nodes import _PythonNodesMixin
 from .python_export_services import HTTP, OFFLINE_SERVICE, REDUCER_CODE, STUBS
 from .python_export_templates import (DECIDE, FALLBACK, FALLBACK_FILES, FILES, MODEL, PY_TYPES, REDUCERS,
                                     RESERVED, ROUTING, RULE, TEMPLATES, WIDTH, _doc, _rule, lit)
+from .storage_export import PY_STORAGE
 from .tools import TOOLS
 
 
@@ -92,10 +93,12 @@ class _Writer(_PythonNodesMixin, _PythonAgentMixin, GraphWriter):
             doc += ["Code nodes run here as written on the canvas, without the studio's sandbox: read them first.", ""]
         doc += ["Credentials, knowledge bases, MCP servers and approval channels are not exported.", '"""',
                 "from __future__ import annotations", ""]
-        std = sorted(m for m in {"hashlib", "ipaddress", "json", "os", "re", "select", "smtplib", "socket", "ssl", "string", "sys", "time", "uuid", *self.imports} if uses(m))
+        std = sorted(m for m in {"hashlib", "ipaddress", "json", "os", "re", "select", "smtplib", "socket", "ssl", "string", "sys", "time", "unicodedata", "uuid", *self.imports} if uses(m))
         typing = sorted(n for n in ("Annotated", "Any", "Dict", "List", "Optional", "TypedDict") if uses(n))
         out = [f"import {m}" for m in std] + ([f"from typing import {', '.join(typing)}"] if typing else []) + [""]
-        mail = [line for n, line in (("EmailMessage", "from email.message import EmailMessage"), ("formataddr", "from email.utils import formataddr")) if uses(n)]
+        mail = [line for n, line in (("EmailMessage", "from email.message import EmailMessage"),
+                                      ("formataddr", "from email.utils import formataddr"),
+                                      ("quote", "from urllib.parse import quote")) if uses(n)]
         if mail: out = out[:-1] + mail + [""]
         if uses("httpx"): out += ["import httpx", ""]
         lg = [line for name, line in (("InMemoryCache", "from langgraph.cache.memory import InMemoryCache"),
@@ -116,6 +119,14 @@ class _Writer(_PythonNodesMixin, _PythonAgentMixin, GraphWriter):
             self.add("\nDATASET_BINDINGS = " + lit(self.datasets.bindings))
             self.add(PY_DATASET.rstrip())
             self.add(python_standalone().rstrip())
+        if "storage" in self.uses:
+            self.add("\n\n# --- Storage ----------------------------------------------------------------------------------------------")
+            self.add("# Connect to Superstep's Public v1 Storage API with SUPERSTEP_URL and scoped sttok_ tokens.")
+            if cols := getattr(self, "storage_collections", None):
+                self.add(f"# Collections: {', '.join(cols.values())} (set <PREFIX>_ID and <PREFIX>_TOKEN).")
+            if fvars := getattr(self, "storage_files", None):
+                self.add(f"# Static files: {', '.join(fvars.values())}.")
+            self.add(PY_STORAGE.rstrip())
         if "agent" in self.uses: self.add("\n" + AGENT.rstrip())
         if "handoff" in self.uses: self.add("\n" + HANDOFF.rstrip() + f"\nMAX_HANDOFFS = {self.max_handoffs(main.raw)}")
         if "files" in self.uses: self.add("\n" + FILES.rstrip() + (AGENT_FILES.rstrip() if "agent" in self.uses else ""))

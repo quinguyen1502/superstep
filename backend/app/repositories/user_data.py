@@ -1,6 +1,6 @@
 """Personal data of one user, for account deletion / anonymisation. Org-scope resources are kept."""
 from ..models.browser_session import BrowserSession, BrowserCommand, BrowserIntent
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, inspect, select, update
 from ..models import (ApprovalChannel, ChannelIdentity, Credential, KbChunk, KbDocument, KnowledgeBase, McpServer, Notification, OAuthCode, OAuthToken, Run, WorkflowTemplate,
                       TeamMember, User, WorkflowShare, WorkflowToken, BrowserArtifact)
 from ..models.database import Database
@@ -11,6 +11,7 @@ from ..models.dataset_access import DatasetApiToken
 from .datasets import delete_dataset_definitions
 from .storage_library import delete_storage_collections
 from ..models.storage_library import StorageCollection
+from ..models.storage_token import StorageApiToken
 from .usage_budgets import delete_budget_rows
 
 
@@ -38,6 +39,8 @@ class UserDataRepository:
             s.execute(delete(OAuthCode).where(OAuthCode.user_id == uid))
             s.execute(delete(OAuthToken).where(OAuthToken.user_id == uid))
             s.execute(delete(DatasetApiToken).where(DatasetApiToken.issuer_id == uid))
+            if inspect(s.connection()).has_table(StorageApiToken.__tablename__):
+                s.execute(delete(StorageApiToken).where(StorageApiToken.issuer_id == uid))
             delete_dataset_definitions(s, Dataset.owner_id == uid)
             delete_storage_collections(s, StorageCollection.owner_id == uid)
             delete_budget_rows(s, UsageBudget.user_id == uid)

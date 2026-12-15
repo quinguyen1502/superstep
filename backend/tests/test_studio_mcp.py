@@ -125,11 +125,13 @@ def test_pat_studio_authoring_lifecycle_non_destructive_and_secret_safe(base):
         listed = await s.list_tools()
         names = [t.name for t in listed.tools]
         assert set(names) == {t["name"] for t in TOOLS}
-        assert len(names) == 18
-        assert not any("delete" in n or "remove" in n for n in names)
+        assert len(names) == 24
+        assert not any("delete" in n or "remove" in n or "revoke" in n for n in names)
 
         caps = _payload(await s.call_tool("studio_get_capabilities", {}))
         assert "llm" in caps["node_types"] and "dataset" in caps["node_types"]
+        assert "storage" in caps["node_types"]
+        assert ".md" in caps["storage"]["supported_text_extensions"]
 
         resources = _payload(await s.call_tool("studio_list_resources", {"kind": "all"}))
         assert raw_secret not in json.dumps(resources)
@@ -269,3 +271,143 @@ def test_demo_visitor_cannot_call_studio_write_tools(monkeypatch):
             {"workflow": {"name": "Blocked", "nodes": [], "edges": [], "state": []}},
         )
     assert exc.value.code == "DEMO_READ_ONLY"
+    for tool_name, payload in (
+        ("studio_create_storage_collection", {"name": "Blocked"}),
+        ("studio_upload_storage_text_file", {"collection_id": "c1", "name": "a.txt", "content": "hi"}),
+        ("studio_grant_storage_workflow", {"collection_id": "c1", "workflow_id": "w1", "permission": "read"}),
+    ):
+        with pytest.raises(AppError) as storage_exc:
+            svc.call_tool(demo_service.VISITOR_ID, {"studio:read", "studio:write"}, tool_name, payload)
+        assert storage_exc.value.code == "DEMO_READ_ONLY"
+
+
+def test_studio_mcp_storage_authoring_and_isolation(base, monkeypatch, tmp_path):
+    monkeypatch.setenv("STUDIO_ENABLE_STORAGE", "1")
+    monkeypatch.setenv("STUDIO_STORAGE_FS_PATH", str(tmp_path / "mcp-storage"))
+    monkeypatch.setenv("STUDIO_STORAGE_BACKEND", "fs")
+
+    jwt, pat, _uid = _register_user(base, "stowner")
+    wf_graph = {
+        "name": f"MCP Storage Flow {uuid.uuid4().hex[:4]}",
+        "state": [{"name": "query", "type": "string", "reducer": "replace"}],
+        "nodes": [
+            {"id": "s1", "type": "start", "position": {"x": 40, "y": 100}, "data": {"label": "Start"}},
+            {"id": "e1", "type": "end", "position": {"x": 300, "y": 100}, "data": {"label": "End"}},
+        ],
+        "edges": [{"id": "edge1", "source": "s1", "target": "e1"}],
+    }
+
+    async def author_flow(s: ClientSession):
+        saved_wf = _payload(await s.call_tool("studio_save_workflow", {"workflow": wf_graph}))
+        wid = saved_wf["id"]
+
+        created = _payload(await s.call_tool("studio_create_storage_collection", {"name": f"Docs {uuid.uuid4().hex[:5]}"}))
+        cid = created["id"]
+
+        collections = _payload(await s.call_tool("studio_list_storage_collections", {}))
+        assert any(item["id"] == cid for item in collections["items"])
+
+        md = _payload(await s.call_tool("studio_upload_storage_text_file", {
+            "collection_id": cid,
+            "name": "playbook.md",
+            "content": "# Playbook\nAlways triage first.\n",
+            "upload_key": "playbook-v1",
+        }))
+        md_retry = _payload(await s.call_tool("studio_upload_storage_text_file", {
+            "collection_id": cid,
+            "name": "playbook.md",
+            "content": "# Playbook\nAlways triage first.\n",
+            "upload_key": "playbook-v1",
+        }))
+        assert md_retry["id"] == md["id"]
+
+        conflict = await s.call_tool("studio_upload_storage_text_file", {
+            "collection_id": cid,
+            "name": "playbook.md",
+            "content": "# Playbook\nDifferent body\n",
+            "upload_key": "playbook-v1",
+        })
+        assert conflict.isError is True and _payload(conflict)["error"]["code"] == "STORAGE_UPLOAD_KEY_CONFLICT"
+
+        js = _payload(await s.call_tool("studio_upload_storage_text_file", {
+            "collection_id": cid,
+            "name": "rules.json",
+            "content": {"tier": "vip", "priority": 1},
+        }))
+        assert js["content_type"] == "application/json"
+
+        bad_ext = await s.call_tool("studio_upload_storage_text_file", {
+            "collection_id": cid,
+            "name": "malware.exe",
+            "content": "nope",
+        })
+        assert bad_ext.isError is True and _payload(bad_ext)["error"]["code"] == "STORAGE_FILE_UNSUPPORTED"
+
+        too_big = await s.call_tool("studio_upload_storage_text_file", {
+            "collection_id": cid,
+            "name": "huge.txt",
+            "content": "a" * (1024 * 1024 + 10),
+        })
+        assert too_big.isError is True and _payload(too_big)["error"]["code"] == "STORAGE_FILE_TOO_LARGE"
+
+        listed = _payload(await s.call_tool("studio_list_storage_files", {"collection_id": cid, "q": "play"}))
+        assert [item["id"] for item in listed["items"]] == [md["id"]]
+
+        read_md = _payload(await s.call_tool("studio_read_storage_file", {"collection_id": cid, "file_id": md["id"]}))
+        assert read_md["file"]["name"] == "playbook.md"
+        assert "Always triage first." in read_md["text"]
+
+        grant = _payload(await s.call_tool("studio_grant_storage_workflow", {
+            "collection_id": cid,
+            "workflow_id": wid,
+            "permission": "read_write",
+        }))
+        assert grant["granted"] is True and grant["permission"] == "read_write" and grant["workflow_id"] == wid
+        return cid, wid, md["id"]
+
+    cid, wid, md_id = _session(base, pat, author_flow)
+
+    # REST API binary upload is rejected by studio_read_storage_file; grant is persisted
+    with httpx.Client(base_url=base) as c:
+        access = c.get(f"/api/storage/collections/{cid}/access", headers=_headers(jwt)).json()["data"]
+        assert any(g["workflow_id"] == wid and g["permission"] == "read_write" for g in access["grants"])
+        bin_res = c.post(
+            f"/api/storage/collections/{cid}/files",
+            content=b"\x89PNG\r\n\x1a\n",
+            headers={**_headers(jwt), "X-File-Name": "logo.png", "Content-Type": "image/png"},
+        )
+        assert bin_res.status_code == 201
+        bin_id = bin_res.json()["data"]["id"]
+
+    # Read-only OAuth scope allows Storage reads but blocks writes; rejects binary read
+    read_oat = _oauth_token(base, jwt, "studio:read")
+
+    async def read_only_flow(s: ClientSession):
+        listed = _payload(await s.call_tool("studio_list_storage_files", {"collection_id": cid}))
+        assert any(item["id"] == md_id for item in listed["items"])
+        bin_read = await s.call_tool("studio_read_storage_file", {"collection_id": cid, "file_id": bin_id})
+        assert bin_read.isError is True and _payload(bin_read)["error"]["code"] == "STORAGE_FILE_UNSUPPORTED"
+        for tool_name, payload in (
+            ("studio_create_storage_collection", {"name": "Blocked"}),
+            ("studio_upload_storage_text_file", {"collection_id": cid, "name": "n.txt", "content": "x"}),
+            ("studio_grant_storage_workflow", {"collection_id": cid, "workflow_id": wid}),
+        ):
+            blocked = await s.call_tool(tool_name, payload)
+            assert blocked.isError is True and _payload(blocked)["error"]["code"] == "OAUTH_SCOPE_REQUIRED"
+
+    _session(base, read_oat, read_only_flow)
+
+    # Cross-user isolation: outsider cannot see or mutate owner's collection
+    _jwt2, pat2, _uid2 = _register_user(base, "stother")
+
+    async def outsider_flow(s: ClientSession):
+        for tool_name, payload in (
+            ("studio_list_storage_files", {"collection_id": cid}),
+            ("studio_read_storage_file", {"collection_id": cid, "file_id": md_id}),
+            ("studio_upload_storage_text_file", {"collection_id": cid, "name": "x.txt", "content": "no"}),
+            ("studio_grant_storage_workflow", {"collection_id": cid, "workflow_id": wid}),
+        ):
+            denied = await s.call_tool(tool_name, payload)
+            assert denied.isError is True and _payload(denied)["error"]["code"] == "STORAGE_COLLECTION_NOT_FOUND"
+
+    _session(base, pat2, outsider_flow)

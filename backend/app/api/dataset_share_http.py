@@ -1,4 +1,4 @@
-"""Response policy for the Dataset share reader and API routes."""
+"""Response policy for public Dataset and Storage share readers and API routes."""
 
 import re
 
@@ -9,15 +9,36 @@ PUBLIC_DATASET_VIEW = "/api/public/v1/dataset-view"
 DATASET_SHARE_HEADER = "X-Dataset-Share"
 SHARE_MANAGEMENT = re.compile(r"^/api/datasets/[^/]+/shares(?:/.*)?$")
 
+STORAGE_VIEW_PAGE = "/storage-view"
+PUBLIC_STORAGE_VIEW = "/api/public/v1/storage-view"
+STORAGE_SHARE_HEADER = "X-Storage-Share"
+STORAGE_SHARE_MANAGEMENT = re.compile(r"^/api/storage/collections/[^/]+/shares(?:/.*)?$")
+STORAGE_TOKEN_MANAGEMENT = re.compile(r"^/api/storage/collections/[^/]+/tokens(?:/.*)?$")
+
+PUBLIC_VIEW_HEADERS = {
+    "Cache-Control": "no-store",
+    "X-Robots-Tag": "noindex",
+    "Referrer-Policy": "no-referrer",
+}
+
 
 def share_response_headers(path: str) -> dict[str, str]:
+    normalized = path.lower().rstrip("/")
     if (
-        path.lower().rstrip("/") == DATASET_VIEW_PAGE
+        normalized in (DATASET_VIEW_PAGE, STORAGE_VIEW_PAGE)
         or path == PUBLIC_DATASET_VIEW
         or path.startswith(PUBLIC_DATASET_VIEW + "/")
+        or path == PUBLIC_STORAGE_VIEW
+        or path.startswith(PUBLIC_STORAGE_VIEW + "/")
     ):
-        return {"Cache-Control": "no-store", "X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer"}
-    return {"Cache-Control": "no-store"} if SHARE_MANAGEMENT.fullmatch(path) else {}
+        return PUBLIC_VIEW_HEADERS
+    if (
+        SHARE_MANAGEMENT.fullmatch(path)
+        or STORAGE_SHARE_MANAGEMENT.fullmatch(path)
+        or STORAGE_TOKEN_MANAGEMENT.fullmatch(path)
+    ):
+        return {"Cache-Control": "no-store"}
+    return {}
 
 
 class DatasetShareHeaders:

@@ -24,7 +24,7 @@ BROWSER_ENV = re.compile(r"SUPERSTEP_BROWSER_[A-Z0-9_]+")
 # Numbered slots are built by concatenation, so the literal scanner cannot see them. The export lists the
 # assigned names in a comment; this picks those names up for .env.example.
 EXPORT_ENV = re.compile(
-    r"\b((?:LLM_CRED|MANAGED)_\d+|APPROVAL_[A-Z0-9]+)_(?:PROVIDER|API_KEY|BASE_URL|SETTINGS|SECRETS|WEBHOOK_URL|BOT_TOKEN|CHAT_ID)\b")
+    r"\b((?:LLM_CRED|MANAGED)_\d+|APPROVAL_[A-Z0-9]+)_(?:PROVIDER|API_KEY|BASE_URL|SETTINGS|SECRETS|WEBHOOK_URL|BOT_TOKEN|CHAT_ID)\b|\bSTORAGE_COLLECTION_\d+_(?:ID|TOKEN)\b|\bSTORAGE_FILE_\d+_ID\b")
 # Keys a real model needs when LLM_PROVIDER is set, and LangSmith tracing (read by LangGraph itself).
 MODEL_ENV = ["OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GOOGLE_API_KEY"]
 TRACING_ENV = ["LANGSMITH_API_KEY", "LANGSMITH_TRACING", "LANGSMITH_PROJECT"]
@@ -90,6 +90,11 @@ def _readme(title: str, graph_id: str, file: str, python: bool, code: str = "") 
         "  placeholder that raises. Studio secrets are never included.",
         "- Human-in-the-loop nodes use `interrupt()`: in Studio, resume the paused thread with the answer. A channel,",
         "  a deadline or AI review is included: suggest mode still asks a person, and auto mode may approve or reject.",
+        *(["- Storage steps call Superstep's Public v1 Storage API (`/api/v1/storage/collections/<id>/files`). Set",
+           "  `SUPERSTEP_URL`, `STORAGE_COLLECTION_<n>_ID`, `STORAGE_COLLECTION_<n>_TOKEN` (a scoped `sttok_` Storage API",
+           "  token), and any `STORAGE_FILE_<m>_ID` names in `.env`. Without configuration, offline runs return a mock",
+           "  result and live runs (`LLM_PROVIDER` set) raise an error naming the missing variables."]
+          if "STORAGE_RUN_ID" in code else []),
         *(["- Browser steps use the embedded helper (`browser_call` or `browserCall`). The default driver is `memory`:",
            "  stdlib HTTP against the origin whitelist. Set `SUPERSTEP_BROWSER_DRIVER=playwright` for local Chromium",
            "  (Python: `pip install playwright`, then install the browser; TypeScript: `npm install playwright`)",

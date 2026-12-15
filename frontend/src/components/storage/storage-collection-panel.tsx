@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { ArrowLeft, ChevronRight, Download, Eye, FolderOpen, Info, LayoutGrid, LayoutList, Loader2, MoreHorizontal, Search, SearchX, Trash2, Upload } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Download, Eye, FolderOpen, Info, LayoutGrid, LayoutList, Link2, Loader2, MoreHorizontal, Search, SearchX, Trash2, Upload } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 import { Tip } from '@/components/tip'
@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -17,15 +18,19 @@ import { useConfirmDelete } from '@/components/use-confirm-delete'
 import { api, ApiError } from '@/lib/api'
 import { fmtDate } from '@/lib/i18n'
 import { type Team } from '@/lib/rbac'
-import { collectionUrl, fileSize, fileUrl, storageAccessLost, type StorageDetail, type StorageFile, type StoragePage } from '@/lib/storage'
+import { collectionUrl, fileSize, fileUrl, saveBlobDownload, storageAccessLost, type StorageDetail, type StorageFile, type StoragePage } from '@/lib/storage'
+import { collectionSharesUrl, storageShareUrl, type StorageShareCreated, type StorageShareCreateInput } from '@/lib/storage-shares'
 import { cn } from '@/lib/utils'
 import { StorageAccessPanel } from './storage-access-panel'
 import { fileExtensionBadge, StorageFileIcon } from './storage-file-icon'
 import { StorageFilePreviewDialog } from './storage-file-preview-dialog'
+import { StorageShareCreateDialog, StorageShareLinkDialog } from './storage-share-dialogs'
+import { StorageSharesPanel } from './storage-shares-panel'
 import { StorageUploadDialog } from './storage-upload'
 
 type FileResult = { search: string; page: StoragePage<StorageFile> }
 type ViewMode = 'list' | 'grid'
+type QuickShareDialog = { kind: 'create'; file: StorageFile } | { kind: 'link'; url: string }
 
 const VIEW_KEY = 'studio-storage-view-mode'
 
@@ -33,9 +38,9 @@ export function StorageCollectionPanel({ id, teams, mobileDetail = false, tab = 
   id: string
   teams: Team[] | null
   mobileDetail?: boolean
-  tab?: 'files' | 'access'
+  tab?: 'files' | 'access' | 'shares'
   grantWorkflow?: string
-  onTabChange?: (tab: 'files' | 'access') => void
+  onTabChange?: (tab: 'files' | 'access' | 'shares') => void
   onCatalogChange: () => void
 }) {
   const { t, i18n } = useTranslation()
@@ -54,6 +59,10 @@ export function StorageCollectionPanel({ id, teams, mobileDetail = false, tab = 
   const [uploadOpen, setUploadOpen] = useState(false)
   const [previewFile, setPreviewFile] = useState<StorageFile | null>(null)
   const [downloading, setDownloading] = useState<string | null>(null)
+  const [quickShare, setQuickShare] = useState<QuickShareDialog | null>(null)
+  const [shareSaving, setShareSaving] = useState(false)
+  const [shareError, setShareError] = useState('')
+  const [sharesRevision, setSharesRevision] = useState(0)
   const deleteRequest = useRef<AbortController | null>(null)
   const downloadRequest = useRef<AbortController | null>(null)
   const collectionRequest = useRef<AbortController | null>(null)
@@ -85,6 +94,9 @@ export function StorageCollectionPanel({ id, teams, mobileDetail = false, tab = 
     setDownloading(null)
     setUploadOpen(false)
     setPreviewFile(null)
+    setQuickShare(null)
+    setShareSaving(false)
+    setShareError('')
     setUploadNotice('')
     setDetail(null)
     setResult(null)
@@ -146,12 +158,7 @@ export function StorageCollectionPanel({ id, teams, mobileDetail = false, tab = 
     try {
       const blob = await api<Blob>(`${fileUrl(id, file.id)}/download`, { response: 'blob', signal: controller.signal })
       if (controller.signal.aborted) return
-      const objectUrl = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = objectUrl
-      link.download = file.name
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(objectUrl), 0)
+      saveBlobDownload(blob, file.name)
     } catch (error) {
       if (controller.signal.aborted) return
       if (error instanceof Error && storageAccessLost(error)) { clearAccess(error); return }
@@ -207,6 +214,24 @@ export function StorageCollectionPanel({ id, teams, mobileDetail = false, tab = 
         }
       },
     })
+  }
+
+  async function createQuickShare(input: StorageShareCreateInput) {
+    setShareSaving(true)
+    setShareError('')
+    try {
+      const created = await api<StorageShareCreated>(collectionSharesUrl(id), { method: 'POST', json: input })
+      setSharesRevision(previous => previous + 1)
+      setQuickShare({ kind: 'link', url: storageShareUrl(created.token) })
+    } catch (error) {
+      if (error instanceof Error && storageAccessLost(error)) {
+        clearAccess(error)
+        return
+      }
+      setShareError(error instanceof Error ? error.message : t('errors.INTERNAL_ERROR'))
+    } finally {
+      setShareSaving(false)
+    }
   }
 
   const usage = detail?.usage
@@ -318,7 +343,7 @@ export function StorageCollectionPanel({ id, teams, mobileDetail = false, tab = 
           <TableHead>{t('storage.fileName')}</TableHead>
           <TableHead className="hidden w-28 text-right sm:table-cell">{t('storage.fileSize')}</TableHead>
           <TableHead className="hidden w-52 lg:table-cell">{t('storage.uploadedAt')}</TableHead>
-          <TableHead className="w-32 text-right"><span className="sr-only">{t('storage.actions')}</span></TableHead>
+          <TableHead className="w-40 text-right"><span className="sr-only">{t('storage.actions')}</span></TableHead>
         </TableRow></TableHeader>
         <TableBody>{files.items.map(file => <TableRow key={file.id}>
           <TableCell className="whitespace-normal">
@@ -345,6 +370,9 @@ export function StorageCollectionPanel({ id, teams, mobileDetail = false, tab = 
                 disabled={downloading !== null} onClick={() => void download(file)}>
                 {downloading === file.id ? <Loader2 className="animate-spin" /> : <Download />}
               </Button>
+              {detail.can_write && <Button variant="ghost" size="icon"
+                aria-label={t('storage.shareNamed', { name: file.name })}
+                onClick={() => { setShareError(''); setQuickShare({ kind: 'create', file }) }}><Link2 /></Button>}
               {detail.can_write && <Button variant="ghost" size="icon" className="text-destructive"
                 aria-label={t('storage.deleteNamed', { name: file.name })}
                 onClick={() => askDelete(file.name, file.id)}><Trash2 /></Button>}
@@ -368,6 +396,9 @@ export function StorageCollectionPanel({ id, teams, mobileDetail = false, tab = 
               disabled={downloading !== null} onClick={() => void download(file)}>
               {downloading === file.id ? <Loader2 className="animate-spin" /> : <Download />}
             </Button>
+            {detail.can_write && <Button variant="ghost" size="icon-sm"
+              aria-label={t('storage.shareNamed', { name: file.name })}
+              onClick={() => { setShareError(''); setQuickShare({ kind: 'create', file }) }}><Link2 /></Button>}
             {detail.can_write && <Button variant="ghost" size="icon-sm" className="text-destructive"
               aria-label={t('storage.deleteNamed', { name: file.name })}
               onClick={() => askDelete(file.name, file.id)}><Trash2 /></Button>}
@@ -416,14 +447,18 @@ export function StorageCollectionPanel({ id, teams, mobileDetail = false, tab = 
       </div>}
     </div>}
 
-    {detail.can_write ? <Tabs value={tab} onValueChange={value => onTabChange?.(value as 'files' | 'access')} className="gap-0">
+    {detail.can_write ? <Tabs value={tab} onValueChange={value => onTabChange?.(value as 'files' | 'access' | 'shares')} className="gap-0">
       <TabsList variant="panel" className={cn(!mobileDetail && 'border-t')} aria-label={t('storage.title')}>
         <TabsTrigger value="files" className="flex-none">{t('storage.filesTab')}</TabsTrigger>
         <TabsTrigger value="access" className="flex-none">{t('storage.accessTab')}</TabsTrigger>
+        <TabsTrigger value="shares" className="flex-none">{t('storage.sharesTab')}</TabsTrigger>
       </TabsList>
       <TabsContent value="files" className="p-4 md:px-6">{filesContent}</TabsContent>
       <TabsContent value="access" className="p-4 md:px-6">
         <StorageAccessPanel collectionId={id} workflow={grantWorkflow} onAccessLost={clearAccess} />
+      </TabsContent>
+      <TabsContent value="shares" className="p-4 md:px-6">
+        <StorageSharesPanel collectionId={id} collectionName={detail.name} revision={sharesRevision} onAccessLost={clearAccess} />
       </TabsContent>
     </Tabs> : <div className={cn(!mobileDetail && 'border-t', 'p-4 md:px-6')}>{filesContent}</div>}
 
@@ -455,6 +490,23 @@ export function StorageCollectionPanel({ id, teams, mobileDetail = false, tab = 
         refresh()
       }}
     />}
+
+    {quickShare && <Dialog open onOpenChange={open => { if (!open && !shareSaving) setQuickShare(null) }}>
+      <DialogContent className="flex max-h-[calc(100dvh-2rem)] min-w-0 flex-col sm:max-w-lg">
+        {quickShare.kind === 'create' && <StorageShareCreateDialog
+          collectionId={id}
+          collectionName={detail.name}
+          initialFile={quickShare.file}
+          saving={shareSaving}
+          error={shareError}
+          onClearError={() => setShareError('')}
+          onAccessLost={clearAccess}
+          onCreate={input => { void createQuickShare(input) }}
+          onClose={() => { if (!shareSaving) setQuickShare(null) }}
+        />}
+        {quickShare.kind === 'link' && <StorageShareLinkDialog url={quickShare.url} rotated={false} />}
+      </DialogContent>
+    </Dialog>}
 
     {confirm.dialog}
   </section>

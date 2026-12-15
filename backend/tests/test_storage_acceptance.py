@@ -334,12 +334,12 @@ def _verify_core_mvp_loop(client: TestClient, db: Database, monkeypatch):
         monkeypatch.setenv("STUDIO_ENABLE_STORAGE", "1")
         monkeypatch.delenv("STUDIO_DEMO_MODE", raising=False)
 
-    error(client.get(f"/api/workflows/{wf_static}/export/python", headers=auth("owner")), 400, "STORAGE_EXPORT_UNAVAILABLE")
-    error(
-        client.get(f"/api/workflows/{wf_static}/export/typescript", headers=auth("owner")),
-        400,
-        "STORAGE_EXPORT_UNAVAILABLE",
-    )
+    for lang in ("python", "typescript"):
+        exp = client.get(f"/api/workflows/{wf_static}/export/{lang}", headers=auth("owner"))
+        assert exp.status_code == 200, exp.text
+        code = exp.text
+        assert personal_cid not in code and notes_file["id"] not in code
+        assert "STORAGE_COLLECTION_1" in code and "STORAGE_FILE_1_ID" in code
 
     # Raw file markers must never be persisted into run traces, final_state, or checkpoints.
     assert any("NORTH-REVENUE-4200" in prompt for prompt in captured)

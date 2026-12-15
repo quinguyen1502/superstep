@@ -1,10 +1,15 @@
 """Domain dispatch and authorization checks for the Studio Authoring MCP server."""
 from __future__ import annotations
 
+from io import BytesIO
+
 from ..core import config
 from ..core.errors import AppError
+from ..engine import storage_files
 from ..engine.studio_mcp_schemas import TOOLS, capabilities_payload
 from . import demo_service
+from .storage_library import file_meta
+from .storage_runtime import MAX_WRITE_BYTES
 
 MAX_LIMIT = 100
 MAX_UPSERT_ROWS = 50
@@ -60,6 +65,7 @@ class StudioMcpService:
         knowledge,
         mcp,
         storage,
+        storage_runtime=None,
         channels,
     ):
         self.workflows = workflows
@@ -72,6 +78,7 @@ class StudioMcpService:
         self.knowledge = knowledge
         self.mcp = mcp
         self.storage = storage
+        self.storage_runtime = storage_runtime
         self.channels = channels
 
     @staticmethod
@@ -109,6 +116,12 @@ class StudioMcpService:
             "studio_upsert_dataset_rows": self._upsert_dataset_rows,
             "studio_grant_workflow_dataset": self._grant_workflow_dataset,
             "studio_run_workflow_tests": self._run_workflow_tests,
+            "studio_list_storage_collections": self._list_storage_collections,
+            "studio_list_storage_files": self._list_storage_files,
+            "studio_read_storage_file": self._read_storage_file,
+            "studio_create_storage_collection": self._create_storage_collection,
+            "studio_upload_storage_text_file": self._upload_storage_text_file,
+            "studio_grant_storage_workflow": self._grant_storage_workflow,
         }
         return handlers[name](uid, args)
 
@@ -302,3 +315,52 @@ class StudioMcpService:
             body["version"] = args["version"]
         suite = self.tests.run(wid, uid, body)
         return {**({"created_case": created} if created is not None else {}), "suite": suite}
+
+    def _list_storage_collections(self, uid: str, args: dict) -> dict:
+        limit = _bounded_int(args.get("limit"), 50, 1, MAX_LIMIT)
+        offset = _bounded_int(args.get("offset"), 0, 0, 100_000)
+        return self.storage.list_collections(uid, limit, offset)
+
+    def _list_storage_files(self, uid: str, args: dict) -> dict:
+        cid = _req_str(args, "collection_id")
+        query = args.get("q")
+        if query is not None and not isinstance(query, str):
+            raise AppError("BAD_REQUEST")
+        limit = _bounded_int(args.get("limit"), 50, 1, MAX_LIMIT)
+        offset = _bounded_int(args.get("offset"), 0, 0, 100_000)
+        return self.storage.list_files(uid, cid, query or "", limit, offset)
+
+    def _read_storage_file(self, uid: str, args: dict) -> dict:
+        cid = _req_str(args, "collection_id")
+        fid = _req_str(args, "file_id")
+        max_kb = config.storage_read_max_kb()
+        max_bytes = max_kb * 1024
+        row, chunks = self.storage.download(uid, cid, fid)
+        if row.size > max_bytes:
+            raise AppError("STORAGE_FILE_TOO_LARGE", max_kb=max_kb)
+        text = storage_files.decode_bounded_text(row.name, row.content_type, chunks, max_bytes)
+        return {"file": file_meta(row), "text": text}
+
+    def _create_storage_collection(self, uid: str, args: dict) -> dict:
+        name = _req_str(args, "name")
+        team_id = args.get("team_id")
+        if team_id is not None and not isinstance(team_id, str):
+            raise AppError("BAD_REQUEST")
+        return self.storage.create_collection(uid, name, team_id)
+
+    def _upload_storage_text_file(self, uid: str, args: dict) -> dict:
+        cid = _req_str(args, "collection_id")
+        name = _req_str(args, "name")
+        upload_key = args.get("upload_key")
+        if upload_key is not None and not isinstance(upload_key, str):
+            raise AppError("BAD_REQUEST")
+        clean_name, mime, raw = storage_files.encode_bounded_text(name, args.get("content"), MAX_WRITE_BYTES)
+        return self.storage.upload(uid, cid, clean_name, mime, BytesIO(raw), upload_key)
+
+    def _grant_storage_workflow(self, uid: str, args: dict) -> dict:
+        cid = _req_str(args, "collection_id")
+        wid = _req_str(args, "workflow_id")
+        perm = args.get("permission") or "read"
+        if self.storage_runtime is None:
+            raise AppError("STORAGE_DISABLED")
+        return self.storage_runtime.grant(uid, cid, wid, perm)
