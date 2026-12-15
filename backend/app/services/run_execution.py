@@ -133,6 +133,7 @@ def bind_storage(svc, rid: str, plan: RunPlan, uid: str) -> None:
         if run is not None:
             source = svc.top_run(run).source or "ui"
     demo = config.demo_mode()
+    dry_run = bool(plan.ports.test or plan.ports.mock_models or plan.steps is not None or plan.until or plan.forked)
 
     def read(binding: dict, file_id: str) -> dict:
         effective = binding.get(storage_files.SCOPE) or plan.workflow_id
@@ -141,7 +142,15 @@ def bind_storage(svc, rid: str, plan: RunPlan, uid: str) -> None:
             binding=binding, file_id=file_id,
         )
 
+    def call(binding: dict, arguments: dict, key: str | None) -> dict:
+        effective = binding.get(storage_files.SCOPE) or plan.workflow_id
+        return svc.storage_runtime.execute(
+            actor=uid, workflow_id=effective, source=source, demo=demo,
+            dry_run=dry_run, run_id=rid, operation_id=key, binding=binding, arguments=arguments,
+        )
+
     plan.ports.storage_read = read
+    plan.ports.storage_call = call
 
 
 def lease_guard(svc, rid: str, fence: Optional[int]):

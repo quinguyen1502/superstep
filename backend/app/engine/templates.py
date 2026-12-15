@@ -8,7 +8,7 @@ FORMAT, VERSION = "superstep/template", 1
 FORMATS = (FORMAT, "langgraph-studio/template")  # files exported by v0.1.0 still import
 
 # node data fields that point at per-user resources or secrets: never copied into a template
-REF_FIELDS = ("credential_id", "knowledge_base_id", "server_id", "channel_id", "workflow_id", "dataset_id")
+REF_FIELDS = ("credential_id", "knowledge_base_id", "server_id", "channel_id", "workflow_id", "dataset_id", "collection_id")
 SECRET_KEYS = ("headers", "api_key", "secret", "token", "password", "authorization")
 
 
@@ -22,6 +22,8 @@ def sanitize(wf: dict) -> dict:
         d.pop("environment_version_id", None)  # default runtime; "" fails validator's `is None` check
         for f in REF_FIELDS:
             if f in d: d[f] = ""
+        if n.get("type") == "storage" and "file_id" in d:
+            d["file_id"] = ""
         if isinstance(d.get("storage_file"), dict):  # blank collection/file IDs while preserving static vs state-input mode
             sf = {k: copy.deepcopy(v) for k, v in d["storage_file"].items() if not str(k).startswith("_")}
             sf["collection_id"] = ""
@@ -69,7 +71,7 @@ def requirements_of(wf: dict) -> list[str]:
         if not isinstance(d, dict): d = {}
         if t == "retriever": found.add("knowledge")
         if t == "dataset": found.add("dataset")
-        if t == "llm" and isinstance(d.get("storage_file"), dict): found.add("storage")
+        if t == "storage" or (t == "llm" and isinstance(d.get("storage_file"), dict)): found.add("storage")
         if t == "tool" and d.get("mode") == "code": found.add("code")
         if t == "mcp": found.add("mcp")
         if _has_ai_review(d): found.add("ai_review")
@@ -81,6 +83,7 @@ def requirements_of(wf: dict) -> list[str]:
                 src = tool.get("source")
                 if src == "knowledge": found.add("knowledge")
                 elif src == "dataset": found.add("dataset")
+                elif src == "storage": found.add("storage")
                 elif src == "mcp": found.add("mcp")
                 if _has_ai_review(tool): found.add("ai_review")
     return [code for code in REQUIREMENT_ORDER if code in found]

@@ -1,5 +1,5 @@
 """Private file collections and durable file publication state."""
-from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, Index, UniqueConstraint
+from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, Index, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 from .base import Base
 
@@ -47,8 +47,12 @@ class StorageFile(Base):
 
 class StorageWorkflowGrant(Base):
     __tablename__ = "storage_workflow_grants"
-    __table_args__ = (Index("ix_storage_grants_workflow", "workflow_id"),)
+    __table_args__ = (
+        CheckConstraint("permission IN ('read', 'write', 'read_write')", name="ck_storage_grants_permission"),
+        Index("ix_storage_grants_workflow", "workflow_id"),
+    )
 
     collection_id: Mapped[str] = mapped_column(ForeignKey("storage_collections.id", ondelete="CASCADE"), primary_key=True)
     workflow_id: Mapped[str] = mapped_column(ForeignKey("workflows.id", ondelete="CASCADE"), primary_key=True)
+    permission: Mapped[str] = mapped_column(String(16), nullable=False, default="read", server_default="read")
     created: Mapped[float]

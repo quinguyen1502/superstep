@@ -4,7 +4,7 @@ from urllib.parse import unquote
 from fastapi import APIRouter, Depends, Header, Query, Request
 from starlette.concurrency import run_in_threadpool
 from ...core.errors import AppError
-from ...schemas.storage_library import CollectionCreate
+from ...schemas.storage_library import CollectionCreate, GrantUpsert
 from ..deps import current_user, storage_runtime_service, storage_service
 from ..file_download import file_download
 
@@ -85,9 +85,9 @@ def collection_grant_status(collection_id: str, workflow_id: str,
 
 
 @router.put("/{collection_id}/access/grants/{workflow_id}")
-def grant_collection(collection_id: str, workflow_id: str,
+def grant_collection(collection_id: str, workflow_id: str, body: GrantUpsert | None = None,
                      user=Depends(current_user), svc=Depends(storage_runtime_service)):
-    return svc.grant(user["id"], collection_id, workflow_id)
+    return svc.grant(user["id"], collection_id, workflow_id, body.permission if body else "read")
 
 
 @router.delete("/{collection_id}/access/grants/{workflow_id}")
