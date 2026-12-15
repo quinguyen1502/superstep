@@ -6,6 +6,7 @@ All notable changes to Superstep. Versions follow [Semantic Versioning](https://
 
 ### Added
 
+- **Studio MCP Storage authoring tools.** Added 6 non-destructive Storage tools (`studio_list_storage_collections`, `studio_list_storage_files`, `studio_read_storage_file`, `studio_create_storage_collection`, `studio_upload_storage_text_file`, `studio_grant_storage_workflow`) and Storage capability metadata to `/mcp/studio`.
 - **Storage public share links.** Added token-based read-only public sharing for whole Storage collections or individual files (`/storage-view#<token>` and `/api/public/v1/storage-view` via `X-Storage-Share`) with optional expiration, link rotation, `ConfirmDeleteDialog` revocation, IP/link rate limits, XSS-safe download headers, and a Studio `Share links` management tab.
 - **@superstep/react-native 0.1.0 release preparation.** Expanded the `@superstep/sdk` peer range (`^0.2.0 || ^0.3.0 || ^0.4.0 || ^0.5.0`) and bundled the MIT `LICENSE` file for public npm distribution.
 
