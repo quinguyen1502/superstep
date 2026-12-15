@@ -12,7 +12,9 @@ superstep install
 
 The sections below are the Compose layout behind the `full` topology, and the
 production checklist. Platform buttons for a hosted deploy stay in the
-repository deploy docs.
+repository deploy docs. For single-container self-hosting without host Code node
+runtimes (no Deno), use the lightweight `ghcr.io/quinguyen1502/superstep-lite`
+image (`docker build --target lite .`).
 
 ## Services
 

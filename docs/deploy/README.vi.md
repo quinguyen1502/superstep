@@ -2,7 +2,10 @@
 
 [English](README.md) · [Biến môi trường](env-vars.vi.md)
 
-Superstep có một **image all-in-one** (`Dockerfile` ở thư mục gốc, phát hành tại `ghcr.io/quinguyen1502/superstep`).
+Superstep phát hành **image all-in-one** (`Dockerfile` ở thư mục gốc, tại `ghcr.io/quinguyen1502/superstep`) cùng
+phiên bản **gọn nhẹ** (`ghcr.io/quinguyen1502/superstep-lite`, build bằng `--target lite`) không nhúng Deno và mặc định
+tắt node Code trên host (`STUDIO_ENABLE_CODE_NODES=0`). Dùng `-lite` khi tự host tối giản hoặc kết hợp với
+[dịch vụ sandbox](sandbox.vi.md) riêng.
 Một container phục vụ giao diện, `/api` và WebSocket `/ws/run` trên `$PORT`, nên phù hợp với các nền tảng chỉ định
 tuyến một cổng cho mỗi dịch vụ. `docker-compose.yml` của repo (Postgres, Redis, api, worker, nginx) vẫn là cách
 triển khai đầy đủ tính năng trên máy chủ của bạn.

@@ -4,6 +4,10 @@ All notable changes to Superstep. Versions follow [Semantic Versioning](https://
 
 ## Unreleased
 
+### Changed
+
+- **Slim production packaging and `superstep-lite` container image.** Moved test-only Python packages (`pytest`, `pytest-cov`, `fakeredis`, `respx`, `aiosmtpd`) out of runtime base dependencies into optional `[test]` and `[dev]` extras, refactored `Dockerfile` and `backend/Dockerfile` to clean multi-stage virtualenv builds without test packages or build-time tools, and added a lightweight `ghcr.io/quinguyen1502/superstep-lite` target (`STUDIO_ENABLE_CODE_NODES=0`, no bundled Deno).
+
 ## 0.17.0 (2026-12-15)
 
 ### Added
