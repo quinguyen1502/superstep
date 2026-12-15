@@ -294,8 +294,12 @@ def test_team_scope_revocation_queue_and_triggers(client, storage, db, monkeypat
                         inputs={"message": "adhoc"})
     assert adhoc_evs[-1]["type"] == "error" and adhoc_evs[-1]["error"]["code"] == "STORAGE_GRANT_DENIED"
 
-    error(client.get(f"/api/workflows/{wf}/export/python", headers=auth("owner")), 400, "STORAGE_EXPORT_UNAVAILABLE")
-    error(client.get(f"/api/workflows/{wf}/export/typescript", headers=auth("owner")), 400, "STORAGE_EXPORT_UNAVAILABLE")
+    for lang in ("python", "typescript"):
+        exp = client.get(f"/api/workflows/{wf}/export/{lang}", headers=auth("owner"))
+        assert exp.status_code == 200, exp.text
+        code = exp.text
+        assert team_cid not in code and txt["id"] not in code
+        assert "STORAGE_COLLECTION_1" in code and "STORAGE_FILE_1_ID" in code
 
 
 def test_unsupported_oversized_deleted_pending_and_validation_errors(client, storage, db, monkeypatch):

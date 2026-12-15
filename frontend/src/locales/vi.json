@@ -1206,7 +1206,6 @@
     "STORAGE_FILE_UNSUPPORTED": "Các bước Storage trong workflow chỉ hỗ trợ tệp văn bản UTF-8 (.txt), CSV (.csv), Markdown (.md) và JSON (.json)",
     "STORAGE_FILE_TOO_LARGE": "Tệp Storage vượt quá giới hạn đọc {{max_kb}} KiB của workflow",
     "STORAGE_FILE_INPUT_MISSING": "Trường đầu vào '{{field}}' của workflow phải chứa một ID tệp Storage",
-    "STORAGE_EXPORT_UNAVAILABLE": "Node '{{node}}' có dùng tệp Storage nên chưa thể xuất",
     "STORAGE_SHARE_NOT_FOUND": "Liên kết chia sẻ Storage này không khả dụng",
     "STORAGE_TOKEN_NOT_FOUND": "Không tìm thấy token API Storage",
     "STORAGE_TOKEN_SCOPE": "Token API Storage không có quyền thực hiện thao tác này",

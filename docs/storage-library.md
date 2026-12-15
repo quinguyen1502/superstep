@@ -45,15 +45,16 @@ interactive Studio run (`ui`) or workflow test run (`test`), the runtime re-chec
 collection and workflow access, the workflow grant, and scope alignment before streaming up to
 `STUDIO_STORAGE_READ_MAX_KB` KiB (default `64`) of UTF-8 `.txt` or `.csv` content straight into
 the model call. File contents stay transient to the model boundary and are not persisted to run
-state, checkpoints, or traces. Public triggers, automated schedules, chat runs, demo mode, Code
-sandboxes, and Python/TypeScript exports do not read Storage files.
+state, checkpoints, or traces. Public triggers, automated schedules, chat runs, demo mode, and Code
+sandboxes do not read Storage files. Python and TypeScript exports connect at runtime via the Public
+v1 Storage API using `SUPERSTEP_URL` and scoped `sttok_` tokens from environment variables.
 
 ## Deployment
 
 ### Supported execution scope and bounds
 
-- **Supported runs**: Interactive Studio runs (`ui`) and workflow test runs (`test`), including subgraphs running under the child workflow's own collection grant.
-- **Excluded triggers and runtimes**: Public/webhook API triggers (`api`), scheduled runs (`schedule`), Studio/public/channel chat runs (`chat`), demo mode (`STUDIO_DEMO_MODE=true`), unsaved ad-hoc workflow runs, Code sandboxes, and generated Python/TypeScript exports. Unsupported triggers and demo mode workflow reads fail explicitly with `STORAGE_TRIGGER_UNAVAILABLE` (or `STORAGE_DISABLED` when Storage is disabled with `STUDIO_ENABLE_STORAGE=0`; unsaved workflows return `STORAGE_GRANT_DENIED`, and workflow export returns `STORAGE_EXPORT_UNAVAILABLE`).
+- **Supported runs**: Interactive Studio runs (`ui`), workflow test runs (`test`, including subgraphs running under the child workflow's own collection grant), and exported Python/TypeScript workflows when configured with `SUPERSTEP_URL`, `STORAGE_COLLECTION_<n>_ID`, and scoped `STORAGE_COLLECTION_<n>_TOKEN` (`sttok_`) environment variables (never embedded in code).
+- **Excluded triggers and runtimes**: Public/webhook API triggers (`api`), scheduled runs (`schedule`), Studio/public/channel chat runs (`chat`), demo mode (`STUDIO_DEMO_MODE=true`), unsaved ad-hoc workflow runs, and Code sandboxes. Unsupported triggers and demo mode workflow reads fail explicitly with `STORAGE_TRIGGER_UNAVAILABLE` (or `STORAGE_DISABLED` when Storage is disabled with `STUDIO_ENABLE_STORAGE=0`; unsaved workflows return `STORAGE_GRANT_DENIED`).
 - **Default bounds**: 10 MiB per uploaded file (`STUDIO_STORAGE_MAX_FILE_MB`), 512 MiB and 1,000 files per collection (`STUDIO_STORAGE_MAX_COLLECTION_MB`, `STUDIO_STORAGE_MAX_COLLECTION_FILES`), and 64 KiB of UTF-8 `.txt`/`.csv` content per LLM call (`STUDIO_STORAGE_READ_MAX_KB`). Pending uploads and unswept deletions count toward collection quota to bound stored bytes. A worker retries file cleanup and removes library-owned orphaned files after the grace period.
 
 ### Backends, backup, and restore

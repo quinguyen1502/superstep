@@ -23,6 +23,7 @@ from .dataset_export_runtime import TS_DATASET
 from .dataset_typescript_standalone import typescript_standalone
 from .export_common import RECURSION, Export, Graph, GraphWriter, camel, number, slug
 from .export_runtime import TS_APPROVAL, TS_MANAGED
+from .storage_export import TS_STORAGE
 from .typescript_export_agents import AGENT, AGENT_FILES, HANDOFF, _TypeScriptAgentMixin
 from .typescript_export_nodes import _TypeScriptNodesMixin
 from .typescript_export_services import HTTP, NET, OFFLINE_SERVICE, REDUCER_CODE, STUBS
@@ -112,6 +113,14 @@ class _Writer(_TypeScriptNodesMixin, _TypeScriptAgentMixin, GraphWriter):
             self.add(TS_DATASET.rstrip())
             self.add("const DATASET_FORMULAS: Record<string, DatasetFormula[]> = " + lit(self.datasets.formula_programs()) + ";")
             self.add(typescript_standalone().rstrip())
+        if "storage" in self.uses:
+            self.add("\n// --- Storage ----------------------------------------------------------------------------------------------")
+            self.add("// Connect to Superstep's Public v1 Storage API with SUPERSTEP_URL and scoped sttok_ tokens.")
+            if cols := getattr(self, "storage_collections", None):
+                self.add(f"// Collections: {', '.join(cols.values())} (set <PREFIX>_ID and <PREFIX>_TOKEN).")
+            if fvars := getattr(self, "storage_files", None):
+                self.add(f"// Static files: {', '.join(fvars.values())}.")
+            self.add(TS_STORAGE.rstrip())
         if "agent" in self.uses: self.add(AGENT.rstrip())
         if "handoff" in self.uses: self.add(HANDOFF.rstrip() + f"\nconst MAX_HANDOFFS = {self.max_handoffs(main.raw)};")
         if "files" in self.uses: self.add(FILES.rstrip() + (AGENT_FILES.rstrip() if "agent" in self.uses else ""))

@@ -28,6 +28,10 @@ RESERVED = set(dir(builtins)) | set(keyword.kwlist) | set(keyword.softkwlist) | 
     "JSON_TYPES", "agent_task", "mock_agent", "call_agent", "is_image", "with_files", "files_note", "call_llm_files", "call_agent_files", "check_arguments", "tool_text", "shorten", *REDUCERS.values()}
 RESERVED |= {"browser_call", "bind_browser_url", "browser_prepare", "browser_interrupt", "browser_decide",
              "BROWSER_POLICY", "BrowserError", "SessionLost", "UnknownEffect"}
+RESERVED |= {"STORAGE_RUN_ID", "STORAGE_ALLOWED_EXTS", "STORAGE_ALLOWED_MIMES", "STORAGE_DEFAULT_MIMES",
+             "STORAGE_MAX_WRITE_BYTES", "storage_config", "storage_check_meta", "storage_write_payload",
+             "storage_request_json", "storage_list_files", "storage_read_file", "storage_write_file",
+             "storage_call", "storage_read_attachment", "storage_agent", "quote", "unicodedata"}
 
 
 RULE = re.compile(r"# --- (.+?) -+")

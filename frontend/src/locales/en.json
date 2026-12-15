@@ -1206,7 +1206,6 @@
     "STORAGE_FILE_UNSUPPORTED": "Only UTF-8 text (.txt), CSV (.csv), Markdown (.md), and JSON (.json) files are supported by workflow Storage steps",
     "STORAGE_FILE_TOO_LARGE": "The Storage file exceeds the {{max_kb}} KiB workflow read limit",
     "STORAGE_FILE_INPUT_MISSING": "The workflow input field '{{field}}' must contain a Storage file ID",
-    "STORAGE_EXPORT_UNAVAILABLE": "Node '{{node}}' uses Storage files, which cannot be exported yet",
     "STORAGE_SHARE_NOT_FOUND": "This Storage share link is unavailable",
     "STORAGE_TOKEN_NOT_FOUND": "Storage API token not found",
     "STORAGE_TOKEN_SCOPE": "The Storage API token does not allow this operation",

@@ -26,7 +26,7 @@ Workflows cannot access Storage collections implicitly. An authorized collection
 - **Storage node (`read_file`, `write_file`, `list_files`)**: Dedicated canvas node to read a selected/state-bound file, list/search collection files, or write UTF-8 `.txt`/`.csv`/`.md`/`.json` output. Writes use deterministic idempotency keys per node retry and skip mutations during `dry_run` / test previews.
 - **Agent Storage tool (`list_files`, `read_file`, `write_file`)**: Grant an Agent controlled operations inside one collection under its workflow grant.
 
-During execution, the server re-checks the actor's collection access, workflow grant permission (`read`, `write`, or `read_write`), `resources.manage` on writes, and team/owner scope alignment. File contents and written payloads are never saved into run state, checkpoints, or traces, and workflows using Storage fail fast on public triggers or code exports (`STORAGE_EXPORT_UNAVAILABLE`).
+During execution, the server re-checks the actor's collection access, workflow grant permission (`read`, `write`, or `read_write`), `resources.manage` on writes, and team/owner scope alignment. File contents and written payloads are never saved into run state, checkpoints, or traces. Public triggers reject Storage reads (`STORAGE_TRIGGER_UNAVAILABLE`), while exported Python/TypeScript workflows call Superstep's Public v1 Storage API using `SUPERSTEP_URL` and scoped `sttok_` tokens from environment variables.
 
 ## Public Share Links {#public-shares}
 
@@ -85,7 +85,7 @@ External services can access one collection over the public REST API (`/api/v1/s
 | Demo mode (`STUDIO_DEMO_MODE=true`) | No | Sample Storage collections can be browsed, previewed, and downloaded read-only, while workflow runtime reads fail (`STORAGE_TRIGGER_UNAVAILABLE`, or `STORAGE_DISABLED` if `STUDIO_ENABLE_STORAGE=0`). |
 | Unsaved ad-hoc workflow runs | No | Refused (`STORAGE_GRANT_DENIED`). |
 | Code sandboxes (Python / TypeScript Tool nodes) | No | Code nodes receive no Storage credentials, network access, or filesystem mounts. |
-| Python and TypeScript workflow exports | No | Export refuses workflows referencing Storage files (`STORAGE_EXPORT_UNAVAILABLE`). |
+| Python and TypeScript workflow exports | Yes (via Storage API v1) | Generates `storageCall` / `storage_call` and attachment helpers reading `SUPERSTEP_URL`, `STORAGE_COLLECTION_<n>_ID`, `STORAGE_COLLECTION_<n>_TOKEN` (`sttok_`), and static `STORAGE_FILE_<m>_ID` from environment variables; never embeds Studio IDs or secrets, and mocks cleanly offline when unconfigured. |
 
 ## Backends, limits, and chat attachments {#backends-and-limits}
 

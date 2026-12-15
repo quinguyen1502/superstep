@@ -44,6 +44,9 @@ HELPERS = {
     "BrowserError", "SessionLost", "UnknownEffect", "sessions",
     "MAX_CALLS_PER_ROUND", "RESULT_CHARS", "STEP_CHARS", "JSON_TYPES", "WORDS", "Schema", "ToolSpec", "ToolCall", "ChatMessage",
     "AgentStep", "AgentChat", "agentTask", "mockAgent", "callAgent", "FileRecord", "isImage", "fileList", "withFiles", "filesNote", "callLlmFiles", "callLlmFilesFallback", "callAgentFiles", "checkArguments", "toolText", "shorten", "Question", "Message",
+    "STORAGE_RUN_ID", "STORAGE_ALLOWED_EXTS", "STORAGE_ALLOWED_MIMES", "STORAGE_DEFAULT_MIMES", "STORAGE_MAX_WRITE_BYTES",
+    "StorageConfig", "storageConfig", "storageExt", "storageCheckMeta", "storageWritePayload", "storageRequestJson",
+    "storageListFiles", "storageReadFile", "storageWriteFile", "storageCall", "storageReadAttachment", "storageAgent",
     *(r[0] for r in REDUCERS.values())}
 
 

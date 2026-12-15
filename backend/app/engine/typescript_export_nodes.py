@@ -60,9 +60,22 @@ class _TypeScriptNodesMixin:
             self.add(sig)
             self.add(f"  const prompt = render({const}_PROMPT, state);")
             files = attachments.field_of(d)
+            sf = d.get("storage_file") if isinstance(d.get("storage_file"), dict) else None
             fb = d.get("fallback") if isinstance(d.get("fallback"), dict) else None  # only the model name: never its credential
             model = lit(d.get("model") or "gpt-4o-mini")
-            if fb and files:
+            if sf is not None:
+                sf_src = sf.get("source") or "file"
+                sf_ref = self.storage_file_var(sf) if sf_src == "file" else str(sf.get("field") or "")
+                self.add(f"  const storageDoc = await storageReadAttachment({lit(self.storage_prefix(sf))}, {lit(sf_src)}, state, {lit(sf_ref)});")
+                if files:
+                    self.add(f"  const attached = [...fileList((state as Record<string, unknown>)[{lit(files)}]), ...(storageDoc ? [storageDoc] : [])];")
+                else:
+                    self.add("  const attached = storageDoc ? [storageDoc] : [];")
+                if fb:
+                    expr = f"await callLlmFilesFallback(prompt, {model}, {lit(str(fb.get('model') or '').strip())}, attached{self.ts_slots(d, ('_llm_credential', '_fallback_credential'))})"
+                else:
+                    expr = f"await callLlmFiles(prompt, {model}, attached{self.ts_slots(d, ('_llm_credential',), holes=1)})"
+            elif fb and files:
                 expr = f"await callLlmFilesFallback(prompt, {model}, {lit(str(fb.get('model') or '').strip())}, (state as Record<string, unknown>)[{lit(files)}]{self.ts_slots(d, ('_llm_credential', '_fallback_credential'))})"
             elif files:
                 expr = f"await callLlmFiles(prompt, {model}, (state as Record<string, unknown>)[{lit(files)}]{self.ts_slots(d, ('_llm_credential',), holes=1)})"
@@ -122,6 +135,40 @@ class _TypeScriptNodesMixin:
             self.add(f"async function {name}(state: {cls}{config}): Promise<Update> {{")
             self.add(ret(f"await datasetCall({lit(d.get('dataset_id'))}, {lit(operation)}, {lit(d.get('fields') or [])}, renderArgs({const}_ARGUMENTS, state) as Record<string, unknown>{key})"))
             self.add("}")
+        elif t == "storage":
+            op = d.get("operation") or "read_file"
+            prefix = self.storage_prefix(d)
+            if op == "read_file":
+                src = d.get("source") or "file"
+                self.add(f"/** {head}: read UTF-8 text from a Private Storage file. */")
+                self.add(sig)
+                if src == "file":
+                    fvar = self.storage_file_var(d)
+                    self.add("  void state;")
+                    self.add(ret(f'await storageCall({lit(prefix)}, "read_file", {{}}, {lit(fvar)})'))
+                else:
+                    fld = str(d.get("field") or "")
+                    self.add(ret(f'await storageCall({lit(prefix)}, "read_file", {{ file_id: (state as Record<string, unknown>)[{lit(fld)}] }})'))
+                self.add("}")
+            elif op == "write_file":
+                raw_content = d.get("content")
+                is_struct = isinstance(raw_content, (dict, list))
+                self.add(f"const {const}_FILENAME = {lit(str(d.get('filename') or ''))};")
+                self.add(f"const {const}_CONTENT = {lit(raw_content if is_struct else str(raw_content or ''))};")
+                self.add("")
+                self.add(f"/** {head}: write a UTF-8 file to Private Storage. */")
+                self.add(sig)
+                content_expr = f"renderArgs({const}_CONTENT, state)" if is_struct else f"render({const}_CONTENT, state)"
+                self.add(ret(f'await storageCall({lit(prefix)}, "write_file", {{ filename: render({const}_FILENAME, state), content: {content_expr} }}, "", {lit(name)})'))
+                self.add("}")
+            else:
+                limit = number(d.get("limit"), int) or 20
+                self.add(f"const {const}_QUERY = {lit(str(d.get('query') or ''))};")
+                self.add("")
+                self.add(f"/** {head}: list files in a Private Storage collection. */")
+                self.add(sig)
+                self.add(ret(f'await storageCall({lit(prefix)}, "list_files", {{ query: render({const}_QUERY, state), limit: {limit} }})'))
+                self.add("}")
         elif t == "retriever":
             self.add(f"const {const}_QUERY = {lit(d.get('query') or '')};")
             self.add("")

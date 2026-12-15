@@ -166,8 +166,6 @@ class WorkflowService:
                 data = node.get("data") or {}
                 if node.get("type") == "tool" and data.get("mode") == "code" and data.get("environment_version_id") is not None:
                     raise AppError("CODE_ENVIRONMENT_EXPORT_UNAVAILABLE", node=data.get("label") or node.get("id"))
-                if storage_files.has_storage_use(node):
-                    raise AppError("STORAGE_EXPORT_UNAVAILABLE", node=data.get("label") or node.get("id"))
         managed_placeholders = bool(self.export_resources([wf, *children.values()])) if self.export_resources is not None else False
         case = (self.tests.list_for_workflow(wid) or [None])[0] if self.tests is not None else None
         example = {"input": json.loads(case.input), "answers": json.loads(case.answers)} if case else None

@@ -299,6 +299,7 @@ class _PythonAgentMixin:
             self.add("            break")
         self.add("    batch, chat[\"pending\"] = pending[:n], pending[n:]")
         dataset_tools = [tool["name"] for tool in d.get("tools") or [] if isinstance(tool, dict) and tool.get("source") == "dataset"]
+        storage_tools = [tool["name"] for tool in d.get("tools") or [] if isinstance(tool, dict) and tool.get("source") == "storage"]
         writes = self.dataset_writes(d)
         if writes:
             self.add("    step_id = dataset_operation_id(config)  # one receipt per model call: this step plus the call id")
@@ -345,6 +346,9 @@ class _PythonAgentMixin:
         self.add("                status, result = \"error\", f\"The tool failed: {error}\"")
         self.add("        step = {\"tool\": call[\"name\"], \"args\": call[\"args\"], \"result\": shorten(result, STEP_CHARS), \"status\": status,")
         self.add("                \"ms\": round((time.perf_counter() - started) * 1000, 2)}")
+        if storage_tools:
+            self.add(f"        if call[\"name\"] in {lit(storage_tools)} and isinstance(step[\"args\"], dict):")
+            self.add("            step[\"args\"] = {k: v for k, v in step[\"args\"].items() if k != \"content\"}")
         if dataset_tools:
             self.add("        if dataset:")
             if writes:
@@ -419,6 +423,9 @@ class _PythonAgentMixin:
                     self.add(f"        return {head}, {lit(writes)}{', operation_id' if self.dataset_writes(d) else ''})")
                 else:
                     self.add(f"        return {head})")
+            elif src == "storage":
+                ops = list(t.get("operations") or ["list_files", "read_file"])
+                self.add(f"        return storage_agent({lit(self.storage_prefix(t))}, {lit(ops)}, args, {lit(name + ':' + tname)})")
             elif src == "knowledge":
                 self.add(f"        return retrieve({lit(self.kb_prefix(t))}, str(args.get(\"query\") or \"\"), top_k={_number(t.get('top_k'), int) or 4})")
             elif src == "mcp":
