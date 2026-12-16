@@ -19,6 +19,13 @@ def public_address(url: Optional[str], allow_private: bool, code: str = "CALLBAC
     """Validate an outbound http(s) `url` and resolve its host once. Returns (url, pinned_ip); raises AppError(code, **params)."""
     u = urlparse(url or "")
     if u.scheme not in ("http", "https") or not u.hostname: raise AppError(code, **params)
+    try:
+        ip = ipaddress.ip_address(u.hostname)
+    except ValueError:
+        ip = None
+    if ip is not None:
+        if not allow_private and blocked(ip): raise AppError(code, **params)
+        return url or "", str(ip)
     try: addrs = [ai[4][0].split("%")[0] for ai in socket.getaddrinfo(u.hostname, u.port or (443 if u.scheme == "https" else 80), proto=socket.IPPROTO_TCP)]
     except (OSError, UnicodeError, ValueError): raise AppError(code, **params) from None
     if not addrs: raise AppError(code, **params)
