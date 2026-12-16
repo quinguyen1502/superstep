@@ -1,5 +1,6 @@
 """Concurrency, pooled HTTP, non-blocking JobQueue, and DB/threadpool tuning tests."""
 import asyncio
+import socket
 import threading
 import time
 import uuid
@@ -11,13 +12,14 @@ import respx
 from fastapi.testclient import TestClient
 from langgraph.errors import NodeTimeoutError
 
-from app.core import config
+from app.core import config, net
+from app.core.errors import AppError
 from app.engine import node_policy, nodes, providers, providers_async, runtime
-from app.main import app
+from app.main import app, create_app
 from app.models.database import make_engine
 from app.services import job_queue, redis_async, run_execution, run_plan, run_service
 from app.services.job_queue import InMemoryJobQueue, RedisJobQueue
-from app.services.run_bus import InMemoryRunBus
+from app.services.run_bus import InMemoryRunBus, RedisRunBus
 
 
 def _simple_http_wf(url: str = "https://93.184.216.34/api") -> dict:
@@ -314,3 +316,83 @@ def test_pooled_http_clients_and_monkeypatch_preservation(monkeypatch):
         while ws_evs[-1:] == [] or ws_evs[-1]["type"] not in ("run_summary", "error"):
             ws_evs.append(ws.receive_json())
     assert ws_evs[-1]["status"] == "ok"
+
+
+def test_http_tool_pooled_clients_reuse_and_isolate_sni(monkeypatch):
+    monkeypatch.setattr(config, "http_tool_allow_private", lambda: True)
+    nodes._sync_http_pools.clear()
+
+    sc_http = nodes._pooled_http_client("")
+    sc_http_2 = nodes._pooled_http_client("")
+    sc_a = nodes._pooled_http_client("a.example.com")
+    sc_b = nodes._pooled_http_client("b.example.com")
+    assert sc_http is sc_http_2
+    assert sc_http is not sc_a
+    assert sc_a is not sc_b
+
+    async def run_pool_checks():
+        ac_http = nodes._pooled_async_http_client("")
+        ac_http_2 = nodes._pooled_async_http_client("")
+        ac_a = nodes._pooled_async_http_client("a.example.com")
+        ac_b = nodes._pooled_async_http_client("b.example.com")
+        assert ac_http is ac_http_2
+        assert ac_http is not ac_a
+        assert ac_a is not ac_b
+
+        with respx.mock:
+            route = respx.get("http://93.184.216.34/api").respond(json={"pooled": True})
+            out1 = await nodes.ahttp_send("h1", "GET", "http://93.184.216.34/api", "", {})
+            out2 = await nodes.ahttp_send("h1", "GET", "http://93.184.216.34/api", "", {})
+            assert out1 == {"pooled": True}
+            assert out2 == {"pooled": True}
+            assert route.call_count == 2
+            assert nodes._pooled_async_http_client("") is ac_http
+
+    asyncio.run(run_pool_checks())
+
+
+def test_public_address_literal_ip_fast_path(monkeypatch):
+    def fail_dns(*a, **kw):
+        raise AssertionError("socket.getaddrinfo must not be called for literal IP URLs")
+
+    monkeypatch.setattr(socket, "getaddrinfo", fail_dns)
+
+    with pytest.raises(AppError) as exc:
+        net.public_address("http://127.0.0.1/x", allow_private=False, code="HTTP_TOOL_URL_BLOCKED", node="h1")
+    assert exc.value.code == "HTTP_TOOL_URL_BLOCKED"
+
+    assert net.public_address("http://127.0.0.1/x", allow_private=True) == ("http://127.0.0.1/x", "127.0.0.1")
+    assert net.public_address("http://93.184.216.34/x", allow_private=False) == ("http://93.184.216.34/x", "93.184.216.34")
+
+
+def test_run_bus_afinish_memory_and_redis():
+    mem = InMemoryRunBus()
+    mem.start("r1", "u1")
+    mem.request_cancel("r1")
+    assert mem.owner("r1") == "u1" and mem.is_cancelled("r1")
+    asyncio.run(mem.afinish("r1"))
+    assert mem.owner("r1") is None and not mem.is_cancelled("r1")
+
+    fake = fakeredis.FakeRedis(decode_responses=True)
+    rb = RedisRunBus("redis://unused", client=fake)
+    rb.start("r2", "u2")
+    rb.request_cancel("r2")
+    assert rb.owner("r2") == "u2" and rb.is_cancelled("r2")
+    asyncio.run(rb.afinish("r2"))
+    assert rb.owner("r2") is None and not rb.is_cancelled("r2")
+
+
+def test_lifespan_configures_asyncio_default_executor(monkeypatch):
+    monkeypatch.setenv("STUDIO_THREAD_POOL_SIZE", "72")
+    test_app = create_app()
+
+    @test_app.get("/api/_bench_executor_probe")
+    async def _probe():
+        loop = asyncio.get_running_loop()
+        ex = getattr(loop, "_default_executor", None)
+        return {"max_workers": getattr(ex, "_max_workers", 0)}
+
+    with TestClient(test_app) as client:
+        r = client.get("/api/_bench_executor_probe")
+        assert r.status_code == 200
+        assert r.json()["data"]["max_workers"] >= 72

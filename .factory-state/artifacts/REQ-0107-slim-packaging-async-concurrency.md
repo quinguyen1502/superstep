@@ -36,3 +36,4 @@ Reduce container footprint, idle memory usage, and production dependency bloat w
 
 - `.factory-state/tasks/done/TASK-0409-slim-packaging-lite-image.md`
 - `.factory-state/tasks/done/TASK-0410-async-runtime-concurrency.md`
+- `.factory-state/tasks/done/TASK-0411-http-pool-executor-tuning.md`

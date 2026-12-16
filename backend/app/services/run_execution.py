@@ -240,7 +240,10 @@ async def execute_run(svc, plan: RunPlan, send: Callable[[dict], Awaitable[bool]
                     plan.browser_lease if plan.browser_lease is not None else (plan.fence + 1 if plan.fence is not None else None),
                 )
             if status != "fenced":
-                await write_in_thread(svc.bus.finish, rid)  # a fenced worker leaves the new owner's entry alone
+                if hasattr(svc.bus, "afinish"):
+                    await svc.bus.afinish(rid)
+                else:
+                    await write_in_thread(svc.bus.finish, rid)  # a fenced worker leaves the new owner's entry alone
 
 
 async def run_segment(svc, rid, plan, send, listen, uid, otel=None) -> str:

@@ -25,6 +25,7 @@ class RunBus(Protocol):
     async def astart(self, rid: str, owner: str) -> None: ...
     async def apublish(self, rid: str, event: dict) -> None: ...
     async def ais_cancelled(self, rid: str) -> bool: ...
+    async def afinish(self, rid: str) -> None: ...
 
 
 def channel(rid: str) -> str: return f"run:{rid}:events"
@@ -51,6 +52,7 @@ class InMemoryRunBus:
     async def astart(self, rid, owner): self.start(rid, owner)
     async def apublish(self, rid, event): self.publish(rid, event)
     async def ais_cancelled(self, rid): return self.is_cancelled(rid)
+    async def afinish(self, rid): self.finish(rid)
 
 
 class RedisRunBus:
@@ -88,6 +90,9 @@ class RedisRunBus:
     async def ais_cancelled(self, rid):
         if not self.url: return await asyncio.to_thread(self.is_cancelled, rid)
         return bool(await self._a().exists(f"run:{rid}:cancel"))
+    async def afinish(self, rid):
+        from .run_plan import write_in_thread
+        await write_in_thread(self.finish, rid)
 
 
 def make_run_bus(url: Optional[str]) -> RunBus:
