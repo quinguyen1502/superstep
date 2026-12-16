@@ -4,11 +4,20 @@ All notable changes to Superstep. Versions follow [Semantic Versioning](https://
 
 ## Unreleased
 
+## 0.18.0 (2026-12-16)
+
 ### Changed
 
 - **HTTP Tool SNI pooling, SSRF fast path, and asyncio executor tuning.** Cached the default `SSLContext` and pooled sync/async `httpx` clients keyed by SNI hostname in HTTP Tool nodes, bypassed DNS `getaddrinfo` thread hops for literal IP URLs in SSRF validation, sized the running event loop's default `ThreadPoolExecutor` via `STUDIO_THREAD_POOL_SIZE`, and added zero-hop in-memory run-bus cleanup (`InMemoryRunBus.afinish`).
 - **Non-blocking async workflow runtime, pooled HTTP clients, and DB/threadpool tuning.** Added `arun_stream` (`astream` with async LLM, Decision, HTTP, and Agent nodes plus pooled per-loop `httpx.AsyncClient` and sync `httpx.Client` reuse) so concurrent workflow runs execute on the event loop instead of holding a thread per run; added non-blocking `JobQueue.adequeue` for both in-memory and Redis queues; offloaded `/ws/run` setup; tuned SQLite WAL/NORMAL pragmas; and exposed `STUDIO_DB_POOL_SIZE`, `STUDIO_DB_MAX_OVERFLOW`, `STUDIO_DB_POOL_TIMEOUT`, `STUDIO_DB_POOL_RECYCLE`, and `STUDIO_THREAD_POOL_SIZE`.
 - **Slim production packaging and `superstep-lite` container image.** Moved test-only Python packages (`pytest`, `pytest-cov`, `fakeredis`, `respx`, `aiosmtpd`) out of runtime base dependencies into optional `[test]` and `[dev]` extras, refactored `Dockerfile` and `backend/Dockerfile` to clean multi-stage virtualenv builds without test packages or build-time tools, and added a lightweight `ghcr.io/quinguyen1502/superstep-lite` target (`STUDIO_ENABLE_CODE_NODES=0`, no bundled Deno).
+
+### Upgrade
+
+- The server, frontend, Python SDK, CLI, and installer use **0.18.0**. `@superstep/sdk` (**0.6.0**), `@superstep/react` (**0.1.8**), and `@superstep/react-native` (**0.1.0**) are unchanged and are not republished.
+- No new database migrations are required for **0.18.0**.
+- Self-hosted deployments that do not use host Code nodes can switch to `ghcr.io/quinguyen1502/superstep-lite:0.18.0` (`STUDIO_ENABLE_CODE_NODES=0`).
+- New concurrency and pool environment variables (`STUDIO_THREAD_POOL_SIZE`, `STUDIO_DB_POOL_SIZE`, `STUDIO_DB_MAX_OVERFLOW`, `STUDIO_DB_POOL_TIMEOUT`, `STUDIO_DB_POOL_RECYCLE`) ship with safe defaults and require no configuration changes on upgrade.
 
 ## 0.17.0 (2026-12-15)
 
