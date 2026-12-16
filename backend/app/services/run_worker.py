@@ -123,7 +123,7 @@ class RunWorker:
     async def loop(self) -> None:
         while not self._stop:
             try:
-                job = await asyncio.to_thread(self.jobs.dequeue, 1.0)
+                job = await self.jobs.adequeue(1.0) if hasattr(self.jobs, "adequeue") else await asyncio.to_thread(self.jobs.dequeue, 1.0)
                 if job: await self._with_lease(job)
             except asyncio.CancelledError:
                 raise

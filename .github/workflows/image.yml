@@ -89,6 +89,15 @@ jobs:
           tags: superstep:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - name: Build lite image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: lite
+          load: true
+          tags: superstep-lite:ci
+          cache-from: type=gha,scope=lite
+          cache-to: type=gha,mode=max,scope=lite
       - name: Build the sandbox service
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -106,6 +115,15 @@ jobs:
           scripts/image_smoke.sh http://localhost:8000 sq
           docker restart sq && scripts/image_smoke.sh http://localhost:8000 sq   # data and sign-in survive a restart
           docker exec sq deno --version && docker exec sq sh -c 'test -w /data && ls /data'
+          ! docker exec sq python -c "import pytest" && ! docker exec sq python -c "import fakeredis"
+      - name: Smoke lite image (SQLite, no Deno, no test deps)
+        run: |
+          docker run -d --name lt -p 8002:8000 -v ltdata:/data -e JWT_SECRET=ci-jwt-$GITHUB_RUN_ID-0123456789abcdef \
+            -e STUDIO_SECRET_KEY=ci-key-$GITHUB_RUN_ID -e STUDIO_ADMIN_EMAILS=$SMOKE_EMAIL -e STUDIO_ADMIN_PASSWORD=$SMOKE_PASSWORD superstep-lite:ci
+          scripts/image_smoke.sh http://localhost:8002 lt
+          ! docker exec lt sh -c 'command -v deno'
+          ! docker exec lt python -c "import pytest" && ! docker exec lt python -c "import fakeredis"
+          test "$(docker exec lt sh -c 'echo $STUDIO_ENABLE_CODE_NODES')" = "0"
       - name: Smoke on Postgres (postgres:// URL, generated admin password)
         run: |
           docker run -d --name pg --network host -e PORT=8001 -e DATABASE_URL=postgres://studio:studio@localhost:5432/studio \
@@ -143,7 +161,7 @@ jobs:
           python -m pip install -e sdk/python
           python scripts/cli_smoke.py
       - if: failure()
-        run: docker logs sq || true; docker logs pg || true; docker logs rv || true; docker logs sbx || true; docker logs rm || true
+        run: docker logs sq || true; docker logs lt || true; docker logs pg || true; docker logs rv || true; docker logs sbx || true; docker logs rm || true
       - name: Install verified Trivy from its pinned GitHub release
         shell: bash
         run: |
@@ -162,6 +180,16 @@ jobs:
           version: v0.69.3
           skip-setup-trivy: true # Binary above is checksum-verified; both scans remain required.
           image-ref: superstep:ci
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
+      - name: Trivy, lite image
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
+        with:
+          version: v0.69.3
+          skip-setup-trivy: true
+          image-ref: superstep-lite:ci
           severity: CRITICAL
           ignore-unfixed: true
           exit-code: "1"
@@ -185,10 +213,11 @@ jobs:
     strategy:
       matrix:
         image:
-          - { suffix: "", file: Dockerfile, context: ".", scope: "", title: "Superstep", description: "Visual LangGraph studio (all-in-one image)" }
-          - { suffix: "-sandbox", file: docker/studio-sandbox/Dockerfile, context: ".", scope: sandbox, title: "Superstep sandbox", description: "Code node sandbox service for STUDIO_CODE_RUNTIME=remote" }
-          - { suffix: "-api", file: backend/Dockerfile, context: backend, scope: api, title: "Superstep API", description: "API and worker image" }
-          - { suffix: "-web", file: frontend/Dockerfile, context: ".", scope: web, title: "Superstep web", description: "Web UI image" }
+          - { suffix: "", file: Dockerfile, context: ".", target: "", scope: "", title: "Superstep", description: "Visual LangGraph studio (all-in-one image)" }
+          - { suffix: "-lite", file: Dockerfile, context: ".", target: lite, scope: lite, title: "Superstep Lite", description: "Lightweight all-in-one image without host Code node runtimes (no Deno)" }
+          - { suffix: "-sandbox", file: docker/studio-sandbox/Dockerfile, context: ".", target: "", scope: sandbox, title: "Superstep sandbox", description: "Code node sandbox service for STUDIO_CODE_RUNTIME=remote" }
+          - { suffix: "-api", file: backend/Dockerfile, context: backend, target: "", scope: api, title: "Superstep API", description: "API and worker image" }
+          - { suffix: "-web", file: frontend/Dockerfile, context: ".", target: "", scope: web, title: "Superstep web", description: "Web UI image" }
     permissions:
       contents: read
       packages: write
@@ -222,6 +251,7 @@ jobs:
         with:
           context: ${{ matrix.image.context }}
           file: ${{ matrix.image.file }}
+          target: ${{ matrix.image.target }}
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

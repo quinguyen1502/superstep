@@ -11,7 +11,9 @@ superstep install
 
 Các mục bên dưới là layout Compose của topology `full` và danh sách kiểm tra
 cho production. Nút triển khai lên nền tảng vẫn nằm trong tài liệu deploy của
-repo.
+repo. Khi tự host một container gọn nhẹ không cần runtime node Code trên host
+(không nhúng Deno), hãy dùng image `ghcr.io/quinguyen1502/superstep-lite`
+(`docker build --target lite .`).
 
 ## Các dịch vụ
 
@@ -103,6 +105,8 @@ docker compose up --scale worker=3
 | Biến | Mặc định | Nghĩa |
 | --- | --- | --- |
 | `STUDIO_WORKER_CONCURRENCY` | 2 | Số job một worker chạy cùng lúc |
+| `STUDIO_THREAD_POOL_SIZE` | 64 | Số thread của AnyIO threadpool cho các tác vụ I/O đồng bộ |
+| `STUDIO_DB_POOL_SIZE` | 10 | Số kết nối cơ sở trong pool PostgreSQL (`STUDIO_DB_MAX_OVERFLOW=20`) |
 | `STUDIO_JOB_VISIBILITY_TIMEOUT` | 30 giây | Thời hạn giữ job; worker gia hạn trong lúc chạy |
 | `STUDIO_JOB_REAP_EVERY` | 15 giây | Chu kỳ đưa các job hết hạn giữ về lại hàng đợi |
 | `STUDIO_RECOVER_ON_START` | 1 | Hàng đợi trong bộ nhớ: đưa lại các run chưa xong vào hàng đợi khi server khởi động |

@@ -1,5 +1,6 @@
 """Opt-in LLM failover. Credentials stay owner-bound; failed attempts never publish partial text."""
 from __future__ import annotations
+import asyncio
 from concurrent.futures import CancelledError
 import time
 from langgraph.errors import NodeTimeoutError
@@ -43,6 +44,36 @@ def run(data, primary, resolve, invoke, on_token, emit, cancelled=None):
         check()
         record = {"attempt": attempt, "provider": cred["provider"] if cred else "environment", "model": model}
         try: out = invoke(model, cred)
+        except ProviderError as e:
+            emit({**record, "status": "error", "code": e.code})
+            if attempt == 2 or e.code not in FAILOVER_CODES: raise
+            continue
+        check()
+        emit({**record, "status": "ok"})
+        if on_token: on_token(out)
+        return out
+
+
+async def arun(data, primary, resolve, ainvoke, on_token, emit, cancelled=None):
+    """Async counterpart of `run`: resolve alternate off-thread and await model calls."""
+    if errors("llm", data): raise LLMError("Invalid fallback model policy")
+    if resolve is None: raise LLMError("Fallback uses a credential but no resolver is available")
+    alternate = await asyncio.to_thread(resolve, data["fallback"]["credential_id"])
+    for cred in (primary, alternate):
+        if cred is not None and ((provider := get(cred.get("provider"))) is None or provider.kind != "chat"):
+            raise LLMError("Model fallback requires chat model credentials")
+    started = time.monotonic()
+
+    def check():
+        if cancelled and cancelled(): raise CancelledError("Run cancelled")
+        if data.get("timeout") and (elapsed := time.monotonic() - started) >= data["timeout"]:
+            raise NodeTimeoutError("llm", elapsed, kind="run", run_timeout=data["timeout"])
+
+    choices = ((data.get("model") or "gpt-4o-mini", primary), (data["fallback"]["model"].strip(), alternate))
+    for attempt, (model, cred) in enumerate(choices, 1):
+        check()
+        record = {"attempt": attempt, "provider": cred["provider"] if cred else "environment", "model": model}
+        try: out = await ainvoke(model, cred)
         except ProviderError as e:
             emit({**record, "status": "error", "code": e.code})
             if attempt == 2 or e.code not in FAILOVER_CODES: raise

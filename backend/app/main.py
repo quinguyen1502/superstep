@@ -1,5 +1,7 @@
 """App factory. `app.main:app` stays the uvicorn entrypoint."""
 import asyncio, logging
+from concurrent.futures import ThreadPoolExecutor
+import anyio
 from .api.body_limit import BodyLimit
 from .api.chat_cors import ChatCors
 from .api.dataset_share_http import DatasetShareHeaders
@@ -61,6 +63,12 @@ def create_app() -> FastAPI:
     studio_mcp_app = StudioMcpApp()  # MCP server for Studio authoring (PAT / OAuth 2.1)
     @asynccontextmanager
     async def lifespan(_app):
+        pool_size = config.thread_pool_size()
+        anyio.to_thread.current_default_thread_limiter().total_tokens = pool_size
+        loop = asyncio.get_running_loop()
+        current_exec = getattr(loop, "_default_executor", None)
+        if current_exec is None or getattr(current_exec, "_max_workers", 0) < pool_size:
+            loop.set_default_executor(ThreadPoolExecutor(max_workers=pool_size, thread_name_prefix="studio-io"))
         w = run_worker() if config.worker_enabled() else None  # executes queued API runs
         if w:
             w.start(config.worker_concurrency())

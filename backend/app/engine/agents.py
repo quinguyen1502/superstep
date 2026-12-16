@@ -247,52 +247,7 @@ def node_fn(node: Dict[str, Any], resolve=None, usage=None, effects: Optional[Ef
             finally:
                 if buf:
                     buf.flush()
-            calls = [] if hit else [{"id": str(c.get("id") or f"call_{i}"), "name": str(c.get("name") or ""), "args": c.get("args")}
-                                    for i, c in enumerate(calls)]
-            if not hit:
-                p["rounds"] = p.get("rounds", 0) + 1
-            p["limit_hit"] = hit
-            p.setdefault("messages", []).append({"role": "assistant", "content": out, **({"tool_calls": calls} if calls else {})})
-            configured = {item.get("name"): item for item in d.get("tools") or []}
-            first = next((c for c in calls if c["name"] in hand), None) if can else None
-            if first is not None:
-                h = hand[first["name"]]
-                args = first.get("args") if isinstance(first.get("args"), dict) else {}
-                reason = str(args.get("reason") or "")[:500]
-                for c in calls:
-                    done = c is first
-                    msg = f"Handed off to {h['label']}" if done else NOT_RUN
-                    p["messages"].append({"role": "tool", "tool_call_id": c["id"], "name": c["name"], "content": msg})
-                    if not done:
-                        p.setdefault("steps", []).append({"tool": c["name"], "args": trace_arguments(ports, configured.get(c["name"]), c["args"]), "result": NOT_RUN, "status": "not_run", "ms": 0})
-                p["pending"], p["handoff"] = [], {"to": h["target"], "label": h["label"], "reason": reason, "tool": first["name"]}
-                p["last"] = {"kind": "model", "round": p["rounds"], "text": shorten(out, STEP_CHARS), "limit_hit": False,
-                             "tool_calls": [{"name": c["name"], "args": trace_arguments(ports, configured.get(c["name"]), c["args"])} for c in calls]}
-                return {key: p}
-            p["pending"] = copy.deepcopy(calls[:MAX_CALLS_PER_ROUND])
-            batch = []
-            for index, call in enumerate(p["pending"]):
-                tool = configured.get(call["name"])
-                if tool and tool.get("url_binding"):
-                    try:
-                        call["_resolved_args"] = web_contract.bind_url(tool, call.get("args"), state)
-                    except (ValueError, TypeError):
-                        call["_binding_error"] = "The configured URL binding cannot be overridden or resolved"
-                if tool and tool.get("source") == "mcp" and not arg_error(parameters(tool), call.get("args")):
-                    if not call.get("_binding_error"):
-                        batch.append({"index": index, "server_id": tool.get("server_id") or "", "tool": tool.get("tool") or "", "arguments": call.get("_resolved_args", call["args"])})
-            tickets = ports.prepare_browsers(owner(node), effects.key(nid) if effects else f"round:{p['rounds']}", batch)
-            for index, ticket in tickets.items():
-                p["pending"][index]["_browser_ticket"] = ticket
-            for c in calls[MAX_CALLS_PER_ROUND:]:
-                why = f"Refused: at most {MAX_CALLS_PER_ROUND} tool calls per round"
-                p["messages"].append({"role": "tool", "tool_call_id": c["id"], "name": c["name"], "content": why})
-                p.setdefault("steps", []).append({"tool": c["name"], "args": trace_arguments(ports, configured.get(c["name"]), c["args"]), "result": why, "status": "refused", "ms": 0})
-            if not calls:
-                p["answer"] = out
-            p["last"] = {"kind": "model", "round": p["rounds"], "text": shorten(out, STEP_CHARS), "limit_hit": hit,
-                         "tool_calls": [{"name": c["name"], "args": trace_arguments(ports, configured.get(c["name"]), c["args"])} for c in calls]}
-            return {key: p}
+            return _finish_model_round(node, state, d, nid, key, p, out, calls, hit, can, hand, ports, effects, prepare=ports.prepare_browsers)
         return fn
 
     if t == "agent_tool":
@@ -436,3 +391,65 @@ def node_fn(node: Dict[str, Any], resolve=None, usage=None, effects: Optional[Ef
             out[d["steps_field"]] = p.get("steps") or []
         return out
     return fn
+
+
+def _plan_model_round(node: Dict[str, Any], state: Dict[str, Any], d: Dict[str, Any], nid: str, key: str, p: Dict[str, Any],
+                      out: str, calls: list, hit: bool, can: bool, hand: dict, ports: Ports, effects: Optional[Effects]):
+    calls = [] if hit else [{"id": str(c.get("id") or f"call_{i}"), "name": str(c.get("name") or ""), "args": c.get("args")}
+                            for i, c in enumerate(calls)]
+    if not hit:
+        p["rounds"] = p.get("rounds", 0) + 1
+    p["limit_hit"] = hit
+    p.setdefault("messages", []).append({"role": "assistant", "content": out, **({"tool_calls": calls} if calls else {})})
+    configured = {item.get("name"): item for item in d.get("tools") or []}
+    first = next((c for c in calls if c["name"] in hand), None) if can else None
+    if first is not None:
+        h = hand[first["name"]]
+        args = first.get("args") if isinstance(first.get("args"), dict) else {}
+        reason = str(args.get("reason") or "")[:500]
+        for c in calls:
+            done = c is first
+            msg = f"Handed off to {h['label']}" if done else NOT_RUN
+            p["messages"].append({"role": "tool", "tool_call_id": c["id"], "name": c["name"], "content": msg})
+            if not done:
+                p.setdefault("steps", []).append({"tool": c["name"], "args": trace_arguments(ports, configured.get(c["name"]), c["args"]), "result": NOT_RUN, "status": "not_run", "ms": 0})
+        p["pending"], p["handoff"] = [], {"to": h["target"], "label": h["label"], "reason": reason, "tool": first["name"]}
+        p["last"] = {"kind": "model", "round": p["rounds"], "text": shorten(out, STEP_CHARS), "limit_hit": False,
+                     "tool_calls": [{"name": c["name"], "args": trace_arguments(ports, configured.get(c["name"]), c["args"])} for c in calls]}
+        return None, {key: p}
+    p["pending"] = copy.deepcopy(calls[:MAX_CALLS_PER_ROUND])
+    batch = []
+    for index, call in enumerate(p["pending"]):
+        tool = configured.get(call["name"])
+        if tool and tool.get("url_binding"):
+            try:
+                call["_resolved_args"] = web_contract.bind_url(tool, call.get("args"), state)
+            except (ValueError, TypeError):
+                call["_binding_error"] = "The configured URL binding cannot be overridden or resolved"
+        if tool and tool.get("source") == "mcp" and not arg_error(parameters(tool), call.get("args")):
+            if not call.get("_binding_error"):
+                batch.append({"index": index, "server_id": tool.get("server_id") or "", "tool": tool.get("tool") or "", "arguments": call.get("_resolved_args", call["args"])})
+    return (owner(node), effects.key(nid) if effects else f"round:{p['rounds']}", batch, calls, configured), None
+
+
+def _apply_model_tickets(p: Dict[str, Any], out: str, hit: bool, calls: list, configured: dict, tickets: dict, ports: Ports, key: str) -> Dict[str, Any]:
+    for index, ticket in (tickets or {}).items():
+        p["pending"][index]["_browser_ticket"] = ticket
+    for c in calls[MAX_CALLS_PER_ROUND:]:
+        why = f"Refused: at most {MAX_CALLS_PER_ROUND} tool calls per round"
+        p["messages"].append({"role": "tool", "tool_call_id": c["id"], "name": c["name"], "content": why})
+        p.setdefault("steps", []).append({"tool": c["name"], "args": trace_arguments(ports, configured.get(c["name"]), c["args"]), "result": why, "status": "refused", "ms": 0})
+    if not calls:
+        p["answer"] = out
+    p["last"] = {"kind": "model", "round": p["rounds"], "text": shorten(out, STEP_CHARS), "limit_hit": hit,
+                 "tool_calls": [{"name": c["name"], "args": trace_arguments(ports, configured.get(c["name"]), c["args"])} for c in calls]}
+    return {key: p}
+
+
+def _finish_model_round(node, state, d, nid, key, p, out, calls, hit, can, hand, ports, effects, *, prepare):
+    prep, early = _plan_model_round(node, state, d, nid, key, p, out, calls, hit, can, hand, ports, effects)
+    if early is not None:
+        return early
+    owner_id, group_key, batch, norm_calls, configured = prep
+    tickets = prepare(owner_id, group_key, batch)
+    return _apply_model_tickets(p, out, hit, norm_calls, configured, tickets, ports, key)

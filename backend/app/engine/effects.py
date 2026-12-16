@@ -10,7 +10,7 @@ Execution is at-least-once (a crashed worker's job runs again). To make side eff
 The engine stays storage-agnostic: the service layer passes a `Ledger` (get/put) and the guard.
 """
 from __future__ import annotations
-import hashlib, inspect, threading
+import asyncio, hashlib, inspect, threading
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, Optional, Protocol
 
@@ -61,6 +61,23 @@ class Effects:
             if self.guard is not None: self.guard()
             out = fn(state)
             if cache_ok and self.ledger is not None: self.ledger.put(nid, it, out or {}, self.key(nid))
+            return out
+        return run
+
+    def awrap(self, node: Dict[str, Any], fn: Callable[[dict], Any], cache=None) -> Callable[[dict], Any]:
+        """Async ledger + guard around a side-effect node."""
+        if node["type"] not in SIDE_EFFECT_TYPES: return fn
+        nid = node["id"]
+
+        async def run(state):
+            it = self.counts.get(nid, 1)
+            cache_ok = cache is None or cache(state)
+            if cache_ok and self.ledger is not None and (hit := await asyncio.to_thread(self.ledger.get, nid, it)) is not None:
+                self.reused.add(nid); return hit
+            if self.guard is not None: await asyncio.to_thread(self.guard)
+            out = await fn(state) if inspect.iscoroutinefunction(fn) else fn(state)
+            if inspect.isawaitable(out): out = await out
+            if cache_ok and self.ledger is not None: await asyncio.to_thread(self.ledger.put, nid, it, out or {}, self.key(nid))
             return out
         return run
 

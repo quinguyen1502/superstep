@@ -19,7 +19,8 @@ Blocking calls are made from worker threads (asyncio.to_thread), never on the ev
 Health (readiness and metrics): `depth()` counts ready, delayed and in-flight jobs; every worker writes a
 heartbeat (`heartbeat`) with its busy slots and capacity, and `heartbeats()` lists the live ones.
 """
-import hashlib, heapq, json, queue, threading, time, uuid
+import asyncio, hashlib, heapq, json, threading, time, uuid
+from collections import deque
 from typing import Callable, Optional, Protocol
 from .telemetry import current_request
 
@@ -47,6 +48,7 @@ class JobQueue(Protocol):
     def enqueue_at(self, job: dict, due: float) -> None: ...
     def promote_due(self, now: Optional[float] = None) -> int: ...
     def dequeue(self, timeout: float) -> Optional[dict]: ...  # blocking, returns None on timeout
+    async def adequeue(self, timeout: float) -> Optional[dict]: ...  # non-blocking on the event loop
     def touch(self, job: dict) -> None: ...
     def ack(self, job: dict) -> None: ...
     def reap(self) -> int: ...
@@ -69,31 +71,82 @@ def enqueue_resume(runs, enqueue: Callable[[dict], None], job: dict) -> None:
 
 class InMemoryJobQueue:
     kind = "memory"
+
     def __init__(self):
-        self._q: "queue.Queue[dict]" = queue.Queue(); self.worker_id = "local"
-        self._delayed: list[tuple[float, int, dict]] = []; self._seq = 0; self._lock = threading.Lock()
+        self._q: "deque[dict]" = deque(); self.worker_id = "local"
+        self._delayed: list[tuple[float, int, dict]] = []; self._seq = 0
+        self._lock = threading.Lock(); self._cond = threading.Condition(self._lock)
+        self._waiters: list[tuple[asyncio.AbstractEventLoop, asyncio.Event]] = []
         self._taken = 0; self._beat: Optional[dict] = None
-    def enqueue(self, job): self._q.put(stamp(job))
+
+    def _notify_waiters(self) -> None:
+        self._cond.notify()
+        for loop, ev in list(self._waiters):
+            if loop.is_closed(): continue
+            try: loop.call_soon_threadsafe(ev.set)
+            except RuntimeError: pass
+
+    def _push(self, job: dict) -> None:
+        with self._lock:
+            self._q.append(job)
+            self._notify_waiters()
+
+    def enqueue(self, job): self._push(stamp(job))
+
     def enqueue_at(self, job, due):
         with self._lock: self._seq += 1; heapq.heappush(self._delayed, (due, self._seq, dict(job)))
+
     def promote_due(self, now=None):
         now = now or time.time(); n = 0
         with self._lock:
             while self._delayed and self._delayed[0][0] <= now:
-                self._q.put(heapq.heappop(self._delayed)[2]); n += 1
+                self._q.append(heapq.heappop(self._delayed)[2]); n += 1
+            if n: self._notify_waiters()
         return n
+
     def dequeue(self, timeout):
-        try: job = self._q.get(timeout=timeout)
-        except queue.Empty: return None
-        with self._lock: self._taken += 1
-        return job
+        deadline = time.monotonic() + max(0.0, float(timeout))
+        with self._cond:
+            while not self._q:
+                left = deadline - time.monotonic()
+                if left <= 0: return None
+                self._cond.wait(timeout=left)
+            self._taken += 1
+            return self._q.popleft()
+
+    async def adequeue(self, timeout: float) -> Optional[dict]:
+        deadline = time.monotonic() + max(0.0, float(timeout))
+        loop = asyncio.get_running_loop()
+        while True:
+            with self._lock:
+                if self._q:
+                    self._taken += 1
+                    return self._q.popleft()
+                left = deadline - time.monotonic()
+                if left <= 0: return None
+                ev = asyncio.Event()
+                entry = (loop, ev)
+                self._waiters.append(entry)
+            try:
+                await asyncio.wait_for(ev.wait(), timeout=left)
+            except asyncio.TimeoutError:
+                pass
+            finally:
+                with self._lock:
+                    if entry in self._waiters: self._waiters.remove(entry)
+
     def touch(self, job): pass
+
     def ack(self, job):
         with self._lock: self._taken = max(0, self._taken - 1)
+
     def reap(self): return 0
+
     def depth(self):
-        with self._lock: return {"ready": self._q.qsize(), "delayed": len(self._delayed), "processing": self._taken}
+        with self._lock: return {"ready": len(self._q), "delayed": len(self._delayed), "processing": self._taken}
+
     def heartbeat(self, busy, capacity): self._beat = {"worker": self.worker_id, "ts": time.time(), "busy": busy, "capacity": capacity}
+
     def heartbeats(self):
         b = self._beat
         return [dict(b)] if b and time.time() - b["ts"] <= heartbeat_ttl() else []
@@ -101,7 +154,9 @@ class InMemoryJobQueue:
 
 class RedisJobQueue:
     kind = "redis"
+
     def __init__(self, url: str, client=None, worker_id: Optional[str] = None, visibility: Optional[int] = None):
+        self.url = url if client is None else None  # injected (test) clients have no async twin: fall back to a thread
         if client is None:
             import redis
             client = redis.Redis.from_url(url, decode_responses=True, socket_connect_timeout=2, socket_timeout=10)
@@ -129,6 +184,18 @@ class RedisJobQueue:
         if raw is None: return None
         self.r.set(LEASE_PREFIX + _lease_id(raw), self.worker_id, ex=self.visibility)
         job = json.loads(raw); job["_raw"] = raw  # exact payload, needed for LREM on ack
+        return job
+
+    async def adequeue(self, timeout: float) -> Optional[dict]:
+        if not self.url:
+            return await asyncio.to_thread(self.dequeue, timeout)
+        from .redis_async import async_redis
+        wait = max(1, int(timeout))
+        r = async_redis(self.url, socket_timeout=max(10.0, wait + 5.0))
+        raw = await r.blmove(QUEUE_KEY, self.processing, wait, "RIGHT", "LEFT")
+        if raw is None: return None
+        await r.set(LEASE_PREFIX + _lease_id(raw), self.worker_id, ex=self.visibility)
+        job = json.loads(raw); job["_raw"] = raw
         return job
 
     def touch(self, job):

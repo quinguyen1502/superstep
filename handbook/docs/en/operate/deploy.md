@@ -12,7 +12,9 @@ superstep install
 
 The sections below are the Compose layout behind the `full` topology, and the
 production checklist. Platform buttons for a hosted deploy stay in the
-repository deploy docs.
+repository deploy docs. For single-container self-hosting without host Code node
+runtimes (no Deno), use the lightweight `ghcr.io/quinguyen1502/superstep-lite`
+image (`docker build --target lite .`).
 
 ## Services
 
@@ -103,6 +105,8 @@ docker compose up --scale worker=3
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `STUDIO_WORKER_CONCURRENCY` | 2 | Jobs one worker runs at once |
+| `STUDIO_THREAD_POOL_SIZE` | 64 | AnyIO threadpool capacity for blocking I/O |
+| `STUDIO_DB_POOL_SIZE` | 10 | Base PostgreSQL pool connections (`STUDIO_DB_MAX_OVERFLOW=20`) |
 | `STUDIO_JOB_VISIBILITY_TIMEOUT` | 30 s | Lease on a job; the worker renews it while running |
 | `STUDIO_JOB_REAP_EVERY` | 15 s | How often expired leases are requeued |
 | `STUDIO_RECOVER_ON_START` | 1 | In-memory queue: requeue unfinished runs when the server starts |

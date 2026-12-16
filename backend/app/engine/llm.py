@@ -3,10 +3,10 @@
 Credentials arrive already decrypted from the run's resolver (services.credential_service);
 without one, OPENAI_API_KEY from the environment is used, then the mock."""
 from __future__ import annotations
-import os, re, time
+import asyncio, os, re, time
 from contextlib import contextmanager
 from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
-from . import attachments, providers
+from . import attachments, providers, providers_async
 from .providers import LLMError, ProviderError  # noqa: F401 (re-exported)
 from .locale import LOCALES, by_locale, text as locale_text
 from .usage import estimate_tokens, make_usage
@@ -134,6 +134,32 @@ def call_llm(prompt: str, model: str, cred: Optional[Dict[str, Any]] = None, on_
     return out
 
 
+async def acall_llm(prompt: str, model: str, cred: Optional[Dict[str, Any]] = None, on_usage=None,
+                    on_token: Optional[Callable[[str], None]] = None, mock: bool = False, locale: str = "en",
+                    files: Optional[List[Dict[str, Any]]] = None, load: Optional[attachments.Load] = None) -> str:
+    """Async counterpart of `call_llm` for non-blocking workflow runs."""
+    report = on_usage or (lambda u: None)
+    if cred is None or mock:
+        key = None if mock else os.environ.get("OPENAI_API_KEY")
+        if not key:
+            out = mock_llm(prompt, model, locale)
+            if files: out = f"{out}\n{attachments.summary(files, locale)}"
+            if on_token:
+                for w in re.findall(r"\S+\s*", out): on_token(w)
+            report(make_usage("mock", model, estimate_tokens(prompt), estimate_tokens(out), estimated=True))
+            return out
+        cred = {"provider": "openai", "api_key": key, "base_url": os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1")}
+    p = providers.get(cred["provider"])
+    if p is None: raise LLMError(f"Unsupported provider: {cred['provider']}")
+    images = None
+    if files: prompt, images = await asyncio.to_thread(attachments.build, prompt, files, providers.vision(cred["provider"], model), load)
+    with measure(cred["provider"], model, on_token) as m:
+        out, usage = await providers_async.ainvoke(p, prompt, model, cred, m.on_token, images=images)
+        usage = m.finish(usage)
+    report(usage)
+    return out
+
+
 def _task(messages: List[Dict[str, Any]]) -> Tuple[str, List[Dict[str, Any]]]:
     """The last user message and the tool results after it."""
     last = max((i for i, m in enumerate(messages) if m.get("role") == "user"), default=-1)
@@ -225,6 +251,35 @@ def call_agent(messages: List[Dict[str, Any]], tools: Optional[List[Dict[str, An
     if any(m.get("files") for m in messages): messages = with_files(messages, providers.vision(cred["provider"], model), load)
     with measure(cred["provider"], model, on_token) as m:
         out, calls, usage = p.invoke_tools(messages, tools or [], model, cred, m.on_token, parallel=parallel)
+        usage = m.finish(usage)
+    report(usage)
+    return out, calls
+
+
+async def acall_agent(messages: List[Dict[str, Any]], tools: Optional[List[Dict[str, Any]]], model: str,
+                      cred: Optional[Dict[str, Any]] = None, on_usage=None, on_token: Optional[Callable[[str], None]] = None,
+                      mock: bool = False, locale: str = "en", parallel: Optional[bool] = None,
+                      load: Optional[attachments.Load] = None) -> Tuple[str, List[Dict[str, Any]]]:
+    """Async counterpart of `call_agent` for non-blocking Agent model rounds."""
+    report = on_usage or (lambda u: None)
+    if cred is None or mock:
+        key = None if mock else os.environ.get("OPENAI_API_KEY")
+        if not key:
+            out, calls = mock_agent(messages, tools, model, locale)
+            files = [f for m in messages if m.get("role") == "user" for f in (m.get("files") or [])]
+            if out and files: out = f"{out}\n{attachments.summary(files, locale)}"
+            if on_token and out:
+                for w in re.findall(r"\S+\s*", out): on_token(w)
+            report(make_usage("mock", model, estimate_tokens(" ".join(str(m.get("content") or "") for m in messages)), estimate_tokens(out), estimated=True))
+            return out, calls
+        cred = {"provider": "openai", "api_key": key, "base_url": os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1")}
+    p = providers.get(cred["provider"])
+    if p is None: raise LLMError(f"Unsupported provider: {cred['provider']}")
+    if not p.supports_tools: raise ProviderError("AGENT_TOOLS_UNSUPPORTED", p.label)
+    if any(m.get("files") for m in messages):
+        messages = await asyncio.to_thread(with_files, messages, providers.vision(cred["provider"], model), load)
+    with measure(cred["provider"], model, on_token) as m:
+        out, calls, usage = await providers_async.ainvoke_tools(p, messages, tools or [], model, cred, m.on_token, parallel=parallel)
         usage = m.finish(usage)
     report(usage)
     return out, calls

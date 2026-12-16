@@ -2,7 +2,10 @@
 
 [Tiếng Việt](README.vi.md) · [Environment variables](env-vars.md)
 
-Superstep ships an **all-in-one image** (the root `Dockerfile`, published as `ghcr.io/quinguyen1502/superstep`).
+Superstep ships an **all-in-one image** (the root `Dockerfile`, published as `ghcr.io/quinguyen1502/superstep`) and a
+smaller **lite variant** (`ghcr.io/quinguyen1502/superstep-lite`, built with `--target lite`) without Deno or bundled
+host Code node runtimes (`STUDIO_ENABLE_CODE_NODES=0` by default). Use `-lite` for compact self-hosting or when running
+Code nodes through the separate [sandbox service](sandbox.md).
 One container serves the UI, `/api` and the `/ws/run` WebSocket on `$PORT`, so it fits platforms that route one
 port per service. The repository's `docker-compose.yml` (Postgres, Redis, api, worker, nginx) is still the
 full-featured setup for your own server.

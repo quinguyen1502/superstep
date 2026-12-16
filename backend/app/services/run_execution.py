@@ -11,7 +11,7 @@ from ..engine.limits import cap_event, safe_error
 from ..engine.runtime import resume_nodes
 from ..models import Run
 from ..repositories import StaleLease
-from .run_plan import CANCEL_API, FENCED, RunLedger, RunPlan, dumps, error_event, normalise_event, write_in_thread
+from .run_plan import CANCEL_API, DEFAULT_EVENTS, FENCED, RunLedger, RunPlan, dumps, error_event, normalise_event, write_in_thread
 
 log = get_logger("runs")
 
@@ -240,7 +240,10 @@ async def execute_run(svc, plan: RunPlan, send: Callable[[dict], Awaitable[bool]
                     plan.browser_lease if plan.browser_lease is not None else (plan.fence + 1 if plan.fence is not None else None),
                 )
             if status != "fenced":
-                await write_in_thread(svc.bus.finish, rid)  # a fenced worker leaves the new owner's entry alone
+                if hasattr(svc.bus, "afinish"):
+                    await svc.bus.afinish(rid)
+                else:
+                    await write_in_thread(svc.bus.finish, rid)  # a fenced worker leaves the new owner's entry alone
 
 
 async def run_segment(svc, rid, plan, send, listen, uid, otel=None) -> str:
@@ -348,50 +351,113 @@ async def run_segment(svc, rid, plan, send, listen, uid, otel=None) -> str:
         if plan.checkpointing:
             await svc._save_progress(rid, events, plan.resume or {}, plan, span)
         deadline = time.time() + config.run_timeout()
-        threading.Thread(target=contextvars.copy_context().run, args=(worker,), daemon=True).start()
         listener = asyncio.create_task(listen())
         ended = None
-        while True:
-            get = asyncio.ensure_future(q.get())
-            done, _ = await asyncio.wait({get, listener}, timeout=max(0.0, deadline - time.time()), return_when=asyncio.FIRST_COMPLETED)
-            if get in done:
-                ev = get.result()
-                if ev is None:
-                    break
-                if ev is CANCEL_API:
-                    ended = "api"; cancel.set(); break
-                if ev is FENCED:
-                    ended = "fenced"; cancel.set(); break
-                if ev.get("type") == "_checkpoint":
-                    if plan.checkpointing:
+
+        async def handle_event(ev):
+            nonlocal final, status, checkpoint
+            if ev is CANCEL_API:
+                return "api"
+            if ev is FENCED:
+                return "fenced"
+            if ev.get("type") == "_checkpoint":
+                if plan.checkpointing:
+                    try:
+                        await svc._save_progress(rid, events, ev, plan, span)
+                    except StaleLease:
+                        return "fenced"
+                return None
+            if ev.get("type", "").startswith("_"):
+                return None
+            ev = normalise_event(ev)
+            ev["ts"] = time.time()
+            if ev["type"] == "run_finished":
+                final = ev.get("state")
+            if ev["type"] == "error":
+                status = "error"
+            if ev["type"] in ("run_waiting", "run_paused"):
+                status = "waiting" if ev["type"] == "run_waiting" else "paused"
+                checkpoint = {**ev.pop("checkpoint"), "workflow": plan.workflow, **({"wait": ev["wait"]} if ev.get("wait") else {})}
+            await emit(ev)
+            return None
+
+        use_async = not plan.imported and "events" not in plan.__dict__ and type(plan).events is DEFAULT_EVENTS
+        if use_async:
+            agen = plan.aevents()
+            next_ev: Optional[asyncio.Task] = None
+            try:
+                next_ev = asyncio.create_task(agen.__anext__())
+                while True:
+                    rem = deadline - time.time()
+                    if rem <= 0:
+                        ended = "timeout"; cancel.set(); break
+                    done, _ = await asyncio.wait({next_ev, listener}, timeout=min(0.25, rem), return_when=asyncio.FIRST_COMPLETED)
+                    if listener in done:
+                        ended = listener.result()
+                        connected = connected and ended == "cancelled"
+                        cancel.set(); break
+                    if next_ev in done:
                         try:
-                            await svc._save_progress(rid, events, ev, plan, span)
+                            ev = next_ev.result()
+                        except StopAsyncIteration:
+                            next_ev = None; break
                         except StaleLease:
                             ended = "fenced"; cancel.set(); break
+                        except ValidationError as e:
+                            await handle_event(error_event(AppError("WORKFLOW_INVALID", details=e.errors).to_dict()))
+                            break
+                        except AppError as e:
+                            await handle_event(error_event(e.to_dict()))
+                            break
+                        except Exception as e:
+                            await handle_event(error_event({"code": "RUN_FAILED", "message": safe_error(e)}))
+                            break
+                        if await bus.ais_cancelled(rid):
+                            ended = "api"; cancel.set(); break
+                        res = await handle_event(ev)
+                        if res is not None:
+                            ended = res; cancel.set(); break
+                        next_ev = asyncio.create_task(agen.__anext__())
+                    else:
+                        if time.time() >= deadline:
+                            ended = "timeout"; cancel.set(); break
+                        if await bus.ais_cancelled(rid):
+                            ended = "api"; cancel.set(); break
+            finally:
+                if next_ev is not None and not next_ev.done():
+                    next_ev.cancel()
+                    try: await next_ev
+                    except BaseException: pass
+                try: await agen.aclose()
+                except Exception: pass
+        else:
+            threading.Thread(target=contextvars.copy_context().run, args=(worker,), daemon=True).start()
+            while True:
+                get = asyncio.ensure_future(q.get())
+                done, _ = await asyncio.wait({get, listener}, timeout=max(0.0, deadline - time.time()), return_when=asyncio.FIRST_COMPLETED)
+                if get in done:
+                    ev = get.result()
+                    if ev is None:
+                        break
+                    res = await handle_event(ev)
+                    if res is not None:
+                        ended = res; cancel.set(); break
                     continue
-                if ev.get("type", "").startswith("_"):
-                    continue
-                ev = normalise_event(ev)
-                ev["ts"] = time.time()
-                if ev["type"] == "run_finished":
-                    final = ev.get("state")
-                if ev["type"] == "error":
-                    status = "error"
-                if ev["type"] in ("run_waiting", "run_paused"):
-                    status = "waiting" if ev["type"] == "run_waiting" else "paused"
-                    checkpoint = {**ev.pop("checkpoint"), "workflow": plan.workflow, **({"wait": ev["wait"]} if ev.get("wait") else {})}
-                await emit(ev)
-                continue
-            get.cancel()
-            if listener in done:
-                ended = listener.result()
-                connected = connected and ended == "cancelled"
-            else:
-                ended = "timeout"
-            cancel.set()
-            break
+                get.cancel()
+                if listener in done:
+                    ended = listener.result()
+                    connected = connected and ended == "cancelled"
+                else:
+                    ended = "timeout"
+                cancel.set()
+                break
         if not listener.done():
             listener.cancel()
+            try: await listener
+            except BaseException: pass
+        elif not listener.cancelled():
+            try: listener.result()
+            except BaseException: pass
         if ended == "fenced":
             return svc._fenced(rid, span, plan, uid, t0)
         if ended in ("cancelled", "disconnected", "api"):

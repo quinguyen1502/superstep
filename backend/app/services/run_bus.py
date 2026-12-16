@@ -24,6 +24,8 @@ class RunBus(Protocol):
     # worker thread so a closing loop cannot drop it
     async def astart(self, rid: str, owner: str) -> None: ...
     async def apublish(self, rid: str, event: dict) -> None: ...
+    async def ais_cancelled(self, rid: str) -> bool: ...
+    async def afinish(self, rid: str) -> None: ...
 
 
 def channel(rid: str) -> str: return f"run:{rid}:events"
@@ -49,6 +51,8 @@ class InMemoryRunBus:
     def ping(self): return True
     async def astart(self, rid, owner): self.start(rid, owner)
     async def apublish(self, rid, event): self.publish(rid, event)
+    async def ais_cancelled(self, rid): return self.is_cancelled(rid)
+    async def afinish(self, rid): self.finish(rid)
 
 
 class RedisRunBus:
@@ -83,6 +87,12 @@ class RedisRunBus:
     async def apublish(self, rid, event):
         if not self.url: return await asyncio.to_thread(self.publish, rid, event)
         await self._a().publish(channel(rid), json.dumps(event, ensure_ascii=False, default=str))
+    async def ais_cancelled(self, rid):
+        if not self.url: return await asyncio.to_thread(self.is_cancelled, rid)
+        return bool(await self._a().exists(f"run:{rid}:cancel"))
+    async def afinish(self, rid):
+        from .run_plan import write_in_thread
+        await write_in_thread(self.finish, rid)
 
 
 def make_run_bus(url: Optional[str]) -> RunBus:

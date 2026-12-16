@@ -57,6 +57,11 @@ def agent_parallel_tools() -> int:
 def allow_private_callbacks() -> bool: return os.environ.get("STUDIO_ALLOW_PRIVATE_CALLBACKS") == "1"
 def worker_enabled() -> bool: return os.environ.get("STUDIO_WORKER", "1") != "0"  # run queued jobs in this API process
 def worker_concurrency() -> int: return max(1, _int("STUDIO_WORKER_CONCURRENCY", 2))
+def thread_pool_size() -> int: return max(16, _int("STUDIO_THREAD_POOL_SIZE", 64))
+def db_pool_size() -> int: return max(1, _int("STUDIO_DB_POOL_SIZE", 10))
+def db_max_overflow() -> int: return max(0, _int("STUDIO_DB_MAX_OVERFLOW", 20))
+def db_pool_timeout() -> int: return max(1, _int("STUDIO_DB_POOL_TIMEOUT", 30))
+def db_pool_recycle() -> int: return max(0, _int("STUDIO_DB_POOL_RECYCLE", 1800))
 def auto_approval_enabled() -> bool:  # STUDIO_AUTO_APPROVAL=off: AI review of approvals never answers
     return (os.environ.get("STUDIO_AUTO_APPROVAL") or "on").strip().lower() not in ("0", "off", "false", "no")
 def wait_ttl() -> float: return max(0.0, float(os.environ.get("STUDIO_WAIT_TTL", 7 * 86400)))  # waiting runs expire (0 = never)
