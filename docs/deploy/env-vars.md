@@ -29,7 +29,12 @@ The variables that matter for the all-in-one image. The full list, including cha
 | Variable | Default in the image | Purpose |
 |---|---|---|
 | `DATABASE_URL` | empty = SQLite at `STUDIO_DB` | `postgres://`, `postgresql://` and `postgresql+psycopg://` URLs are accepted (the first two are rewritten to the psycopg driver). Vector search in knowledge bases uses pgvector when it is available. |
+| `STUDIO_DB_POOL_SIZE` | `10` | Base SQLAlchemy pool size for PostgreSQL connections. |
+| `STUDIO_DB_MAX_OVERFLOW` | `20` | Extra PostgreSQL connections allowed above `STUDIO_DB_POOL_SIZE` during bursts. |
+| `STUDIO_DB_POOL_TIMEOUT` | `30` | Seconds to wait for a pooled PostgreSQL connection before failing. |
+| `STUDIO_DB_POOL_RECYCLE` | `1800` | Seconds before idle PostgreSQL connections are recycled (`0` disables recycling). |
 | `STUDIO_DB` | `/data/studio.db` | SQLite file. Put `/data` on a persistent volume. |
+| `STUDIO_THREAD_POOL_SIZE` | `64` | AnyIO worker threadpool capacity for blocking DB/filesystem/sync operations. |
 | `REDIS_URL` | empty | Optional. Empty = in-memory run bus and queue in the web process (one instance). Set it to run a separate worker (`python -m app.worker`) or more than one web instance. |
 | `STUDIO_WORKER` | `1` | `0` = the web process does not take queued runs (leave them to the worker). |
 | `STUDIO_AGENT_PARALLEL_TOOLS` | `4` | How many tool calls of one Agent round may run at once. Clamped to 1..8. An invalid value stays at 1. An Agent node can turn parallel calls off. |

@@ -1,7 +1,7 @@
 """Run plans, event normalisation, human-response validation, and async write helpers."""
 import asyncio, contextvars, functools, json, time
 from dataclasses import dataclass
-from typing import Callable, Iterator, Optional
+from typing import AsyncIterator, Callable, Iterator, Optional
 from ..core.errors import CATALOG, AppError
 from ..engine import repo_import
 from ..engine.effects import Effects
@@ -9,7 +9,7 @@ from ..engine.errors import ValidationError
 from ..engine.issues import Issue, issues_of
 from ..engine.limits import cap_event
 from ..engine.ports import Ports
-from ..engine.runtime import run_stream
+from ..engine.runtime import arun_stream, run_stream
 from ..models import Run
 
 RESPONSE_MAX = 10_000  # characters of a human response
@@ -57,6 +57,15 @@ class RunPlan:
         if self.invalid:
             raise ValidationError(self.invalid)
         return run_stream(self.workflow, self.input, self.resolve, self.resume, self.effects, ports=self.ports, steps=self.steps, until=self.until)
+
+    async def aevents(self) -> AsyncIterator[dict]:
+        if self.invalid:
+            raise ValidationError(self.invalid)
+        async for ev in arun_stream(self.workflow, self.input, self.resolve, self.resume, self.effects, ports=self.ports, steps=self.steps, until=self.until):
+            yield ev
+
+
+DEFAULT_EVENTS = RunPlan.events
 
 
 class RunLedger:

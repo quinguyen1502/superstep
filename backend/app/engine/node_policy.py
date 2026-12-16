@@ -7,7 +7,7 @@ raises `NodeTimeoutError`, which a retry policy still treats as retryable. The t
 may finish later; the run does not wait for it.
 """
 from __future__ import annotations
-import contextvars, threading
+import asyncio, contextvars, inspect, threading
 from typing import Any, Callable, Dict, List, Optional, TypedDict
 from langgraph.errors import NodeTimeoutError
 from .issues import Issue
@@ -114,4 +114,15 @@ def limit(fn: Callable[[dict], Any], seconds: float, name: str) -> Callable[[dic
             raise NodeTimeoutError(name, seconds, kind="run", run_timeout=seconds)
         if "error" in box: raise box["error"]
         return box.get("value")
+    return run
+
+
+def alimit(fn: Callable[[dict], Any], seconds: float, name: str) -> Callable[[dict], Any]:
+    """Async counterpart of `limit`: cancel on timeout instead of leaking a worker thread."""
+    async def run(state: dict) -> Any:
+        coro = fn(state) if inspect.iscoroutinefunction(fn) else asyncio.to_thread(fn, state)
+        try:
+            return await asyncio.wait_for(coro, timeout=seconds)
+        except asyncio.TimeoutError:
+            raise NodeTimeoutError(name, seconds, kind="run", run_timeout=seconds) from None
     return run

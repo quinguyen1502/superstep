@@ -1,15 +1,16 @@
 """Node executors: build the LangGraph node function for each node type."""
 from __future__ import annotations
+import asyncio
 from typing import Any, Callable, Dict, Optional
 from urllib.parse import unquote, urlsplit
 import httpx
 from ..core import config
 from ..core.errors import AppError
 from ..core.net import pinned_request, public_address
-from . import agents, attachments, code_languages, code_runtime, dataset_nodes, decisions, emails, foreach, storage_files
+from . import agents, attachments, code_languages, code_runtime, dataset_nodes, decisions, emails, foreach, llm as _llm_mod, storage_files
 from .effects import Effects, call_tool
 from .errors import Interrupt
-from .llm import LLMError, TokenBuffer, call_llm
+from .llm import LLMError, TokenBuffer, acall_llm, call_llm
 from .ports import Ports
 from .templating import render, render_args
 from .tools import TOOLS
@@ -56,6 +57,18 @@ def http_send(nid: str, method: str, url: str, body: str, extra: Dict[str, str])
     with httpx.Client(timeout=config.http_tool_timeout(), follow_redirects=False) as c:
         r = c.send(c.build_request(method, target, content=body.encode() if body else None,
                                    headers={"Content-Type": "application/json", **extra, **headers}, extensions=ext), auth=auth)
+    try: return r.json()
+    except Exception: return r.text
+
+
+async def ahttp_send(nid: str, method: str, url: str, body: str, extra: Dict[str, str]) -> Any:
+    """Async counterpart of `http_send` with non-blocking DNS verification."""
+    url, ip = await asyncio.to_thread(public_address, url, config.http_tool_allow_private(), "HTTP_TOOL_URL_BLOCKED", node=nid)
+    target, headers, ext = pinned_request(url, ip)
+    u = urlsplit(url); auth = (unquote(u.username), unquote(u.password or "")) if u.username else None
+    async with httpx.AsyncClient(timeout=config.http_tool_timeout(), follow_redirects=False) as c:
+        r = await c.send(c.build_request(method, target, content=body.encode() if body else None,
+                                         headers={"Content-Type": "application/json", **extra, **headers}, extensions=ext), auth=auth)
     try: return r.json()
     except Exception: return r.text
 
@@ -201,3 +214,77 @@ def node_fn(node: Dict[str, Any], resolve: Optional[Resolver] = None, usage: Opt
         def fn(state):
             return {}
     return fn
+
+
+def anode_fn(node: Dict[str, Any], resolve: Optional[Resolver] = None, usage: Optional[UsageSink] = None,
+             resume: Optional[Dict[str, Any]] = None, effects: Optional[Effects] = None, ports: Optional[Ports] = None):
+    """Build an async (or fast pure sync) node executor for non-blocking LangGraph execution."""
+    ports = ports or Ports()
+    t, d = node["type"], node.get("data", {})
+    offline = ports.mock_models or config.demo_mode()
+    sync_fn = node_fn(node, resolve, usage, resume, effects, ports)
+
+    if t == "llm":
+        if call_llm is not _llm_mod.call_llm:
+            async def patched_llm(state):
+                return await asyncio.to_thread(sync_fn, state)
+            return patched_llm
+
+        async def llm_fn(state):
+            cred = None
+            if d.get("credential_id") and not offline:
+                if resolve is None: raise LLMError("Node uses a credential but no resolver is available")
+                cred = await asyncio.to_thread(resolve, d["credential_id"])
+            report = (lambda u: usage(node["id"], u)) if usage else None
+            tokens = token_stream(node["id"])
+            files = list(attachments.records(state, d))
+            if (storage_binding := storage_files.binding_of(d)) is not None:
+                if ports.storage_read is None:
+                    raise AppError("STORAGE_GRANT_DENIED")
+                file_id = storage_files.resolve_file_id(storage_binding, state)
+                scoped = {**storage_binding, **({storage_files.SCOPE: d[storage_files.SCOPE]} if storage_files.SCOPE in d else {})}
+                rec = await asyncio.to_thread(ports.storage_read, scoped, file_id)
+                files.append(storage_files.as_attachment_record(rec))
+            extra = {"files": files, "load": ports.attachment} if files else {}
+            try:
+                prompt = render(d.get("prompt", ""), state)
+                if d.get("fallback") is not None and not offline:
+                    from . import model_policy
+                    def emit(attempt):
+                        try:
+                            from langgraph.config import get_stream_writer
+                            get_stream_writer()({"node": node["id"], "model_attempt": attempt})
+                        except RuntimeError: pass
+                    out = await model_policy.arun(
+                        d, cred, resolve,
+                        lambda model, credential: acall_llm(prompt, model, credential, report, None, locale=ports.locale, **extra),
+                        tokens, emit, ports.cancelled,
+                    )
+                else:
+                    out = await acall_llm(prompt, d.get("model", "gpt-4o-mini"), cred, report, tokens, mock=offline, locale=ports.locale, **extra)
+                return {d["output_field"]: out}
+            finally:
+                if tokens: tokens.flush()
+        return llm_fn
+
+    if t == "tool" and d.get("mode") == "http":
+        async def http_fn(state):
+            if config.demo_mode(): raise AppError("DEMO_NODE_DISABLED", node="HTTP Tool")
+            extra_headers = effects.headers(node["id"]) if effects else {}
+            res = await ahttp_send(node["id"], d.get("method", "GET"), render(d.get("url", ""), state), render(d.get("body", ""), state), extra_headers)
+            return {d["output_field"]: res}
+        return http_fn
+
+    if t == "decision":
+        return decisions.anode_fn(node, resolve, usage, offline=offline)
+
+    if t in agents.TYPES:
+        from . import agent_async
+        return agent_async.anode_fn(node, resolve, usage, effects, ports, offline, token_stream, resume)
+
+    if t in ("tool", "retriever", "mcp", "dataset", "storage", "email"):
+        async def offloaded(state):
+            return await asyncio.to_thread(sync_fn, state)
+        return offloaded
+
+    return sync_fn
