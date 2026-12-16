@@ -4,10 +4,10 @@
 
 - Project: superstep
 - Requirement ID: REQ-0107
-- Status: Approved
+- Status: Implemented
 - Owner: Thái Quí Nguyễn
 - Created: 2026-12-15
-- Updated: 2026-12-15
+- Updated: 2026-12-16
 - Source: Owner approved implementing Roadmap 1 (slim packaging, lite container image, and async non-blocking run concurrency) before considering any future Rust migration.
 
 ## Objective
@@ -34,5 +34,5 @@ Reduce container footprint, idle memory usage, and production dependency bloat w
 
 ## Related Artifacts
 
-- `.factory-state/tasks/todo/TASK-0409-slim-packaging-lite-image.md`
-- `.factory-state/tasks/todo/TASK-0410-async-runtime-concurrency.md`
+- `.factory-state/tasks/done/TASK-0409-slim-packaging-lite-image.md`
+- `.factory-state/tasks/done/TASK-0410-async-runtime-concurrency.md`

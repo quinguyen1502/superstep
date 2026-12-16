@@ -18,12 +18,30 @@ MIGRATIONS_DIR = os.path.join(os.path.dirname(__file__), "..", "migrations")
 def make_engine(url: str | None = None) -> Engine:
     url = config.normalise_db_url(url or config.DATABASE_URL)
     sqlite = url.startswith("sqlite")
-    eng = create_engine(url, future=True, connect_args={"check_same_thread": False, "timeout": 15} if sqlite else {"connect_timeout": 10},
-                        pool_pre_ping=not sqlite)
+    kw: dict = {
+        "future": True,
+        "connect_args": {"check_same_thread": False, "timeout": 15} if sqlite else {"connect_timeout": 10},
+        "pool_pre_ping": not sqlite,
+    }
+    if not sqlite:
+        kw["pool_size"] = config.db_pool_size()
+        kw["max_overflow"] = config.db_max_overflow()
+        kw["pool_timeout"] = config.db_pool_timeout()
+        if (recycle := config.db_pool_recycle()) > 0:
+            kw["pool_recycle"] = recycle
+    eng = create_engine(url, **kw)
     if sqlite:
+        file_backed = sqlite_file(url) is not None
+
         @event.listens_for(eng, "connect")
-        def _pragmas(dbapi_conn, _):  # same behaviour as the MVP: WAL + 15 s busy timeout
-            cur = dbapi_conn.cursor(); cur.execute("PRAGMA journal_mode=WAL"); cur.close()
+        def _pragmas(dbapi_conn, _):  # WAL + 15 s busy timeout; NORMAL sync on file DBs for concurrent readers/writers
+            cur = dbapi_conn.cursor()
+            cur.execute("PRAGMA journal_mode=WAL")
+            if file_backed:
+                cur.execute("PRAGMA synchronous=NORMAL")
+                cur.execute("PRAGMA temp_store=MEMORY")
+                cur.execute("PRAGMA cache_size=-16000")
+            cur.close()
             dbapi_conn.create_function(TEXT_FOLD_FUNCTION, 1, fold_text, deterministic=True)
     return eng
 

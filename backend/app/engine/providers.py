@@ -8,6 +8,7 @@ Adding a provider = subclass `OpenAICompatible` (or `Provider`) with a few attri
 Errors are raised as `ProviderError(code, **params)`; codes live in core/errors.py (PROVIDER_*, MODEL_NOT_FOUND)."""
 from __future__ import annotations
 import json
+import threading
 from typing import Any, Callable, ClassVar, Dict, List, Optional, Tuple
 import httpx
 from ..core import config, smtp
@@ -29,9 +30,25 @@ class ProviderError(LLMError):
         super().__init__(f"{provider}: {text}")
 
 
-def http_client() -> httpx.Client:
-    """Factory for outbound provider HTTP calls (tests replace it or mock httpx with respx)."""
-    return httpx.Client(timeout=60)
+_HTTP_LIMITS = httpx.Limits(max_connections=100, max_keepalive_connections=20, keepalive_expiry=30.0)
+_sync_pool: Optional[httpx.Client] = None
+_sync_pool_lock = threading.Lock()
+
+
+def _default_http_client() -> httpx.Client:
+    """Default client factory for outbound provider HTTP calls."""
+    return httpx.Client(timeout=60, limits=_HTTP_LIMITS)
+
+
+http_client = _default_http_client
+
+
+def _pooled_sync_client() -> httpx.Client:
+    global _sync_pool
+    with _sync_pool_lock:
+        if _sync_pool is None or _sync_pool.is_closed:
+            _sync_pool = httpx.Client(timeout=60, limits=_HTTP_LIMITS)
+        return _sync_pool
 
 
 def _raise_for_status(provider: str, r: httpx.Response, model: str = "") -> None:
@@ -47,8 +64,11 @@ def _raise_for_status(provider: str, r: httpx.Response, model: str = "") -> None
 
 def request(provider: str, method: str, url: str, headers: Dict[str, str], body: Any = None, model: str = "") -> Dict[str, Any]:
     try:
-        with http_client() as c:
-            r = c.request(method, url, headers=headers, json=body)
+        if http_client is _default_http_client:
+            r = _pooled_sync_client().request(method, url, headers=headers, json=body)
+        else:
+            with http_client() as c:
+                r = c.request(method, url, headers=headers, json=body)
     except httpx.HTTPError as e:
         raise ProviderError("PROVIDER_UNREACHABLE", provider, type(e).__name__, base_url=str(url)) from None
     _raise_for_status(provider, r, model)
@@ -333,14 +353,22 @@ class OpenAI(PlainHTTP):
 
     default_embedding_model = "text-embedding-3-small"
 
-    def _complete(self, prompt, model, cred, images=None):
-        data = request(self.id, "POST", self.base(cred, self.default_base_url) + "/chat/completions", self.auth_headers(cred),
-                       {"model": model, "messages": [{"role": "user", "content": user_content(prompt, images, image_url)}]}, model=model)
+    def _complete_url(self, cred: Dict[str, Any]) -> str:
+        return self.base(cred, self.default_base_url) + "/chat/completions"
+
+    def _complete_body(self, prompt: str, model: str, images=None) -> Dict[str, Any]:
+        return {"model": model, "messages": [{"role": "user", "content": user_content(prompt, images, image_url)}]}
+
+    def _parse_complete(self, data: Dict[str, Any], prompt: str, model: str) -> Tuple[str, Dict[str, Any]]:
         try: out = data["choices"][0]["message"]["content"].strip()
         except Exception: raise ProviderError("PROVIDER_BAD_RESPONSE", self.id, "invalid response") from None
         u = data.get("usage") or {}
         return out, (make_usage(self.id, data.get("model") or model, u.get("prompt_tokens", 0), u.get("completion_tokens", 0)) if u
                      else make_usage(self.id, model, estimate_tokens(prompt), estimate_tokens(out), estimated=True))
+
+    def _complete(self, prompt, model, cred, images=None):
+        data = request(self.id, "POST", self._complete_url(cred), self.auth_headers(cred), self._complete_body(prompt, model, images), model=model)
+        return self._parse_complete(data, prompt, model)
 
 
 class Anthropic(PlainHTTP):
@@ -349,10 +377,19 @@ class Anthropic(PlainHTTP):
 
     def auth_headers(self, cred): return {"x-api-key": cred.get("api_key") or "", "anthropic-version": "2023-06-01"}
 
-    def invoke_tools(self, messages, tools, model, cred, on_token=None, parallel=None):
-        """The Messages API with `tools` over plain HTTP (no LangChain package for Anthropic): tool results go back as
-        `tool_result` blocks in one user turn."""
-        model = model or self.default_model
+    def _complete_url(self, cred: Dict[str, Any]) -> str:
+        return self.base(cred, self.default_base_url) + "/v1/messages"
+
+    def _complete_body(self, prompt: str, model: str, images=None) -> Dict[str, Any]:
+        return {"model": model, "max_tokens": 1024, "messages": [{"role": "user", "content": user_content(prompt, images, image_block)}]}
+
+    def _parse_complete(self, data: Dict[str, Any], prompt: str, model: str) -> Tuple[str, Dict[str, Any]]:
+        try: out = "".join(b.get("text", "") for b in data["content"] if b.get("type") == "text").strip()
+        except Exception: raise ProviderError("PROVIDER_BAD_RESPONSE", self.id, "invalid response") from None
+        u = data.get("usage") or {}
+        return out, make_usage(self.id, data.get("model") or model, u.get("input_tokens", 0), u.get("output_tokens", 0))
+
+    def _tools_body(self, messages, tools, model: str, parallel: Optional[bool]) -> Dict[str, Any]:
         system = "\n\n".join(m.get("content") or "" for m in messages if m.get("role") == "system")
         turns: List[Dict[str, Any]] = []
         for m in messages:
@@ -372,23 +409,31 @@ class Anthropic(PlainHTTP):
         if tools:
             body["tools"] = [{"name": t["name"], "description": t.get("description") or "", "input_schema": t.get("parameters") or {"type": "object"}} for t in tools]
             if parallel is False: body["tool_choice"] = {"type": "auto", "disable_parallel_tool_use": True}
-        data = request(self.id, "POST", self.base(cred, self.default_base_url) + "/v1/messages", self.auth_headers(cred), body, model=model)
+        return body
+
+    def _parse_tools(self, data: Dict[str, Any], model: str) -> Tuple[str, List[Dict[str, Any]], Dict[str, Any]]:
         try:
             blocks = data["content"]
             out = "".join(b.get("text", "") for b in blocks if b.get("type") == "text").strip()
             calls = [{"id": b["id"], "name": b["name"], "args": b.get("input") or {}} for b in blocks if b.get("type") == "tool_use"]
         except Exception: raise ProviderError("PROVIDER_BAD_RESPONSE", self.id, "invalid response") from None
-        if on_token and out: on_token(out)
         u = data.get("usage") or {}
         return out, calls, make_usage(self.id, data.get("model") or model, u.get("input_tokens", 0), u.get("output_tokens", 0))
 
+    def invoke_tools(self, messages, tools, model, cred, on_token=None, parallel=None):
+        """The Messages API with `tools` over plain HTTP (no LangChain package for Anthropic): tool results go back as
+        `tool_result` blocks in one user turn."""
+        model = model or self.default_model
+        data = request(self.id, "POST", self._complete_url(cred), self.auth_headers(cred),
+                       self._tools_body(messages, tools, model, parallel), model=model)
+        out, calls, usage = self._parse_tools(data, model)
+        if on_token and out: on_token(out)
+        return out, calls, usage
+
     def _complete(self, prompt, model, cred, images=None):
-        data = request(self.id, "POST", self.base(cred, self.default_base_url) + "/v1/messages", self.auth_headers(cred),
-                       {"model": model, "max_tokens": 1024, "messages": [{"role": "user", "content": user_content(prompt, images, image_block)}]}, model=model)
-        try: out = "".join(b.get("text", "") for b in data["content"] if b.get("type") == "text").strip()
-        except Exception: raise ProviderError("PROVIDER_BAD_RESPONSE", self.id, "invalid response") from None
-        u = data.get("usage") or {}
-        return out, make_usage(self.id, data.get("model") or model, u.get("input_tokens", 0), u.get("output_tokens", 0))
+        data = request(self.id, "POST", self._complete_url(cred), self.auth_headers(cred),
+                       self._complete_body(prompt, model, images), model=model)
+        return self._parse_complete(data, prompt, model)
 
 
 class TypeSafe(Provider):
@@ -400,10 +445,15 @@ class TypeSafe(Provider):
     def chat_model(self, cred, model, **kw):
         raise ProviderError("PROVIDER_BAD_RESPONSE", self.id, "TypeSafe answers Decision nodes, not prompts")
 
-    def decide(self, body: Dict[str, Any], cred: Dict[str, Any]) -> Dict[str, Any]:
-        data = request(self.id, "POST", self.base(cred, self.default_base_url) + "/v1/systemone", self.auth_headers(cred), body, model=body.get("model", ""))
+    def _decide_url(self, cred: Dict[str, Any]) -> str:
+        return self.base(cred, self.default_base_url) + "/v1/systemone"
+
+    def _parse_decide(self, data: Dict[str, Any]) -> Dict[str, Any]:
         if not isinstance(data.get("answers"), dict): raise ProviderError("PROVIDER_BAD_RESPONSE", self.id, "no answers in the response")
         return data
+
+    def decide(self, body: Dict[str, Any], cred: Dict[str, Any]) -> Dict[str, Any]:
+        return self._parse_decide(request(self.id, "POST", self._decide_url(cred), self.auth_headers(cred), body, model=body.get("model", "")))
 
     def list_models(self, cred):
         data = self.decide({"state": "ping", "model": self.default_model, "questions": {"ok": {"type": "noul", "instructions": "This is a connection test."}}}, cred)

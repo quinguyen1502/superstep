@@ -10,9 +10,9 @@ A question's optional `field` receives that answer, so a Condition can branch on
 Without a credential the node uses TYPESAFE_API_KEY, else a deterministic offline mock (like LLM nodes).
 """
 from __future__ import annotations
-import os, re
+import asyncio, os, re
 from typing import Any, Callable, Dict, List, Optional
-from . import providers
+from . import providers, providers_async
 from .issues import Issue
 from .templating import render, render_args
 from .usage import estimate_tokens, make_usage
@@ -92,6 +92,41 @@ def node_fn(node: Dict[str, Any], resolve=None, usage=None, offline: bool = Fals
             cred = resolve(d["credential_id"])
         body = build(d, state)
         data = ask(body, cred, (lambda u: usage(nid, u)) if usage else (lambda u: None), offline)
+        answers = data["answers"]; out: Dict[str, Any] = {}
+        for q in questions_of(d):
+            a = answers.get(q["id"])
+            if not isinstance(a, dict): raise providers.ProviderError("PROVIDER_BAD_RESPONSE", "typesafe", f"no answer for question {q['id']}")
+            if q.get("field"): out[q["field"]] = a.get(MAIN[q["type"]])
+        if d.get("output_field"): out[d["output_field"]] = answers
+        return out
+    return fn
+
+
+async def aask(body: Dict[str, Any], cred: Optional[Dict[str, Any]], report: Callable[[Dict[str, Any]], None], offline: bool = False) -> Dict[str, Any]:
+    if offline: cred = None
+    elif cred is None and (key := os.environ.get("TYPESAFE_API_KEY")):
+        cred = {"provider": "typesafe", "api_key": key, "base_url": os.environ.get("TYPESAFE_BASE_URL")}
+    if cred is None:
+        data = mock(body); u = data["usage"]
+        report(make_usage("mock", body["model"], u["input_tokens"], 0, estimated=True)); return data
+    p = providers.get(cred.get("provider") or "")
+    if not isinstance(p, providers.TypeSafe):
+        raise providers.LLMError(f"Decision nodes need a TypeSafe credential (this one is {cred.get('provider')})")
+    data = await providers_async.adecide(p, body, cred); u = data.get("usage") or {}
+    report(make_usage(p.id, str(data.get("model") or body["model"]), int(u.get("input_tokens") or 0), int(u.get("output_tokens") or 0)))
+    return data
+
+
+def anode_fn(node: Dict[str, Any], resolve=None, usage=None, offline: bool = False) -> Callable[[dict], Any]:
+    nid, d = node["id"], node.get("data") or {}
+
+    async def fn(state):
+        cred = None
+        if d.get("credential_id") and not offline:
+            if resolve is None: raise providers.LLMError("Node uses a credential but no resolver is available")
+            cred = await asyncio.to_thread(resolve, d["credential_id"])
+        body = build(d, state)
+        data = await aask(body, cred, (lambda u: usage(nid, u)) if usage else (lambda u: None), offline)
         answers = data["answers"]; out: Dict[str, Any] = {}
         for q in questions_of(d):
             a = answers.get(q["id"])

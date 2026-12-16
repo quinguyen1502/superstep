@@ -6,6 +6,7 @@ All notable changes to Superstep. Versions follow [Semantic Versioning](https://
 
 ### Changed
 
+- **Non-blocking async workflow runtime, pooled HTTP clients, and DB/threadpool tuning.** Added `arun_stream` (`astream` with async LLM, Decision, HTTP, and Agent nodes plus pooled per-loop `httpx.AsyncClient` and sync `httpx.Client` reuse) so concurrent workflow runs execute on the event loop instead of holding a thread per run; added non-blocking `JobQueue.adequeue` for both in-memory and Redis queues; offloaded `/ws/run` setup; tuned SQLite WAL/NORMAL pragmas; and exposed `STUDIO_DB_POOL_SIZE`, `STUDIO_DB_MAX_OVERFLOW`, `STUDIO_DB_POOL_TIMEOUT`, `STUDIO_DB_POOL_RECYCLE`, and `STUDIO_THREAD_POOL_SIZE`.
 - **Slim production packaging and `superstep-lite` container image.** Moved test-only Python packages (`pytest`, `pytest-cov`, `fakeredis`, `respx`, `aiosmtpd`) out of runtime base dependencies into optional `[test]` and `[dev]` extras, refactored `Dockerfile` and `backend/Dockerfile` to clean multi-stage virtualenv builds without test packages or build-time tools, and added a lightweight `ghcr.io/quinguyen1502/superstep-lite` target (`STUDIO_ENABLE_CODE_NODES=0`, no bundled Deno).
 
 ## 0.17.0 (2026-12-15)

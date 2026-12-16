@@ -6,8 +6,8 @@ from langgraph.cache.memory import InMemoryCache
 from langgraph.graph import StateGraph, START, END
 from . import agents, foreach, handoffs, browser_recipes
 from .errors import ValidationError
-from .node_policy import add_node_kwargs, input_schema, limit, needs_cache
-from .nodes import node_fn
+from .node_policy import add_node_kwargs, alimit, input_schema, limit, needs_cache
+from .nodes import anode_fn, node_fn
 from .reducers import fn_of
 from .validator import validate
 
@@ -29,7 +29,8 @@ def pick_branch(value: str, labels: List[str]) -> Optional[str]:
     return top[0] if len(top) == 1 else None
 
 
-def compile_workflow(wf: Dict[str, Any], resolve=None, usage=None, entry=None, resume=None, effects=None, checkpointer=None, ports=None):
+def compile_workflow(wf: Dict[str, Any], resolve=None, usage=None, entry=None, resume=None, effects=None, checkpointer=None, ports=None,
+                     *, async_nodes: bool = False):
     """entry: start the graph at this node (or these nodes, run in parallel) instead of Start (resuming a paused or
     recovered run, /0021). effects: idempotency keys + node-result ledger.
     checkpointer: LangGraph saver, used by the runtime to observe superstep checkpoints."""
@@ -54,12 +55,14 @@ def compile_workflow(wf: Dict[str, Any], resolve=None, usage=None, entry=None, r
     nodes = {n["id"]: n for n in wf["nodes"] if n.get("type") != "note"}  # notes are canvas comments
     joins = {nid for nid, n in nodes.items() if n["type"] == "join"}
     for nid, n in nodes.items():
-        fn = node_fn(n, resolve, usage, resume, effects, ports)
-        if effects: fn = effects.wrap(n, fn, cache=(lambda state, n=n: ports.cache_mcp(n,state)) if ports is not None else None)
+        fn = (anode_fn if async_nodes else node_fn)(n, resolve, usage, resume, effects, ports)
+        if effects:
+            wrap = effects.awrap if async_nodes else effects.wrap
+            fn = wrap(n, fn, cache=(lambda state, n=n: ports.cache_mcp(n, state)) if ports is not None else None)
         data = n.get("data") or {}
         timeout = data.get("timeout")
         if isinstance(timeout, (int, float)) and not isinstance(timeout, bool):
-            fn = limit(fn, float(timeout), nid)
+            fn = (alimit if async_nodes else limit)(fn, float(timeout), nid)
         kw = add_node_kwargs(data)
         if (schema := input_schema(data, ann)) is not None:
             kw["input_schema"] = schema

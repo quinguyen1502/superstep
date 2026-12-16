@@ -67,7 +67,7 @@ async def ws_run(ws: WebSocket):
     locale (en | vi, else Accept-Language): the language of the mock model's and example tools' offline answers.
     Final status: ok | error | cancelled | timeout | waiting | paused (stored in run history)."""
     try:
-        uid = ws_user(ws)["id"]
+        uid = (await asyncio.to_thread(ws_user, ws))["id"]
     except AppError:
         await ws.close(code=4401); return
     await ws.accept()
@@ -78,7 +78,7 @@ async def ws_run(ws: WebSocket):
     svc = run_service()
     try:
         if config.demo_mode(): await demo_service().check_run(client_ip(ws.client.host if ws.client else None, ws.headers.get("x-forwarded-for")))
-        plan = svc.plan(uid, req)
+        plan = await asyncio.to_thread(svc.plan, uid, req)
         if plan.ports is not None: plan.ports.locale = locale.pick(req.get("locale"), ws.headers.get("accept-language"))  # the UI language
     except AppError as e:
         await ws.send_json(error_event(e.to_dict())); await ws.close(); return
@@ -94,7 +94,7 @@ async def ws_run(ws: WebSocket):
             while True:
                 m = await ws.receive_json()
                 if isinstance(m, dict) and m.get("type") == "cancel": return "cancelled"
-        except (WebSocketDisconnect, RuntimeError, ValueError):
+        except (WebSocketDisconnect, RuntimeError, ValueError, anyio.ClosedResourceError):
             state["connected"] = False
             return "disconnected"
 

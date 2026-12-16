@@ -29,7 +29,12 @@ Các biến quan trọng với image all-in-one. Danh sách đầy đủ (kênh 
 | Biến | Mặc định trong image | Mục đích |
 |---|---|---|
 | `DATABASE_URL` | rỗng = SQLite tại `STUDIO_DB` | Chấp nhận URL `postgres://`, `postgresql://` và `postgresql+psycopg://` (hai dạng đầu được chuyển sang driver psycopg). Tìm kiếm vector trong kho tri thức dùng pgvector khi có. |
+| `STUDIO_DB_POOL_SIZE` | `10` | Số kết nối cơ sở trong pool PostgreSQL của SQLAlchemy. |
+| `STUDIO_DB_MAX_OVERFLOW` | `20` | Số kết nối PostgreSQL mở rộng thêm ngoài `STUDIO_DB_POOL_SIZE` khi tải tăng đột biến. |
+| `STUDIO_DB_POOL_TIMEOUT` | `30` | Số giây chờ lấy kết nối PostgreSQL từ pool trước khi báo lỗi. |
+| `STUDIO_DB_POOL_RECYCLE` | `1800` | Chu kỳ làm mới kết nối PostgreSQL nhàn rỗi tính bằng giây (`0` để tắt). |
 | `STUDIO_DB` | `/data/studio.db` | File SQLite. Đặt `/data` trên volume lưu trữ lâu dài. |
+| `STUDIO_THREAD_POOL_SIZE` | `64` | Số lượng thread của AnyIO threadpool cho các tác vụ DB/tệp/đồng bộ. |
 | `REDIS_URL` | rỗng | Tuỳ chọn. Rỗng = bus và hàng đợi run nằm trong bộ nhớ của process web (một instance). Đặt biến này để chạy worker riêng (`python -m app.worker`) hoặc nhiều instance web. |
 | `STUDIO_WORKER` | `1` | `0` = process web không nhận run trong hàng đợi (để worker xử lý). |
 | `STUDIO_AGENT_PARALLEL_TOOLS` | `4` | Số lời gọi công cụ trong một vòng của Agent được chạy cùng lúc. Kẹp trong 1..8. Giá trị không hợp lệ giữ ở 1. Một node Agent có thể tắt gọi song song. |
