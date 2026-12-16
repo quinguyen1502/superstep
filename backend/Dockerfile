@@ -1,22 +1,35 @@
 # Backend API (FastAPI + LangGraph). Build context: ./backend
-FROM python:3.12-slim
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
-    STUDIO_IMPORT_DIR=/data/imports STUDIO_SECRET_KEY_FILE=/data/secret.key STUDIO_DB=/data/studio.db STUDIO_STORAGE_FS_PATH=/data/storage
-# git clones on the host (this image). The Docker CLI talks to a mounted socket when import is enabled;
-# this image does not run a daemon. uv remains for the subprocess escape hatch.
-RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates curl \
+FROM python:3.12-slim AS builder
+ENV PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1
+# Fetch static Docker CLI (talks to mounted socket when import/Docker sandbox is enabled) and build the runtime venv.
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
     && rm -rf /var/lib/apt/lists/* \
     && arch="$(dpkg --print-architecture)" \
     && case "$arch" in amd64) darch=x86_64 ;; arm64) darch=aarch64 ;; *) echo "unsupported $arch" >&2; exit 1 ;; esac \
     && curl -fsSL "https://download.docker.com/linux/static/stable/${darch}/docker-27.5.1.tgz" \
        | tar -xz -C /usr/local/bin --strip-components=1 docker/docker \
-    && chmod 755 /usr/local/bin/docker \
-    && pip install uv
+    && chmod 755 /usr/local/bin/docker
 WORKDIR /app
 COPY pyproject.toml ./
 COPY app ./app
-COPY alembic.ini ./
-RUN pip install ".[s3]" && useradd -m -u 10001 studio && mkdir -p /data && chown studio /data
+# uv remains inside /opt/venv for the repo-import subprocess escape hatch.
+RUN python -m venv /opt/venv \
+    && /opt/venv/bin/pip install --no-cache-dir --prefer-binary uv -e ".[s3]" \
+    && find /opt/venv -type d -name __pycache__ -exec rm -rf {} +
+
+FROM python:3.12-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
+    PATH="/opt/venv/bin:$PATH" \
+    STUDIO_IMPORT_DIR=/data/imports STUDIO_SECRET_KEY_FILE=/data/secret.key STUDIO_DB=/data/studio.db STUDIO_STORAGE_FS_PATH=/data/storage
+# git clones on the host (this image). The Docker CLI talks to a mounted socket when enabled.
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=builder /usr/local/bin/docker /usr/local/bin/docker
+COPY --from=builder /opt/venv /opt/venv
+WORKDIR /app
+COPY pyproject.toml alembic.ini ./
+COPY app ./app
+RUN useradd -m -u 10001 studio && mkdir -p /data && chown studio /data
 USER studio
 VOLUME /data
 EXPOSE 8000

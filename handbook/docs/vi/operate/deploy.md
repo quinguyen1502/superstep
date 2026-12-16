@@ -11,7 +11,9 @@ superstep install
 
 Các mục bên dưới là layout Compose của topology `full` và danh sách kiểm tra
 cho production. Nút triển khai lên nền tảng vẫn nằm trong tài liệu deploy của
-repo.
+repo. Khi tự host một container gọn nhẹ không cần runtime node Code trên host
+(không nhúng Deno), hãy dùng image `ghcr.io/quinguyen1502/superstep-lite`
+(`docker build --target lite .`).
 
 ## Các dịch vụ
 
