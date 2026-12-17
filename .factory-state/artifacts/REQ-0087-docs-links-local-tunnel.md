@@ -4,7 +4,7 @@
 
 - Project: superstep
 - Requirement ID: REQ-0087
-- Status: Accepted — owner approved REQ-0087 and PR #319 with DEC-0086 option A on 2026-11-07; Teams/e-mail links and tour deferred
+- Status: Implemented — owner approved REQ-0087 and PR #319 with DEC-0086 option A on 2026-11-07; TASK-0259 and TASK-0260 done (released in 0.12.0); deferred Teams/e-mail links subsequently delivered in REQ-0096 / TASK-0309 (released in 0.13.0).
 - Owner: Thái Quí Nguyễn
 - Created/Updated: 2026-11-06
 - Source: Owner chat 2026-11-06 ("build the documentation link and tunnel part"), following the earlier documentation-links/tunnel proposal

@@ -4,7 +4,7 @@
 
 - Project: superstep
 - Requirement ID: REQ-0105
-- Status: Accepted scope
+- Status: Implemented — Accepted scope; PLAN-0022 tasks (TASK-0382 to TASK-0385) done (released in 0.15.0).
 - Owner: project owner
 - Source: The owner confirmed the proposed private file library and workflow read path.
 

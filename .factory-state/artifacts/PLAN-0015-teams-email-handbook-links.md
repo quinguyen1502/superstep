@@ -2,7 +2,7 @@
 
 - Plan ID: PLAN-0015
 - Project: superstep
-- Status: Accepted 2026-11-12 by the owner, who approved all four remaining tasks
+- Status: Completed — Accepted 2026-11-12 by the owner; TASK-0309 done (released in 0.13.0).
 - Created/Updated: 2026-11-10
 - Related: REQ-0096, REQ-0087, DES-0005, DEC-0086, PLAN-0007
 

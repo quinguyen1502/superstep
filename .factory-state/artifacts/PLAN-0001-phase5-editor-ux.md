@@ -3,6 +3,7 @@
 ## Metadata
 
 - Plan ID: PLAN-0001
+- Status: Completed — TASK-0023 to TASK-0028 merged into `develop` (PRs #26–#31)
 - Phase: 5 — Editor UX
 - Tasks: TASK-0023 → TASK-0028 (REQ-0013 … REQ-0018)
 - Date: 2026-10-17

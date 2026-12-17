@@ -4,7 +4,7 @@
 
 - Project: superstep
 - Requirement ID: REQ-0104
-- Status: accepted
+- Status: Implemented — Accepted by owner; TASK-0381 done (released in 0.15.0).
 - Owner: project owner
 - Source: design discussion followed by the owner's instruction to implement
 

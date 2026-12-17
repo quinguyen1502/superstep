@@ -2,7 +2,7 @@
 
 - Plan ID: PLAN-0009
 - Project: superstep
-- Status: owner-authorised implementation (REQ-0089, "Do it" 2026-11-07)
+- Status: Completed — owner-authorised implementation (REQ-0089; TASK-0267 to TASK-0272 done; released in 0.12.0).
 - Created/Updated: 2026-11-07
 - Related: REQ-0089, DEC-0088, REQ-0088 / PLAN-0008
 

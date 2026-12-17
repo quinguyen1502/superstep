@@ -4,10 +4,10 @@
 
 - Project: superstep
 - Requirement ID: REQ-0102
-- Status: Accepted for implementation on 2026-11-21
+- Status: Implemented — Accepted for implementation on 2026-11-21; PLAN-0020 tasks (TASK-0364 to TASK-0366, TASK-0374 to TASK-0380) done (released in 0.14.0).
 - Owner: Thái Quí Nguyễn
 - Created: 2026-11-21
-- Updated: 2026-11-21
+- Updated: 2026-12-17
 - Source: Owner request on 2026-11-21 to plan Formula and Relation. REQ-0099 had selected both for a later requirement as DS2-08 and DS2-09.
 
 ## Summary

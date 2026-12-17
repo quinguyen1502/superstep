@@ -4,10 +4,10 @@
 
 - Project: superstep
 - Requirement ID: REQ-0079
-- Status: Accepted on 2026-10-27 with the CLAR-0010 answers (all recommended options). Phase 1 is merged (DEC-0068, TASK-0149 to TASK-0156, PRs #203, #205 and #207 to #212). Phase 2 is planned (DEC-0071, TASK-0167 to TASK-0172), confirmed by the owner on 2026-10-30. TASK-0167 to TASK-0171 are merged (PRs #214 to #218). TASK-0172 (handbook) is merged (PR #219, merge `46e6bec`). Not released; the next `v*` release ships it.
+- Status: Implemented — Accepted on 2026-10-27 with the CLAR-0010 answers (all recommended options). Phase 1 is merged (DEC-0068, TASK-0149 to TASK-0156, PRs #203, #205 and #207 to #212). Phase 2 is completed (DEC-0071, TASK-0167 to TASK-0172, PRs #214 to #219). Released in 0.10.0.
 - Owner: Thái Quí Nguyễn
 - Created: 2026-10-27
-- Updated: 2026-10-30
+- Updated: 2026-12-17
 - Source: owner request in chat on 2026-10-27: "I want to add a REQ for building a superstep cli to support deploy, install, upgrade, ... and more, based on what you propose". The commands beyond install, deploy and upgrade are
   the agent's proposals. The owner accepted them with the CLAR-0010 answers ("Do it as proposed").
 

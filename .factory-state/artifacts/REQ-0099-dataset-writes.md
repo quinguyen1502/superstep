@@ -4,10 +4,10 @@
 
 - Project: superstep
 - Requirement ID: REQ-0099
-- Status: Accepted for planning 2026-11-13
+- Status: Implemented — Accepted for planning 2026-11-13; PLAN-0017 tasks (TASK-0324 to TASK-0331) done (released in 0.13.0).
 - Owner: Thái Quí Nguyễn
 - Created: 2026-11-13
-- Updated: 2026-11-13 (note on temporary selection codes added)
+- Updated: 2026-12-17 (note on temporary selection codes added)
 - Source: Owner selection on 2026-11-13 of the next Dataset slice: DS2-01 Agent write, DS2-02 workflow row delete, and DS2-03 Dataset use from public entry points. DS2-04, DS2-05, DS2-06, DS2-07, DS2-10, and DS2-17 stay deferred. DS2-08, DS2-09, DS2-11, DS2-12, DS2-13, DS2-14, DS2-15, and DS2-16 stay selected for later requirements.
 
 ## Summary

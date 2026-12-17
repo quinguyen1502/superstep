@@ -4,10 +4,10 @@
 
 - Project: superstep
 - Plan ID: PLAN-0019
-- Status: Accepted 2026-11-13 (Asia/Saigon) by the owner (owner chat, "accept"), with REQ-0101. DEC-0101 accepted (pt287u). All tasks stay in backlog until the start condition in Sequence step 1 holds.
+- Status: Completed — Accepted 2026-11-13 (Asia/Saigon) by the owner with REQ-0101 and DEC-0101; TASK-0345 to TASK-0358 done (released in 0.13.0).
 - Owner: Thái Quí Nguyễn
 - Created: 2026-11-13
-- Updated: 2026-11-13
+- Updated: 2026-12-17
 - Related Requirements: REQ-0101
 - Related Design: DES-0007
 - Related Architecture: ARCH-0003

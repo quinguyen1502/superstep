@@ -4,10 +4,10 @@
 
 - Project: superstep
 - Plan ID: PLAN-0006
-- Status: Accepted on 2026-11-06. Studio tasks TASK-0241–0250 and TASK-0253 are merged. TASK-0251 merged in PR #321. TASK-0252 merged in PR #323. On 2026-11-07 the owner recorded the live-export drivers and asked for TASK-0261 and TASK-0262. TASK-0261 is merged in PR #329 (`10300e20`, REV-0256, QA-0256). TASK-0262 is merged in PR #334 (`ddafdd18`, REV-0254, QA-0254). AC8 fixture evidence is on develop. The owner closed AC11 on 2026-11-07. REQ-0086 is not marked done.
+- Status: Completed — Accepted on 2026-11-06. Studio tasks TASK-0241–0250 and TASK-0253, and export tasks TASK-0251, TASK-0252, TASK-0261, TASK-0262 are all merged and done (released in 0.12.0).
 - Owner: Thái Quí Nguyễn
 - Created: 2026-11-03
-- Updated: 2026-11-07 (TASK-0262 merged in PR #334; owner closed AC11; TASK-0272 renumbered later REV/QA)
+- Updated: 2026-12-17 (all PLAN-0006 tasks done; released in 0.12.0)
 - Related Requirements: REQ-0086
 - Related Design: DES-0004
 - Related Architecture: ARCH-0002, DEC-0085

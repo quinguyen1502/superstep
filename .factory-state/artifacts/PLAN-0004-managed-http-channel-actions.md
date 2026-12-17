@@ -3,7 +3,7 @@
 - Plan ID: PLAN-0004
 - Project: superstep
 - Created/Updated: 2026-11-02
-- Status: owner-authorised implementation
+- Status: Completed — owner-authorised implementation (TASK-0235 and TASK-0236 merged into `develop`).
 - Related: REQ-0084, DES-0002, DEC-0082
 
 1. TASK-0235: managed HTTP API definitions, authenticated pinned execution, response validation/redaction, settings/docs/tests/screenshots.

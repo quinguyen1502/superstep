@@ -200,7 +200,7 @@ REQ-0044, Accepted 2026-10-22 (CLAR-0002: only verified linked chat accounts wit
 - TASK-0076 Editor "Chat triggers" dialog, Channels page events URL and missing-scope warning, Chat badge and sender in run history. **merged** (PR #100, REV-0070, QA-0070).
 - TASK-0077 Handbook "Chat triggers" page (en, vi) with Slack and Telegram setup and a screenshot. **merged** (PR #101, REV-0071, QA-0071).
 - TASK-0083 Settling a run (chat reply, callback, test record) survives a cancelled handler: `settled()` uses `_write_in_thread`; fixes the flaky `test_waiting_then_finished_and_errors`. **merged** (PR #113, REV-0076, QA-0076).
-- TASK-0086 Alignment guardrails: ui-conventions rule 11 (one size variant per row, no hand-set heights/paddings/leading, baseline alignment), `e2e/helpers/alignment.ts` + `alignment.spec.ts`, `npm run lint:ui` on CI; editor and list headers fixed. **draft PR** (REQ-0049, DEC-0055, REV-0079, QA-0079).
+- TASK-0086 Alignment guardrails: ui-conventions rule 11 (one size variant per row, no hand-set heights/paddings/leading, baseline alignment), `e2e/helpers/alignment.ts` + `alignment.spec.ts`, `npm run lint:ui` on CI; editor and list headers fixed. **merged** (PR #118, REQ-0049, DEC-0055, REV-0079, QA-0079).
 
 ## Vietnamese language quality
 
@@ -345,8 +345,8 @@ set on 2026-10-30. TASK-0167 is merged (PR #214, merge `4d0ed17`). TASK-0168 is 
   (PR #217; REV-0146, QA-0146; merge `1898f9f`).
 - TASK-0171 `mcp` over stdio. **merged**
   (PR #218; REV-0147, QA-0147; merge `f8b3aa1`).
-- TASK-0172 Handbook (en, vi) and CHANGELOG. **done**
-  (REV-0148, QA-0148). Not merged.
+- TASK-0172 Handbook (en, vi) and CHANGELOG. **merged**
+  (PR #219; REV-0148, QA-0148; merge `46e6bec`).
 
 ## Chat answer feedback
 
@@ -372,14 +372,14 @@ Each call keeps its own ledger entry. The owner confirmed this set on 2026-10-27
 - TASK-0160 Python, LangGraph project and TypeScript exports run the calls concurrently. **merged** (PR #213). Review of PR #213. QA: CI on `b16c468`.
 - TASK-0161 Handbook (en, vi), env var, CHANGELOG, and the Support team e2e. **merged** (PR #213). Review of PR #213. QA: CI on `b16c468`.
 
-## Accepted, not planned yet
+## Agent attachments and hand-offs (done)
 
 Written on 2026-10-27 from what REQ-0073 and REQ-0074 left out ("write the REQs for the 3 possible directions first"). The
-owner answered every CLAR with the recommended options the same day. REQ-0079 phase 1, REQ-0079 phase 2, REQ-0075, and REQ-0076 are planned in the
-sections above. The rest are not planned into tasks yet.
+owner answered every CLAR with the recommended options the same day. REQ-0079 phase 1, REQ-0079 phase 2, REQ-0075, and REQ-0076 are completed above.
+REQ-0077 and REQ-0078 were subsequently planned, merged into `develop`, and released in `0.10.0` (TASK-0190).
 
-- REQ-0077 File attachments in the chat: documents, and images for vision models (CLAR-0008).
-- REQ-0078 Hand-off from one Agent node to another in the same workflow (CLAR-0009).
+- REQ-0077 File attachments in the chat: documents, and images for vision models (CLAR-0008, TASK-0174 to TASK-0178). **done** (`0.10.0`).
+- REQ-0078 Hand-off from one Agent node to another in the same workflow (CLAR-0009, TASK-0179 to TASK-0184). **done** (`0.10.0`).
 
 ## Owner requests
 
@@ -443,7 +443,7 @@ REQ-0085, DES-0003, DEC-0083, PLAN-0005: owner additionally requested Google Dri
 
 ## Browser tools, recipes and proxies
 
-REQ-0086, DES-0004, ARCH-0002, DEC-0085 and PLAN-0006: **Accepted 2026-11-06** (owner: "OK, go ahead and build it" after amendments). Studio first milestone landed: TASK-0241–0250 + TASK-0253 merged. TASK-0251 merged in PR #321. TASK-0252 merged in PR #323 (REV-0244, QA-0244). On 2026-11-07 the owner recorded two export drivers and asked for TASK-0261 and TASK-0262. TASK-0261 is merged in PR #329 (`10300e20`, REV-0256, QA-0256). TASK-0262 is merged in PR #334 (`ddafdd18`, REV-0254, QA-0254). The owner closed AC11 on 2026-11-07. REQ-0086 is not marked done. Existing Agent tools, dynamic chat/workflow/search URLs, shared browser connections with required origin whitelist, proxy/profile policy, flexible-but-safe safety toggles, reusable recipes, local Playwright **and** Browserless sessions that persist across chat turns, nine tools including upload/download/evaluate JS, and studio UI/handbook. Implementation PRs #303–#316 reconciled with the Accepted package and merged into develop. No release/version bump authorised by acceptance alone.
+REQ-0086, DES-0004, ARCH-0002, DEC-0085 and PLAN-0006: **Accepted 2026-11-06** (owner: "OK, go ahead and build it" after amendments). Studio first milestone landed: TASK-0241–0250 + TASK-0253 merged. TASK-0251 merged in PR #321. TASK-0252 merged in PR #323 (REV-0244, QA-0244). On 2026-11-07 the owner recorded two export drivers and asked for TASK-0261 and TASK-0262. TASK-0261 is merged in PR #329 (`10300e20`, REV-0256, QA-0256). TASK-0262 is merged in PR #334 (`ddafdd18`, REV-0254, QA-0254). The owner closed AC11 on 2026-11-07. REQ-0086 is **done** and released in `0.12.0`. Existing Agent tools, dynamic chat/workflow/search URLs, shared browser connections with required origin whitelist, proxy/profile policy, flexible-but-safe safety toggles, reusable recipes, local Playwright **and** Browserless sessions that persist across chat turns, nine tools including upload/download/evaluate JS, and studio UI/handbook. Implementation PRs #303–#316 reconciled with the Accepted package and merged into develop.
 
 - TASK-0241 — browser contracts, whitelist, toggles and scoped connection metadata. **done** (merged #303).
 - TASK-0242 — effective browser egress, whitelist and connection-level proxy policy. **done** (merged #304).
@@ -498,7 +498,7 @@ REQ-0090, DEC-0090, PLAN-0010 (owner-authorised 2026-11-07). The owner declined 
 - TASK-0274 — approval channel, deadline, reminders and AI review. **done** (REV-0260, QA-0260) on PR #336.
 - TASK-0275 — managed connection calls from environment JSON. **done** (REV-0261, QA-0261) on PR #336.
 
-These three share `factory/req-0090-export-remaining` because the exporters are one pair of files. REQ-0086, REQ-0089 and REQ-0090 stay not done.
+These three share `factory/req-0090-export-remaining` because the exporters are one pair of files. REQ-0086, REQ-0089 (after TASK-0272 merged) and REQ-0090 are **done** and released in `0.12.0`.
 
 ## Releases
 
@@ -518,29 +518,17 @@ These three share `factory/req-0090-export-remaining` because the exporters are 
 - Earlier releases (0.3.0 to 0.6.0: TASK-0096, TASK-0098, TASK-0100, TASK-0105, TASK-0111) and the tasks between
   TASK-0087 and TASK-0112 are not listed in this roadmap. Their task files and CHANGELOG.md have the details.
 
-## 0.11.0 Release Authorisation
+## 0.11.0 Release
 
-Owner explicitly instructed “Release it” after reviewing PR #294 and the release summary. Integrate the accepted candidate and release through main, version tags, GitHub Release and configured PyPI/npm/GHCR workflows. Publication is in progress, not yet claimed successful. Native TASK-0227/0228 stays deferred; no live bot/provider cutover is included.
+Owner explicitly instructed “Release it” after reviewing PR #294 and the release summary. Released through `main` (PR #295), tag `v0.11.0`, GitHub Release, PyPI (`0.11.0`), npm (`@superstep/sdk` `0.2.0`, `@superstep/react` `0.1.0`), and GHCR images (TASK-0238, TASK-0239, TASK-0240).
 
-## 0.11.0 Image Release Recovery
+## 0.11.1 and 0.11.2 Releases
 
-TASK-0238 #294 merged develop 55b34916; release #295 merged main 7520f6a1 after all checks passed. Python/CLI 0.11.0, npm SDK 0.2.0 and React 0.1.0 are public; demo health reports 0.11.0. GHCR publication is blocked by upstream get.trivy.dev DNS failure installing the pinned scanner; GitHub Release stays Draft. TASK-0239 prepares a verified GitHub-asset installer and main-only recovery dispatch for the unchanged v0.11.0 source (REV/QA-0225), with all 22 reviewed-head CI checks passed. TASK-0239 is done under the owner's explicit release/continue authorisation for this necessary operational recovery; final-head CI gates its integration, then immutable-tag image dispatch and publication verification. No native delivery or tag rewrite.
-
-- TASK-0240 corrects publisher metadata after TASK-0239: git-context cannot infer a ref from a shallow SHA-only checkout. A fixed local ref at the verified SHA passes the actual pinned action for develop and immutable v0.11.0 tag/SHA outputs (REV/QA-0226). Source commit/tree, version tags, scanner gates and permissions remain unchanged; exact CI and real publication still gate completion of #297/Docker release.
-
-## 0.11.1 Release
-
-Post-release owner follow-ups: TASK-0256 is done for owner-approved finish/merge of PR [#305](https://github.com/quinguyen1502/superstep/pull/305) into develop, gated by final-head checks. The two approved screenshot batches cover drag preview, time travel, empty dropdowns, alert/control alignment, bounded dialog bodies, Restore/panel tabs, useful General details, explicit state-field quick actions and run history push for Studio/public/other-tab chats. Canonical validation passes 8/8; REV-0231 re-review and QA-0231 pass. Reviewed-head CI also passes Postgres 17/Redis 7 and all Playwright shards. Owner explicitly approved merge and publication of 0.11.2; publication is tracked separately and not yet claimed complete.
-
-TASK-0255 finalises the 2026-11-05 release metadata and checked publication handoff for the already integrated TASK-0254 patch. Owner explicitly requested tagging and release; necessary develop/main merges, v0.11.1 and sdk-react-v0.1.1 tags, GitHub Release and configured PyPI/npm/GHCR publication are authorised. Publication is pending verification; TypeScript SDK remains 0.2.0 and native TASK-0227/0228 remains deferred. No new runtime source or migration is introduced.
-
-## 0.11.2 Release
-
-TASK-0257 prepares the owner-authorised 0.11.2 release of TASK-0256 (#305). It is explicitly stacked on #305 while final CI runs; release integration waits for #305, then a release-only diff against integrated develop. Shared app/Python/CLI/frontend/installer moves to 0.11.2, React to 0.1.2 and TypeScript stays 0.2.0. Checked main integration, immutable tags, GitHub Release and configured PyPI/npm/four GHCR images are authorised; publication is pending verification, not implied by source status. No migration, new dependency, native delivery or provider/bot cutover.
+Post-release owner follow-ups: TASK-0254 (PR #300) and TASK-0256 (PR #305) were merged into `develop` and shipped as Superstep **0.11.1** (TASK-0255, tag `v0.11.1`, `@superstep/react` `0.1.1`) and **0.11.2** (TASK-0257, tag `v0.11.2`, `@superstep/react` `0.1.2`), with `@superstep/sdk` staying at `0.2.0`.
 
 ## 0.12.0 Release
 
-TASK-0276 prepares the owner-authorised 0.12.0 release of integrated develop at `ca278c23` (PR #336). Shared app, Python SDK, CLI, frontend and installer move to 0.12.0. React moves to 0.1.3 because the toolkit renders allowlisted browser facts. TypeScript SDK stays 0.2.0 and is not republished. Migrations `0055` through `0058` ship with the browser tools. Checked main integration, immutable `v0.12.0` and `sdk-react-v0.1.3` tags, GitHub Release and configured PyPI, npm and GHCR publication are authorised. Publication is pending verification. TASK-0227 and cross-language code nodes stay out. REQ-0086, REQ-0089 and REQ-0090 stay not done.
+TASK-0276 released integrated `develop` (`ca278c23`, PR #336) as Superstep **0.12.0** (`v0.12.0` and `sdk-react-v0.1.3`), shipping browser tools, code-export parity adapters/runtime, local studio tunnel docs, and migrations `0055`–`0058` across GitHub Release, PyPI, npm (`@superstep/react` `0.1.3`, `@superstep/sdk` unchanged at `0.2.0`), and GHCR. Cross-language code nodes stayed excluded by owner decision.
 
 ## Studio copyright and version
 
@@ -548,9 +536,9 @@ TASK-0277 shows the handbook copyright line (Superstep, Qui Nguyen, the year) an
 
 ## React Native package
 
-The owner resumed TASK-0227 on 2026-11-08. `@superstep/react-native` 0.1.0, the Expo example and the `sdk-rn-v*` publish job are done on `factory/task-0227-react-native-package` (REV-0264, QA-0264). Simulator screenshots remain open. No tag or npm publish yet. REQ-0082 stays not done. The 0.12.0 note above still records that this package was outside that release.
+TASK-0227 (`@superstep/react-native` `0.1.0` and Expo example) and TASK-0228 (native WebView bridge guide) are **done**, completing REQ-0082 implementation (deferred follow-ups remain listed in PLAN-0002).
 
-- TASK-0401 prepares `@superstep/react-native` `0.1.0` for npm publication (`sdk-rn-v0.1.0`, REV-0390, QA-0390), expanding the `@superstep/sdk` peer range to `^0.2.0 || ^0.3.0 || ^0.4.0 || ^0.5.0` and bundling `LICENSE`; the owner explicitly waived manual iOS/Android simulator screenshots (`examples/react-native/MANUAL.md`) for `0.1.0`.
+- TASK-0401 prepared `@superstep/react-native` `0.1.0` and published it to npm under `sdk-rn-v0.1.0` (REV-0390, QA-0390), expanding the `@superstep/sdk` peer range to `^0.2.0 || ^0.3.0 || ^0.4.0 || ^0.5.0` and bundling `LICENSE`; the owner explicitly waived manual iOS/Android simulator screenshots (`examples/react-native/MANUAL.md`) for `0.1.0`.
 
 ## Hygiene and handbook sync
 
@@ -563,4 +551,52 @@ REQ-0091, DEC-0090, PLAN-0011 (owner-authorised 2026-11-09).
 REQ-0092, DEC-0091, PLAN-0012 (owner-authorised 2026-11-09: enable discovery gate only).
 
 - TASK-0280 — `STUDIO_ENABLE_BROWSER` defaults on (`unset`/`1`; `0` off); runtime gate stays opt-in; `dev.sh` English comments. **done**
+
+## Factory hygiene sync, Observability, and Handbook links (`0.13.0`)
+
+REQ-0093, REQ-0094, REQ-0095, REQ-0096 (`PLAN-0013`–`PLAN-0015`). **done**, released in **0.13.0** (`v0.13.0`).
+
+- TASK-0281–TASK-0283: Sync vendored `.factory/` hygiene checks (`cd2e3f5`), clean repository hygiene debt, enforce checks in CI, and refresh README/handbook screenshots.
+- TASK-0284–TASK-0293 (REQ-0094, PLAN-0013): `GET /api/ready` readiness check, OTel metrics & product health gauges, Settings → Usage admin dashboard, Compose observability profile (OTel Collector, Prometheus, Grafana, Jaeger), bilingual handbook updates, and `tzdata` support.
+- TASK-0294–TASK-0308 (REQ-0095, PLAN-0014): Structured JSON logging (`STUDIO_LOG_FORMAT=json`), opt-in HTTP/SQL/Redis spans, Postgres & Redis exporter metrics, per-call LLM/embedding latency & cost tracking, usage budgets, SLO burn-rate alerts, and quality signals.
+- TASK-0309 (REQ-0096, PLAN-0015) & TASK-0278: Teams & e-mail handbook links in Channels settings and public schedule API (`/api/hooks/workflows/{wid}/schedules`).
+
+## Datasets (`0.13.0` – `0.14.0`)
+
+REQ-0097, REQ-0098, REQ-0099, REQ-0100, REQ-0101, REQ-0102, REQ-0103 (`PLAN-0016`–`PLAN-0021`). **done**, released in **0.13.0** and **0.14.0**.
+
+- TASK-0310–TASK-0323 (REQ-0097, REQ-0098, PLAN-0016): Native Dataset catalog, schema editor, grid UI, CSV import/export, workflow grants & scoped tokens, Dataset workflow node and read-only Agent tool, Python/TypeScript connected and standalone SQLite/PostgreSQL exports, and Studio form alignment.
+- TASK-0324–TASK-0344 (REQ-0099, REQ-0100, PLAN-0017, PLAN-0018): Row delete capability, Agent insert/upsert, public chat/API Dataset access, write-only isolation, receipt redaction/expiry, null-safe case-insensitive filters, team ownership transfer, uniqueness, CSV fidelity, and Studio state UX.
+- TASK-0345–TASK-0363 (REQ-0101, PLAN-0019): Nested AND/OR filters, server-side column summaries & grouping, aggregate node/Agent ops, frozen columns & virtual scrolling, long text/URL/timestamp/multi-select/auto-number columns, validation/display formats, atomic batch updates, clipboard range paste/fill, and **0.13.0** release (`TASK-0360`).
+- TASK-0367–TASK-0373 (REQ-0103, PLAN-0021): Dataset Connected v1 OpenAPI contract, Python and TypeScript SDK clients (`@superstep/sdk` `0.4.0`), live Dataset grid invalidation/refresh, read-only public Dataset share links, and **0.14.0** release (`TASK-0373`, including Formula preview).
+- TASK-0364–TASK-0366 & TASK-0374–TASK-0380 (REQ-0102, PLAN-0020): Dataset Formula execution parity in runtime and Python/TypeScript project exports, and Dataset Relation columns across Studio, Connected API, workflows, and exports (shipped in **0.15.0**).
+
+## Code dependencies, Storage MVP, and Refactoring (`0.15.0`)
+
+REQ-0104, REQ-0105 (`PLAN-0022`). **done**, released in **0.15.0** (`v0.15.0`).
+
+- TASK-0381 (REQ-0104): Versioned Python and TypeScript dependency environments for Docker Code nodes (`STUDIO_ENABLE_CODE_ENVIRONMENTS=1`).
+- TASK-0382–TASK-0385 (REQ-0105, PLAN-0022): Private Storage MVP collections and files (`fs`/`s3` backends), Studio Storage library browser, access grants, workflow text file reads, and acceptance docs/tests.
+- TASK-0386–TASK-0394: Factory framework hygiene sync (`f367805`), unified `<StudioHeader>` & mobile UI polish, modular refactoring under the 600-line ceiling (`DatasetGrid`, `RunService`, `dataset_rows`, `telemetry`, `agents`, CLI `backup`, export engine), doc/installer sync, and **0.15.0** release (`TASK-0393`, `@superstep/sdk` `0.5.0`, `@superstep/react` `0.1.6`).
+
+## Studio Authoring MCP, Workflow library, and Mobile polish (`0.16.0` – `0.16.1`)
+
+- TASK-0395–TASK-0398 (**0.16.0**, `v0.16.0`): Dedicated mobile Dataset detail screen and default-on Storage (`STUDIO_ENABLE_STORAGE=1`, TASK-0395), workflow template library upgrade with 5 new templates, filters, badges, and sanitize fixes (TASK-0396), non-destructive Studio Authoring MCP (`/mcp/studio`) with PAT + OAuth 2.1 PKCE/DCR/consent UI (TASK-0397), and **0.16.0** release (TASK-0398).
+- TASK-0399–TASK-0400 (**0.16.1**, `v0.16.1`): Mobile two-screen Storage UX, inline `FilterBar` selectors on mobile, Studio MCP code copy button placement, `Alert` icon alignment in `@superstep/react` (`0.1.7`), and **0.16.1** release (TASK-0400).
+
+## Storage Phase 2 (`0.17.0`)
+
+REQ-0106, `PLAN-0023`. **done**, released in **0.17.0** (`v0.17.0`, `@superstep/sdk` `0.6.0`, `@superstep/react` `0.1.8`).
+
+- TASK-0402–TASK-0408: `storage` canvas node (`read_file`, `write_file`, `list_files`), Agent storage tools, and read/write grants (TASK-0402); public Storage share links (`/storage-view#<token>`, TASK-0403); Studio MCP Storage authoring tools (TASK-0404); scoped Storage API tokens (`sttok_`), Public v1 Storage endpoints, and Python/TypeScript `StorageClient`s (TASK-0405); one-click inline Dataset & Storage workflow grants in Workflow Editor (TASK-0406); Python & TypeScript code export for Storage nodes, attachments, and Agent tools (TASK-0407); and **0.17.0** release (TASK-0408).
+
+## Performance & Slim packaging (`0.18.0`)
+
+REQ-0107. **done**, released in **0.18.0** (`v0.18.0` on `main`, GHCR, PyPI).
+
+- TASK-0409–TASK-0412: Split `[test]`/`[dev]` extras from production runtime dependencies and added multi-stage `superstep-lite` image without Deno (TASK-0409); non-blocking async workflow runtime (`arun_stream`), pooled HTTP clients, non-blocking `JobQueue.adequeue`, SQLite WAL/NORMAL pragmas, and tunable DB/thread pools (TASK-0410); SNI-keyed HTTP Tool connection pooling, cached default `SSLContext`, literal-IP SSRF fast path, `asyncio` default `ThreadPoolExecutor` sizing, and zero-hop `InMemoryRunBus.afinish` (TASK-0411); and **0.18.0** release (TASK-0412).
+
+## Current Delivery Status
+
+- As of **v0.18.0** (2026-12-16): all planned requirements (`REQ-0001`–`REQ-0107`), implementation plans (`PLAN-0001`–`PLAN-0023`), and delivery tasks (`TASK-0001`–`TASK-0412`) are completed and released. No active backlog items remain open.
 

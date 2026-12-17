@@ -4,7 +4,7 @@
 
 - Project: superstep
 - Plan ID: PLAN-0013
-- Status: Accepted 2026-11-09 (Asia/Saigon) by the owner (pt275u, accepting the plan); REQ-0094, DEC-0094 and DEC-0095 accepted; in progress
+- Status: Completed — Accepted 2026-11-09 (Asia/Saigon) by the owner; REQ-0094, DEC-0094, DEC-0095, and TASK-0284 to TASK-0293 done (released in 0.13.0).
 - Owner: Thái Quí Nguyễn
 - Created/Updated: 2026-11-09
 - Related Requirements: REQ-0094

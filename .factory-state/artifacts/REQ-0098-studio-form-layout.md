@@ -4,7 +4,7 @@
 
 - Project: superstep
 - Requirement ID: REQ-0098
-- Status: Accepted 2026-11-13 by the owner, who asked to open the pull request after the Dataset review found no further UI changes
+- Status: Implemented — Accepted 2026-11-13 by the owner; TASK-0323 done (released in 0.13.0).
 - Owner: Thái Quí Nguyễn
 - Created/Updated: 2026-11-13
 - Source: Owner chat 2026-11-13, after reviewing Settings and editor screenshots

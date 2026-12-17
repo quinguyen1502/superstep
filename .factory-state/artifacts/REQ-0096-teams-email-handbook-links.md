@@ -4,7 +4,7 @@
 
 - Project: superstep
 - Requirement ID: REQ-0096
-- Status: Accepted 2026-11-12 by the owner, who approved all four remaining tasks
+- Status: Implemented — Accepted 2026-11-12 by the owner; PLAN-0015 / TASK-0309 done (released in 0.13.0).
 - Owner: Thái Quí Nguyễn
 - Created/Updated: 2026-11-10
 - Source: Owner chat 2026-11-10 (pt279u, asking to file tasks for the remaining work); REQ-0087 deferred Teams and e-mail links to a future requirement on 2026-11-07

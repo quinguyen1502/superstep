@@ -4,10 +4,10 @@
 
 - Project: superstep
 - Plan ID: PLAN-0016
-- Status: Planned
+- Status: Completed — TASK-0310 to TASK-0322 done (released in 0.13.0).
 - Owner: Thái Quí Nguyễn
 - Created: 2026-11-12
-- Updated: 2026-11-12
+- Updated: 2026-12-17
 - Integration baseline: origin/develop at eca3c38c
 
 ## Objective

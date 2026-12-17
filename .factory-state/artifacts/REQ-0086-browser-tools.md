@@ -4,10 +4,10 @@
 
 - Project: superstep
 - Requirement ID: REQ-0086
-- Status: Accepted on 2026-11-06. Owner reviewed the amended package (relaxed approvals, cross-turn sessions, Browserless required, deferred exports, upload/download/evaluate JS, mandatory whitelist, two-layer toggles) and said "OK, go ahead and build it" with instruction to sync latest develop before coding. On 2026-11-07 the owner approved the export-driver clarification below. That approval records the wording. It does not create implementation tasks.
+- Status: Implemented — Accepted on 2026-11-06. Studio and export tasks (TASK-0241 to TASK-0253, TASK-0261, TASK-0262) are done; released in 0.12.0.
 - Owner: Thái Quí Nguyễn
 - Created: 2026-11-03
-- Updated: 2026-11-07 (owner closed AC11 after PR #334 merged; REQ-0086 not marked done)
+- Updated: 2026-12-17 (owner closed AC11 after PR #334 merged; released in 0.12.0)
 - Source: Owner discussion on browser tools, autonomous browsing, dynamic URLs, portable exports and connection-level proxies; followed by “Go ahead, record the requirement and break it into tasks”. Owner amendments on 2026-11-06 (Asia/Saigon) after reviewing the proposed package without accepting it as-is; additional flexible-but-safe config and risk guidance the same day.
 
 ## Summary

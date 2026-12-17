@@ -4,10 +4,10 @@
 
 - Project: superstep
 - Plan ID: PLAN-0018
-- Status: Accepted 2026-11-13 (Asia/Saigon) by the owner (owner chat, "accept"), with REQ-0100. DEC-0099 and DEC-0100 accepted (pt287u). All implementation and acceptance tasks are integrated into develop as of 2026-11-14.
+- Status: Completed — Accepted 2026-11-13 (Asia/Saigon) by the owner with REQ-0100 and DEC-0099/DEC-0100; TASK-0332 to TASK-0344 done (released in 0.13.0).
 - Owner: Thái Quí Nguyễn
 - Created: 2026-11-13
-- Updated: 2026-11-13
+- Updated: 2026-12-17
 - Related Requirements: REQ-0100
 - Related Design: DES-0007
 - Related Architecture: ARCH-0003

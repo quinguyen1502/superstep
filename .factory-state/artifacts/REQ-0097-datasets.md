@@ -4,10 +4,10 @@
 
 - Project: superstep
 - Requirement ID: REQ-0097
-- Status: Accepted for planning 2026-11-12
+- Status: Implemented — Accepted for planning 2026-11-12; PLAN-0016 tasks (TASK-0310 to TASK-0322) done (released in 0.13.0).
 - Owner: Thái Quí Nguyễn
 - Created: 2026-11-12
-- Updated: 2026-11-12
+- Updated: 2026-12-17
 - Source: Owner discussion on native datasets, the interactive prototype, configurable connected and standalone exports, and approval to record and decompose the recommended scope.
 
 ## Summary

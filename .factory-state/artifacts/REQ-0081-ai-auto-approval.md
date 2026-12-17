@@ -4,10 +4,10 @@
 
 - Project: superstep
 - Requirement ID: REQ-0081
-- Status: Accepted on 2026-10-30 with the DEC-0075 owner decisions (all recommended options). Planned on 2026-10-30 (TASK-0186 to TASK-0189).
+- Status: Implemented — Accepted on 2026-10-30 with the DEC-0075 owner decisions (all recommended options). TASK-0186 to TASK-0189 done; released in 0.10.0.
 - Owner: Thái Quí Nguyễn
 - Created: 2026-10-30
-- Updated: 2026-10-30
+- Updated: 2026-12-17
 - Source: owner idea in chat on 2026-10-30 ("allow an llm/agent to auto approve and only notify the owner, still with a confidence score and rules such as approving only within a time window, not above a max count, containing some given information"). The owner said the rule ideas are examples only. Research: Copilot Studio AI approval stages, UiPath tool guardrails, OpenAI Agents SDK `needs_approval`, LangChain `HumanInTheLoopMiddleware` (links in DEC-0075).
 - Related Decision: DEC-0075 (Accepted)
 
