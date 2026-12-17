@@ -21,7 +21,7 @@ from ..engine import activity, agents, handoffs
 from ..engine.limits import size
 from ..core import config
 from ..models import ChatMessage, ChatRating, ChatSession, ChatTurn, Run, WorkflowChatTrigger
-from ..repositories import ChatAttachmentRepository, ChatMessageRepository, ChatSessionRepository, ChatTriggerRepository, RunRepository, WorkflowRepository
+from ..repositories import ChatAttachmentRepository, ChatMessageRepository, ChatSessionRepository, ChatTriggerRepository, RunRepository, UserRepository, WorkflowRepository
 from ..repositories.chat_sessions import feedback_is_pending
 from ..repositories.chat_triggers import WEB
 from .chat_attachment_service import DEFAULTS as ATTACH_DEFAULTS, KINDS, MB, UNSENT_TTL, ChatAttachmentService, public as file_public, settings_of
@@ -150,8 +150,8 @@ def answer_text(v) -> str:
 class ChatSessionService:
     def __init__(self, sessions: ChatSessionRepository, triggers: ChatTriggerRepository, messages: ChatMessageRepository,
                  workflows: WorkflowRepository, runs: RunRepository, access=None, jobs=None, attachments: Optional[ChatAttachmentRepository] = None,
-                 files: Optional[AttachmentFiles] = None):
-        self.sessions, self.triggers, self.messages, self.workflows, self.runs, self.access = sessions, triggers, messages, workflows, runs, access
+                 files: Optional[AttachmentFiles] = None, users: Optional[UserRepository] = None):
+        self.sessions, self.triggers, self.messages, self.workflows, self.runs, self.access, self.users = sessions, triggers, messages, workflows, runs, access, users
         self.attachments = attachments  # chat files; None in tests that build the service by hand
         self.files = files or (AttachmentFiles(attachments, storage.default(attachments)) if attachments is not None else None)  # their bytes
         self.jobs = jobs  # enqueues chat_rating; None in tests that build the service by hand
@@ -437,6 +437,9 @@ class ChatSessionService:
         if (mf := st.get("messages_field")): inp[mf] = self.history(sid, int(st.get("max_turns") or DEFAULTS["max_turns"]), turns=last) + [{"role": "user", "content": text}]
         a = settings_of(st)
         if a["enabled"] and a["field"] in fields: inp[a["field"]] = [state_record(x) for x in files]
+        if s.owner and (fields.get("chat") or {}).get("type") == "object" and "chat" not in inp and self.users is not None:
+            if (u := self.users.get_by_id(s.owner)) is not None:
+                from .chat_token_verifier import studio_chat_input; inp["chat"] = studio_chat_input(u)
         if s.active_agent:  # the agent a hand-off left the conversation with; gone or no longer a target: the entry
             if s.active_agent in handoffs.continues(self._graph(w)): inp[agents.START_INPUT] = s.active_agent
             else: self.sessions.set_fields(sid, active_agent=None); s.active_agent = None

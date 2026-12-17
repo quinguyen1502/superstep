@@ -7,7 +7,7 @@ from ..core.errors import AppError
 from . import agents, approval_policy, attachments, handoffs, code_languages, code_runtime, dataset_nodes, deadlines, decisions, emails, foreach, model_policy, browser_recipes, storage_files
 from .issues import Issue, at_node
 from .node_policy import errors as policy_errors
-from .templating import ref_errors, refs
+from .templating import parse_path, ref_errors, refs
 from .reducers import field_errors, reducer_of
 from .tools import TOOLS
 
@@ -171,7 +171,13 @@ def validate(wf: Dict[str, Any], *, code_environment: code_runtime.CodeEnvironme
         if t == "human" and d.get("answered_by") not in (None, "visitor", "reviewer"):
             errs.append(Issue("HUMAN_ANSWERED_BY", node=nid))
         if t == "condition":
-            if not d.get("field"): errs.append(Issue("CONDITION_FIELD_MISSING", node=nid))
+            raw_field = d.get("field")
+            if not isinstance(raw_field, str) or not raw_field.strip():
+                errs.append(Issue("CONDITION_FIELD_MISSING", node=nid))
+            elif (parsed := parse_path(raw_field)) is None:
+                errs.append(Issue("CONDITION_FIELD_INVALID", node=nid, field=raw_field.strip()))
+            elif fields and parsed[0] not in fields:
+                errs.append(Issue("CONDITION_FIELD_UNKNOWN", node=nid, field=parsed[0]))
             labels = [e.get("label") for e in out.get(nid, [])]
             if any(not l for l in labels): errs.append(Issue("CONDITION_LABEL_MISSING", node=nid))
             if len(set(labels)) != len(labels): errs.append(Issue("CONDITION_LABEL_DUPLICATE", node=nid))

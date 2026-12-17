@@ -63,6 +63,10 @@ images from other sites are not shown, and links open in a new tab.
 - Each message is a run in the run history (**Run → View all**) with the *Chat*
   badge, so you can open its full trace there.
 - Chat uses the saved workflow: save your changes before you try them.
+- If the workflow declares a `chat` state field of type **object**, Studio Chat
+  and **Signed-in users** public chat automatically pass `state.chat.user`
+  (`{id, name, email, kind: "studio"}`) on each new message, while anonymous
+  visitors remain anonymous.
 
 ## Attachments
 

@@ -16,6 +16,26 @@ _FILTER = rf"\|\s*{_NAME}\s*(?:\(\s*(?:{_ARG})\s*\))?\s*"
 # group 1: field, group 2: `.a.0` path, group 3: `| f | g("x")` chain. The frontend copy is `lib/state-refs.ts`.
 VAR_RE = re.compile(rf"\{{\{{\s*state\.({_NAME})((?:\.(?:{_NAME}|\d+))*)\s*((?:{_FILTER})*)\}}\}}")
 _ONE_FILTER = re.compile(rf"\|\s*({_NAME})\s*(?:\(\s*({_ARG})\s*\))?\s*")
+PATH_RE = re.compile(rf"({_NAME})((?:\.(?:{_NAME}|\d+))*)")
+
+
+def parse_path(expr: Any) -> Optional[Tuple[str, List[str]]]:
+    """Split `field[.key|.0]...` into `(root_field, segments)`, or None when invalid."""
+    if not isinstance(expr, str):
+        return None
+    m = PATH_RE.fullmatch(expr.strip())
+    if m is None:
+        return None
+    return m.group(1), [p for p in m.group(2).split(".") if p]
+
+
+def resolve_path(state: Dict[str, Any], expr: str) -> Any:
+    """Walk `field[.key|.0]...` inside `state`; missing keys or out-of-range indices give None."""
+    parsed = parse_path(expr)
+    if parsed is None:
+        return None
+    root, path = parsed
+    return _walk(state.get(root), path)
 
 
 def _text(v: Any) -> str:

@@ -215,7 +215,10 @@ Trên trang:
   không ai khác đọc được chúng.
 - **Người đã đăng nhập**: mọi tài khoản của studio này đều chat được, kể cả tài
   khoản không được mở workflow. Khách chưa đăng nhập được đưa tới trang đăng
-  nhập rồi quay lại chat.
+  nhập rồi quay lại chat. Nếu workflow khai báo trường `chat` kiểu **object**,
+  cả Studio Chat và trang công khai cho người đã đăng nhập đều tự truyền
+  `state.chat.user` (`{id, name, email, kind: "studio"}`); khách ẩn danh vẫn giữ
+  ẩn danh.
 - **Người dùng ứng dụng bên thứ ba**: backend ứng dụng của bạn ký user token
   ngắn hạn bằng app key của từng chat. Tích hợp qua
   [Chat API](chat-api.md) và [hướng dẫn xác thực](chat-third-party-auth.md);

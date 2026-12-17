@@ -130,13 +130,16 @@ dùng origin của ứng dụng.
 ## Danh tính và lịch sử trong workflow
 
 Khai báo trường state tên `chat` kiểu **object** trong workflow để giữ input
-được chèn vào. Tin nhắn mới từ user app cung cấp:
+được chèn vào. Studio Chat và Public Chat `signed_in` cũng tự truyền thông tin
+user đã đăng nhập (`kind: "studio"`), còn khách ẩn danh thì không truyền `chat`.
+Tin nhắn mới từ user app cung cấp:
 
 ```json
 {"chat":{"user":{"id":"cust_42","name":"Lan","kind":"app"},"meta":{"plan":"standard"}}}
 ```
 
-Ví dụ `{{state.chat.user.name}}` đọc tên hiển thị. Tên và metadata là dữ
+Ví dụ `{{state.chat.user.name}}` đọc tên hiển thị (hoặc email với user Studio,
+đồng thời có sẵn trong `state.chat.user.email`). Tên và metadata là dữ
 liệu không tin cậy: không biến chúng thành system instruction hay quyết
 định phân quyền. Run vẫn dùng credential của chủ workflow. Câu trả lời
 Human tiếp tục run cũ; không tạo input tin nhắn mới.

@@ -280,3 +280,27 @@ def test_attachments_take_the_studio_path(tmp_path, deno_env):
     out = T.to_typescript(wf("agent"), "Files", 1, None, {"input": {"message": "Summarise this", "files": files}, "answers": {}})
     _, final, _ = ts_run(tmp_path, deno_env, out.code)
     assert final["reply"].endswith("\nAttachments: document invoice.pdf, image shot.png")
+
+
+def test_typescript_export_condition_nested_path():
+    wf = {
+        "name": "Nested Route",
+        "state": [F("parsed", "object"), F("branch")],
+        "nodes": [
+            N("start", "start"),
+            N("route", "condition", field="parsed.route", default="invalid"),
+            N("ok", "llm", prompt="OK_OUT", output_field="branch"),
+            N("bad", "llm", prompt="BAD_OUT", output_field="branch"),
+            N("end", "end"),
+        ],
+        "edges": [
+            E("start", "route"),
+            E("route", "ok", "valid"),
+            E("route", "bad", "invalid"),
+            E("ok", "end"),
+            E("bad", "end"),
+        ],
+    }
+    code = T.to_typescript(wf, "Nested Route", 1, None, {"input": {"parsed": {"route": "valid"}}}).code
+    assert 'statePath(state as Record<string, unknown>, "parsed.route")' in code
+    assert "function statePath(state: Record<string, unknown>, path: string)" in code

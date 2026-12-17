@@ -9,6 +9,7 @@ from .errors import ValidationError
 from .node_policy import add_node_kwargs, alimit, input_schema, limit, needs_cache
 from .nodes import anode_fn, node_fn
 from .reducers import fn_of
+from .templating import resolve_path
 from .validator import validate
 
 TYPE_MAP = {"string": str, "number": float, "integer": int, "boolean": bool, "object": dict, "list": list}
@@ -85,12 +86,12 @@ def compile_workflow(wf: Dict[str, Any], resolve=None, usage=None, entry=None, r
             # unlabeled edges (a model step to its tool slots) exist so the validator can see the slots; Send picks them
             g.add_conditional_edges(nid, agents.router(n), {e["label"]: e["target"] for e in out if e.get("label")})
         elif n["type"] == "condition":
-            field = n["data"]["field"]
+            field = n["data"]["field"].strip()
             mapping = {e["label"]: e["target"] for e in out}
             default = n["data"].get("default") or ("default" if "default" in mapping else None)
             label = n["data"].get("label") or nid
             def router(state, field=field, mapping=mapping, default=default, nid=nid, label=label):
-                raw = state.get(field)
+                raw = resolve_path(state, field)
                 v = ("" if raw is None else str(raw).lower() if isinstance(raw, bool) else str(raw)).strip()
                 if (k := pick_branch(v, list(mapping))) is not None: return k
                 if default and default in mapping: return default

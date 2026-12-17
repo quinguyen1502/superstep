@@ -215,14 +215,14 @@ class _PythonNodesMixin:
                      f"{{{', '.join(f'{lit(x)}: {self.ann(fields[x])}' for x in names)}}}, total=False)")
 
     def router(self, g: _Graph, nid: str, cls: str) -> None:
-        d = g.nodes[nid].get("data") or {}; fld = d.get("field") or ""
+        d = g.nodes[nid].get("data") or {}; fld = (d.get("field") or "").strip()
         labels = [e.get("label") for e in g.out(nid)]
         default = d.get("default") or ("default" if "default" in labels else None)
         self.add("")
         self.add("")
         self.add(f"def route_{g.names[nid]}(state: {cls}) -> str:")
         self.add(f'    """The branch to take after "{_doc(d.get("label") or nid)}": the edge label that state[{lit(fld)}] names."""')
-        self.add(f"    value = state.get({lit(fld)})")
+        self.add(f"    value = state_path(state, {lit(fld)})" if "." in fld else f"    value = state.get({lit(fld)})")
         self.add('    value = ("" if value is None else str(value).lower() if isinstance(value, bool) else str(value)).strip()')
         self.add(f"    label = pick_branch(value, {lit(labels)})")
         if default and default in labels:

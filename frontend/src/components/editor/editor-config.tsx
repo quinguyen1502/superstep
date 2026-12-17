@@ -42,6 +42,7 @@ import { useStorageEnabled } from '@/lib/storage'
 import { DecisionData, DecisionSettings } from '@/components/decision-settings'
 import { EmailData, EmailSettings } from '@/components/email-settings'
 import { TemplateEditor } from '@/components/template-editor'
+import { isValidStatePath } from '@/lib/state-refs'
 import { CodeSettings } from '@/components/code-settings'
 import { codeOffKey, useCodeRuntime } from '@/lib/code-runtime'
 import { can, useMe } from '@/lib/rbac'
@@ -80,8 +81,15 @@ export function EditorConfig() {
   const datasetBinding = useDatasetNodeBinding(type === 'dataset' ? d.dataset_id : undefined, wid)
   const node = !!selNode && type !== 'note'
   const runtime = RUNTIME.has(type)
+  const rawCondField = String(d.field || '')
+  const condDot = rawCondField.indexOf('.')
+  const condRoot = condDot >= 0 ? rawCondField.slice(0, condDot) : rawCondField
+  const condSub = condDot >= 0 ? rawCondField.slice(condDot + 1) : ''
+  const condRootType = state.find(f => f.name === condRoot)?.type
+  const showCondPath = Boolean(condRoot) && (condRootType === 'object' || condRootType === 'list' || condDot >= 0)
+  const condPathInvalid = Boolean(rawCondField.trim()) && !isValidStatePath(rawCondField)
   const has: Record<ConfigTab, boolean> = { general: true, settings: type !== 'end', data: type === 'start' || runtime || FIELD_PICKERS.has(type), execution: runtime || LIMITS.has(type) }
-  const issue: Record<ConfigTab, boolean> = { general: false, settings: (type === 'agent' && !(Array.isArray(d.tools) && d.tools.length)) || (type === 'dataset' && (!d.dataset_id || !!datasetBinding?.error)) || (type === 'llm' && d.storage_file != null && !isStorageBindingValid(d.storage_file, state)) || (type === 'storage' && !isStorageNodeValid(d, state)), data: (WRITERS.has(type) && !d.output_field) || (type === 'dataset' && !d.fields?.length), execution: false }
+  const issue: Record<ConfigTab, boolean> = { general: false, settings: (type === 'agent' && !(Array.isArray(d.tools) && d.tools.length)) || (type === 'dataset' && (!d.dataset_id || !!datasetBinding?.error)) || (type === 'llm' && d.storage_file != null && !isStorageBindingValid(d.storage_file, state)) || (type === 'storage' && !isStorageNodeValid(d, state)), data: (WRITERS.has(type) && !d.output_field) || (type === 'dataset' && !d.fields?.length) || (type === 'condition' && (!rawCondField.trim() || condPathInvalid)), execution: false }
   const enabled = CONFIG_TABS.filter(k => has[k])
   const active = enabled.includes(tab) ? tab : enabled[0]
   const output = <F label={t('field.outputField')}><StateFieldPicker value={d.output_field} onChange={v => upd('output_field', v)} options={fieldNames} /></F>
@@ -169,7 +177,19 @@ export function EditorConfig() {
     {type === 'agent' && selNode && <AgentData data={d} fields={state} readOnly={!edit} fieldNames={fieldNames} listFields={state.filter(f => f.type === 'list').map(f => f.name)} onChange={p => mark(selNode.id, p)} />}
     {type === 'email' && selNode && <EmailData data={d} fields={state} onChange={p => mark(selNode.id, p)} />}
     {type === 'decision' && selNode && <DecisionData data={d} fields={state} onChange={p => mark(selNode.id, p)} />}
-    {type === 'condition' && <F label={t('editor.condField')}><StateFieldPicker value={d.field} onChange={v => upd('field', v)} options={fieldNames} /></F>}
+    {type === 'condition' && <>
+      <F label={t('editor.condField')}><StateFieldPicker value={condRoot} onChange={v => {
+        const nextType = state.find(f => f.name === v)?.type
+        upd('field', v && (nextType === 'object' || nextType === 'list') && condSub ? `${v}.${condSub}` : v)
+      }} options={fieldNames} /></F>
+      {showCondPath && <F label={t('editor.condSubPath')}>
+        <Input id="condition-subpath" value={condSub} placeholder={t('editor.condSubPathPlaceholder')} aria-invalid={condPathInvalid}
+          onChange={e => upd('field', e.target.value ? `${condRoot}.${e.target.value}` : condRoot)} />
+        {condPathInvalid
+          ? <p role="alert" className="text-[11px] text-destructive">{t('editor.condSubPathInvalid')}</p>
+          : <p className="text-[11px] text-muted-foreground">{t('editor.condSubPathHint', { path: rawCondField.trim() || condRoot })}</p>}
+      </F>}
+    </>}
     {type === 'foreach' && <>
       <F label={t('editor.loopItems')}><StateFieldPicker value={d.items_field} onChange={v => upd('items_field', v)} types={['list']} options={state.filter(f => f.type === 'list').map(f => f.name)} /></F>
       <F label={t('editor.loopItem')}><StateFieldPicker value={d.item_field} onChange={v => upd('item_field', v)} options={state.filter(f => !f.reducer || f.reducer === 'replace').map(f => f.name)} /></F>

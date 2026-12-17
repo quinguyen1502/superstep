@@ -132,6 +132,7 @@ def test_pat_studio_authoring_lifecycle_non_destructive_and_secret_safe(base):
         assert "llm" in caps["node_types"] and "dataset" in caps["node_types"]
         assert "storage" in caps["node_types"]
         assert ".md" in caps["storage"]["supported_text_extensions"]
+        assert "condition_paths" in caps["conventions"] and "chat_context" in caps["conventions"]
 
         resources = _payload(await s.call_tool("studio_list_resources", {"kind": "all"}))
         assert raw_secret not in json.dumps(resources)

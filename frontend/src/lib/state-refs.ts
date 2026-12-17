@@ -5,6 +5,10 @@ const ARG = String.raw`"[^"]*"|'[^']*'|-?\d+`
 const FILTER = String.raw`\|\s*${NAME}\s*(?:\(\s*(?:${ARG})\s*\))?\s*`
 const VAR = String.raw`\{\{\s*state\.(${NAME})((?:\.(?:${NAME}|\d+))*)\s*((?:${FILTER})*)\}\}`
 const ONE_FILTER = String.raw`\|\s*(${NAME})\s*(?:\(\s*(${ARG})\s*\))?\s*`
+const PATH_RE = new RegExp(`^${NAME}(?:\\.(?:${NAME}|\\d+))*$`)
+
+/** Whether `path` matches `field[.key|.0]...` (valid Condition or state field dot-path). */
+export const isValidStatePath = (path: string) => PATH_RE.test(path.trim())
 
 /** A fresh global regex: group 1 is the field, group 2 the `.a.0` path, group 3 the filter chain. */
 export const stateRefRe = () => new RegExp(VAR, 'g')

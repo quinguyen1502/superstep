@@ -37,7 +37,7 @@ HELPERS = {
     "datasetLock", "datasetRequireTarget", "datasetSetEdge", "datasetLoadLinks", "datasetReadRow",
     "Annotation", "StateGraph", "START", "END", "Command", "interrupt", "MemorySaver", "InMemoryCache", "State", "Update",
     "env", "VAR_RE", "FILTER_RE", "ONE_VAR_RE", "FILTERS", "text", "value", "render", "renderArgs", "LLM_PROVIDER", "callLlmFallback", "failsOver", "offlineService", "httpRequest", "blockedAddress", "concatBytes", "HTTP_RUN_ID",
-    "DECISION_MODEL", "mockLlm", "callLlm", "resolveModel", "norm", "escapeRe", "pickBranch", "decide", "retrieve", "callMcpTool", "MCP_PROTOCOL", "managedOperation",
+    "DECISION_MODEL", "mockLlm", "callLlm", "resolveModel", "norm", "escapeRe", "statePath", "pickBranch", "decide", "retrieve", "callMcpTool", "MCP_PROTOCOL", "managedOperation",
     "reviewApproval", "waitApproval", "notifyApproval", "approvalPost", "managedHttp", "managedBlocked", "ManagedUnknown",
     "sendEmail", "addresses", "EMAIL_RE", "EMAIL_RUN_ID", "nodemailer", "asUpdate", "buildGraph", "EXAMPLE_INPUT", "EXAMPLE_ANSWERS", "main", "graph", "pyJson",
     "browserCall", "bindBrowserUrl", "browserPrepare", "browserInterrupt", "browserDecide", "BROWSER_POLICY",
@@ -346,6 +346,24 @@ function norm(x: string): string {
 
 function escapeRe(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function statePath(state: Record<string, unknown>, path: string): unknown {
+  const parts = path.split(".").filter(Boolean);
+  if (!parts.length) return undefined;
+  let cur: unknown = Object.prototype.hasOwnProperty.call(state, parts[0]) ? state[parts[0]] : undefined;
+  for (const key of parts.slice(1)) {
+    if (Array.isArray(cur) && /^\d+$/.test(key)) {
+      const idx = Number(key);
+      if (idx >= cur.length) return undefined;
+      cur = cur[idx];
+    } else if (cur !== null && typeof cur === "object" && !Array.isArray(cur) && Object.prototype.hasOwnProperty.call(cur, key)) {
+      cur = (cur as Record<string, unknown>)[key];
+    } else {
+      return undefined;
+    }
+  }
+  return cur;
 }
 
 /** The label `value` names: an exact match, then a match ignoring case, spaces and punctuation, then the longest
