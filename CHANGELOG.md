@@ -4,6 +4,11 @@ All notable changes to Superstep. Versions follow [Semantic Versioning](https://
 
 ## Unreleased
 
+### Added
+
+- **Signed-in chat user context (`state.chat`).** Studio Chat and `signed_in` Public Chat runs (including edit and regenerate revisions) now inject `state.chat = {"user": {"id", "name", "email", "kind": "studio"}, "meta": {}}` whenever the workflow declares a `chat` state field of type `object`, aligned with third-party `app` JWT chat sessions while keeping anonymous visitors anonymous.
+- **Nested dot-path routing on `Condition` nodes.** `Condition` nodes now accept dot-separated object keys and list indices (e.g., `parsed.route`, `chat.user.kind`, `items.0.status`) across static validation, LangGraph compilation/runtime, Python and TypeScript code exports, Studio Authoring MCP capabilities, and the Workflow Editor inspector.
+
 ## 0.18.0 (2026-12-16)
 
 ### Changed

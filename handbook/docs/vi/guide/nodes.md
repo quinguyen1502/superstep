@@ -178,7 +178,9 @@ STARTTLS / SSL / không, tên đăng nhập, người gửi; mật khẩu đư�
 
 ## Condition
 
-Đặt **Trường state để rẽ nhánh** là một trường của state. Nhãn các edge đi ra được so với giá trị
+Đặt **Trường state để rẽ nhánh** là một trường state hoặc đường dẫn lồng nhau vào
+trường `object`/`list` (ví dụ `parsed.route`, `chat.user.kind`, hoặc
+`items.0.status`). Nhãn các edge đi ra được so với giá trị
 của trường:
 
 1. khớp chính xác;

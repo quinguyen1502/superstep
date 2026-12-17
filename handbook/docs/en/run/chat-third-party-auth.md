@@ -135,13 +135,16 @@ clients instead allow their own application origin.
 ## Workflow identity and history
 
 Declare a state field named `chat` with type **object** in the workflow to
-retain the injected input. A new app-user message provides:
+retain the injected input. Studio Chat and `signed_in` Public Chat inject the
+signed-in user (`kind: "studio"`), while anonymous visitors leave `chat` unset.
+A new app-user message provides:
 
 ```json
 {"chat":{"user":{"id":"cust_42","name":"Lan","kind":"app"},"meta":{"plan":"standard"}}}
 ```
 
-For example `{{state.chat.user.name}}` reads the display name. Both name and
+For example `{{state.chat.user.name}}` reads the display name (or email for a
+Studio user, which is also in `state.chat.user.email`). Both name and
 metadata are untrusted data: do not turn them into system instructions or
 authorization decisions. Runs still use the workflow owner's credentials.
 Human answers resume the existing run; they do not create a new message input.

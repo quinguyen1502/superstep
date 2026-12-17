@@ -38,6 +38,8 @@ def capabilities_payload() -> dict:
         "builtin_functions": {name: schema for name, schema in BUILTIN_TOOL_PARAMETERS.items()},
         "conventions": {
             "templating": "{{state.field}} renders workflow state fields into node prompts, URLs, queries, and arguments.",
+            "condition_paths": "Condition nodes accept either a top-level field or a dot-path (`field.key`, `items.0.status`) in `data.field`.",
+            "chat_context": "When a workflow declares a `chat` state field of type `object`, Studio Chat and `signed_in` Public Chat inject `{user: {id, name, email, kind: 'studio'}, meta: {}}`, and `app` JWT sessions inject `{user: {id, name, kind: 'app'}, meta}`.",
             "workflow_shape": {
                 "required_keys": ["name", "nodes", "edges", "state"],
                 "start_and_end": "Every workflow needs exactly one start node and at least one end node.",

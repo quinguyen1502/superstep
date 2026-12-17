@@ -78,6 +78,8 @@ MESSAGES: Dict[str, str] = {
     "FUNCTION_UNKNOWN": _NODE + "function '{function}' is not registered",
     "URL_MISSING": _NODE + "URL is missing",
     "CONDITION_FIELD_MISSING": _NODE + "Condition field is missing",
+    "CONDITION_FIELD_INVALID": _NODE + "Condition field path '{field}' is not valid",
+    "CONDITION_FIELD_UNKNOWN": _NODE + "Condition field '{field}' is not in the state",
     "CONDITION_LABEL_MISSING": _NODE + "every outgoing Condition edge needs a label",
     "CONDITION_LABEL_DUPLICATE": _NODE + "duplicate labels",
     "JOIN_FEW_INPUTS": "Join node {node}: needs at least two incoming edges (the branches it waits for)",

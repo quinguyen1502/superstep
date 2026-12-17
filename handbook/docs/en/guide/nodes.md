@@ -182,8 +182,9 @@ Put a Human node before it to approve a drafted e-mail.
 
 ## Condition
 
-Set **Field** to a state field. Outgoing edge labels are matched against its
-value:
+Set **State field to branch on** to a state field or a dot-path into an
+`object` or `list` field (for example `parsed.route`, `chat.user.kind`, or
+`items.0.status`). Outgoing edge labels are matched against its value:
 
 1. exactly;
 2. case-insensitively, after trimming spaces and punctuation;

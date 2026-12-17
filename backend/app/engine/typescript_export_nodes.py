@@ -222,13 +222,14 @@ class _TypeScriptNodesMixin:
             self.add(f"const {camel(name)}Input = Annotation.Root({{ {', '.join(f'{lit(x)}: {self.ann(fields[x])}' for x in names)} }});")
 
     def router(self, g: Graph, nid: str, cls: str) -> None:
-        d = g.nodes[nid].get("data") or {}; fld = d.get("field") or ""
+        d = g.nodes[nid].get("data") or {}; fld = (d.get("field") or "").strip()
         labels = [e.get("label") for e in g.out(nid)]
         default = d.get("default") or ("default" if "default" in labels else None)
         self.add("")
         self.add(f"/** The branch to take after \"{_doc(d.get('label') or nid)}\": the edge label that state[{_doc(lit(fld))}] names. */")
         self.add(f"function route_{g.names[nid]}(state: {cls}): string {{")
-        self.add(f"  const raw: unknown = (state as Record<string, unknown>)[{lit(fld)}];")
+        self.add(f"  const raw: unknown = statePath(state as Record<string, unknown>, {lit(fld)});" if "." in fld
+                 else f"  const raw: unknown = (state as Record<string, unknown>)[{lit(fld)}];")
         self.add("  const value = (raw === null || raw === undefined ? \"\" : String(raw)).trim();")
         self.add(f"  const label = pickBranch(value, {lit(labels)});")
         if default and default in labels:

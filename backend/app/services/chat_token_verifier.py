@@ -19,6 +19,12 @@ class ChatAppUser:
         return {"user": {"id": self.id, "name": self.name, "kind": "app"}, "meta": self.meta}
 
 
+def studio_chat_input(user) -> dict:
+    """Workflow `chat` input for a signed-in Studio user, aligned with ChatAppUser.input."""
+    email = getattr(user, "email", None) or ""
+    return {"user": {"id": user.id, "name": email or user.id, "email": email, "kind": "studio"}, "meta": {}}
+
+
 class ChatTokenVerifier(Protocol):
     def verify(self, token: str, slug: str, trigger_id: str, origin: str | None) -> ChatAppUser: ...
 

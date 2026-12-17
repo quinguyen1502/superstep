@@ -346,6 +346,9 @@ def test_helpers_match_the_engine():
         assert ns["mock_llm"](p, "m") == mock_llm(p, "m")
     for v, labels in (("Approved.", ["approved", "rejected"]), ("a b", ["a", "a b"]), ("x", ["y"]), ("yes", ["yes", "no"])):
         assert ns["pick_branch"](v, labels) == pick_branch(v, labels)
+    path_state = {"parsed": {"route": "valid", "nested": {"flag": False}}, "items": [{"kind": "ok"}]}
+    for expr in ("parsed.route", "parsed.nested.flag", "items.0.kind", "items.9.kind", "parsed.missing", ""):
+        assert ns["state_path"](path_state, expr) == templating.resolve_path(path_state, expr)
     exec(compile(head + X.MODEL + X.AGENT, "agent helpers", "exec"), ns)
     tools = [{"name": "add", "description": "Add numbers", "parameters": {"type": "object", "properties": {"a": {"type": "integer"}, "q": {"type": "string"}}, "required": ["a"]}},
              {"name": "find_order", "description": "Find an order", "parameters": {"type": "object", "properties": {"text": {"type": "string"}}}}]
@@ -496,3 +499,30 @@ def test_slug_folds_the_stroked_d():
     from app.engine.export_common import slug
     # U+0110 / U+0111 (D and d with stroke) have no NFKD decomposition, so slug maps them to D / d itself.
     assert slug(chr(0x0110) + "en " + chr(0x0111) + "a") == "den_da"
+
+
+def test_python_export_condition_nested_path():
+    wf = {
+        "name": "Nested Route",
+        "state": [F("parsed", "object"), F("branch")],
+        "nodes": [
+            N("start", "start"),
+            N("route", "condition", field="parsed.route", default="invalid"),
+            N("ok", "llm", prompt="OK_OUT", output_field="branch"),
+            N("bad", "llm", prompt="BAD_OUT", output_field="branch"),
+            N("end", "end"),
+        ],
+        "edges": [
+            E("start", "route"),
+            E("route", "ok", "valid"),
+            E("route", "bad", "invalid"),
+            E("ok", "end"),
+            E("bad", "end"),
+        ],
+    }
+    code = X.to_python(wf, "Nested Route", 1).code
+    assert 'value = state_path(state, "parsed.route")' in code
+    assert "def state_path(state: dict, path: str)" in code
+    # Top-level fields keep direct dict lookup instead of state_path.
+    from app.engine.examples import EXAMPLE
+    assert 'value = state.get("intent")' in X.to_python(EXAMPLE, "Example", 1).code

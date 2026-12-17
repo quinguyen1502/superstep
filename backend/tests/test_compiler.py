@@ -50,3 +50,60 @@ def test_ws_run_and_history():
     assert "C300" in evs[-1]["state"]["tool_result"]
     import time; time.sleep(0.3)
     assert len(c.get("/api/workflows/example/runs", headers={"Authorization": f"Bearer {tok}"}).json()["data"]) >= 1
+
+
+def _nested_llm_condition_wf(field: str, default: str = "other"):
+    return {
+        "name": "Nested Condition",
+        "state": [
+            {"name": "parsed", "type": "object"},
+            {"name": "items", "type": "list"},
+            {"name": "chat", "type": "object"},
+            {"name": "branch", "type": "string"},
+        ],
+        "nodes": [
+            {"id": "s", "type": "start", "data": {"label": "Start"}},
+            {"id": "r", "type": "condition", "data": {"label": "Route", "field": field, **({"default": default} if default else {})}},
+            {"id": "yes", "type": "llm", "data": {"label": "Yes", "prompt": "YES_BRANCH", "output_field": "branch"}},
+            {"id": "no", "type": "llm", "data": {"label": "No", "prompt": "NO_BRANCH", "output_field": "branch"}},
+            {"id": "other", "type": "llm", "data": {"label": "Other", "prompt": "OTHER_BRANCH", "output_field": "branch"}},
+            {"id": "e", "type": "end", "data": {"label": "End"}},
+        ],
+        "edges": [
+            {"id": "e1", "source": "s", "target": "r"},
+            {"id": "e2", "source": "r", "target": "yes", "label": "true"},
+            {"id": "e3", "source": "r", "target": "no", "label": "false"},
+            {"id": "e4", "source": "r", "target": "other", "label": "other"},
+            {"id": "e5", "source": "yes", "target": "e"},
+            {"id": "e6", "source": "no", "target": "e"},
+            {"id": "e7", "source": "other", "target": "e"},
+        ],
+    }
+
+
+def test_condition_nested_dot_path_validation():
+    assert validate(_nested_llm_condition_wf("parsed.route")) == []
+    assert validate(_nested_llm_condition_wf("parsed.nested.status")) == []
+    assert validate(_nested_llm_condition_wf("items.0.kind")) == []
+    assert validate(_nested_llm_condition_wf("chat.user.kind")) == []
+
+    for bad in ("parsed..route", ".route", "parsed.", "parsed[0]", "parsed.route name"):
+        errs = validate(_nested_llm_condition_wf(bad))
+        assert len(errs) == 1 and errs[0].code == "CONDITION_FIELD_INVALID", (bad, errs)
+
+    unknown = validate(_nested_llm_condition_wf("missing.route"))
+    assert len(unknown) == 1 and unknown[0].code == "CONDITION_FIELD_UNKNOWN"
+
+    missing = validate(_nested_llm_condition_wf("   "))
+    assert len(missing) == 1 and missing[0].code == "CONDITION_FIELD_MISSING"
+
+
+def test_condition_nested_dot_path_routing():
+    assert "YES_BRANCH" in compile_workflow(_nested_llm_condition_wf("parsed.valid")).invoke({"parsed": {"valid": True}})["branch"]
+    assert "NO_BRANCH" in compile_workflow(_nested_llm_condition_wf("parsed.valid")).invoke({"parsed": {"valid": False}})["branch"]
+    assert "YES_BRANCH" in compile_workflow(_nested_llm_condition_wf("parsed.nested.status")).invoke({"parsed": {"nested": {"status": "true"}}})["branch"]
+    assert "NO_BRANCH" in compile_workflow(_nested_llm_condition_wf("items.0.kind")).invoke({"items": [{"kind": "false"}]})["branch"]
+    assert "OTHER_BRANCH" in compile_workflow(_nested_llm_condition_wf("parsed.missing")).invoke({"parsed": {}})["branch"]
+
+    with pytest.raises(ValueError, match="matches no label"):
+        compile_workflow(_nested_llm_condition_wf("parsed.missing", default="")).invoke({"parsed": {}})

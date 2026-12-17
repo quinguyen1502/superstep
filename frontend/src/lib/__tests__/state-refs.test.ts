@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import cases from '../../../../backend/tests/fixtures/template_refs.json'
-import { badFilter, closeLen, openFilter, openRef, parseRef, refLabel, stateRef, stateRefRe } from '../state-refs'
+import { badFilter, closeLen, isValidStatePath, openFilter, openRef, parseRef, refLabel, stateRef, stateRefRe } from '../state-refs'
 
 // Shared with backend/tests/test_template_refs.py, so the two patterns agree
 type Case = { text: string; refs: { field: string; path: string[]; filters: [string, string | number | null][] }[] }
@@ -39,5 +39,17 @@ describe('state refs', () => {
     expect(closeLen('}} rest')).toBe(2)
     expect(closeLen(' }}')).toBe(3)
     expect(closeLen(' rest')).toBe(0)
+  })
+  it('validates Condition state field dot-paths', () => {
+    expect(isValidStatePath('intent')).toBe(true)
+    expect(isValidStatePath('parsed.route')).toBe(true)
+    expect(isValidStatePath('items.0.status')).toBe(true)
+    expect(isValidStatePath('  chat.user.kind  ')).toBe(true)
+    expect(isValidStatePath('')).toBe(false)
+    expect(isValidStatePath('.route')).toBe(false)
+    expect(isValidStatePath('parsed.')).toBe(false)
+    expect(isValidStatePath('parsed..route')).toBe(false)
+    expect(isValidStatePath('parsed[0]')).toBe(false)
+    expect(isValidStatePath('parsed.route name')).toBe(false)
   })
 })
