@@ -4,10 +4,10 @@
 
 - Project: superstep
 - Plan ID: PLAN-0020
-- Status: Accepted for implementation on 2026-11-21
+- Status: Completed — Accepted for implementation on 2026-11-21; TASK-0364 to TASK-0366 and TASK-0374 to TASK-0380 done (released in 0.14.0).
 - Owner: Thái Quí Nguyễn
 - Created: 2026-11-21
-- Updated: 2026-11-29
+- Updated: 2026-12-17
 - Related Requirements: REQ-0102
 - Related Design: DES-0007
 - Related Architecture: ARCH-0003

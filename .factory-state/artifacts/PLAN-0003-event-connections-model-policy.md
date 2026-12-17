@@ -4,7 +4,7 @@
 
 - Plan ID: PLAN-0003
 - Requirement: REQ-0083
-- Status: Implementation breakdown of owner's 2026-11-01 request to add the three generic feature groups; merges require separate approval.
+- Status: Completed — Implementation breakdown of owner's 2026-11-01 request (TASK-0231 to TASK-0234 merged into `develop`).
 - Architecture: DEC-0081
 - Design: DES-0001
 - Date: 2026-11-01

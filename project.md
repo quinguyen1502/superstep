@@ -44,7 +44,7 @@ superstep (named langgraph-studio up to v0.1.0, renamed in TASK-0058)
 - Infrastructure: `dev.sh` local script and Docker Compose (observed)
 - Ci Cd: GitHub Actions (Approved, DEC-0001; `.github/workflows/ci.yml` + `factory-verify.yml`)
 - Deployment: Docker Compose (nginx UI + API + worker); no hosted target
-- Testing: pytest, vitest, tsc/vite build, oxlint, Playwright e2e (observed; e2e is not on CI)
+- Testing: pytest, vitest, tsc/vite build, oxlint, Playwright e2e (all enforced on CI)
 
 ## Technology Discovery
 
@@ -61,7 +61,7 @@ superstep (named langgraph-studio up to v0.1.0, renamed in TASK-0058)
 ## Assumptions
 
 - Stack choices are Preferred by owner decision (DEC-0001); CI is Approved.
-- The integration branch is `develop` (DEC-0033). GitHub Actions does not run while the account's billing blocks it (owner decision, 2026-10-18); local checks are the evidence.
+- The integration branch is `develop` and the production branch is `main` (DEC-0033). GitHub Actions runs full CI on pull requests and `develop`/`main` (backend SQLite/Postgres/Redis tests, frontend build/lint/vitest, Playwright e2e shards, hygiene checks, GHCR image publishing, and SDK/PyPI/npm publishing).
 
 ## Open Questions
 

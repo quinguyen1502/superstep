@@ -4,10 +4,10 @@
 
 - Project: superstep
 - Requirement ID: REQ-0082
-- Status: Accepted on 2026-10-31 (PR #271). Phases 1 and 2 merged into develop (#273–277, #285–287); phase 3 TASK-0223 done with owner-approved merge #288 on 2026-11-02. Remaining phases are incomplete; no release/publication authorised.
+- Status: Implemented — Accepted on 2026-10-31 (PR #271). All PLAN-0002 tasks (TASK-0215 to TASK-0230) are done; web packages released in 0.11.0, and `@superstep/react-native` 0.1.0 published via TASK-0401 (`sdk-rn-v0.1.0`) with owner waiver for manual simulator screenshots. Deferred follow-ups remain listed in PLAN-0002.
 - Owner: Thái Quí Nguyễn
 - Created: 2026-10-31
-- Updated: 2026-11-03
+- Updated: 2026-12-17
 - Source: owner request on 2026-10-31: a chat SDK and toolkit so that third-party web and mobile apps can integrate Superstep chat, with the owner decisions recorded under "Clarifications".
 - Related Decision: DEC-0077 (third-party auth), DEC-0078 (API versioning, schema, transport), DEC-0079 (package layout and UI reuse), DEC-0080 (React Native approach). All Accepted on 2026-10-31.
 - Related Plan: PLAN-0002

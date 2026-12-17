@@ -4,10 +4,10 @@
 
 - Project: superstep
 - Plan ID: PLAN-0017
-- Status: Planned
+- Status: Completed — TASK-0324 to TASK-0331 done (released in 0.13.0).
 - Owner: Thái Quí Nguyễn
 - Created: 2026-11-13
-- Updated: 2026-11-13
+- Updated: 2026-12-17
 - Related Requirements: REQ-0099
 - Related Design: DES-0007
 - Related Architecture: ARCH-0003

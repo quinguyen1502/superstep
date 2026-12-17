@@ -4,7 +4,7 @@
 
 - Project: superstep
 - Requirement ID: REQ-0093
-- Status: Owner-authorised 2026-11-09 (pt259u: no Vietnamese in code, PRs, or related docs except i18n; pt261u: implement the rules upstream in sw-ai-factory; pt262u: merge the upstream PR and sync the new framework into Superstep)
+- Status: Implemented — Owner-authorised 2026-11-09; TASK-0281 and TASK-0282 done (upstream sw-ai-factory hygiene sync and follow-up debt cleanup).
 - Owner: Thái Quí Nguyễn
 - Created/Updated: 2026-11-09
 - Related: DEC-0092, TASK-0281

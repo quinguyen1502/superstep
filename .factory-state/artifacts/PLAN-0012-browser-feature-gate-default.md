@@ -2,7 +2,7 @@
 
 - Plan ID: PLAN-0012
 - Project: superstep
-- Status: active
+- Status: Completed — TASK-0280 done.
 - Created/Updated: 2026-11-09
 - Related: REQ-0092, DEC-0091, TASK-0280
 

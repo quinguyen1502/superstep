@@ -2,7 +2,7 @@
 
 - Plan ID: PLAN-0011
 - Project: superstep
-- Status: owner-authorised implementation (REQ-0091)
+- Status: Completed — owner-authorised implementation (REQ-0091; TASK-0279 done).
 - Created/Updated: 2026-11-09
 - Related: REQ-0091, DEC-0090
 

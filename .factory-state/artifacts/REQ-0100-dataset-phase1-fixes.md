@@ -4,10 +4,10 @@
 
 - Project: superstep
 - Requirement ID: REQ-0100
-- Status: Accepted 2026-11-13 (Asia/Saigon) by the owner (owner chat, "accept"), together with PLAN-0018. DEC-0099 and DEC-0100 accepted the same day (pt287u).
+- Status: Implemented — Accepted 2026-11-13 (Asia/Saigon) by the owner together with PLAN-0018 and DEC-0099/DEC-0100; PLAN-0018 tasks (TASK-0332 to TASK-0344) done (released in 0.13.0).
 - Owner: Thái Quí Nguyễn
 - Created: 2026-11-13
-- Updated: 2026-11-13
+- Updated: 2026-12-17
 - Source: Owner chat 2026-11-13 (pt286u, asking for a fix plan after the Datasets phase 1 review of `develop` at `b12fa14f`). Review evidence: 42 Studio screenshots and probe notes taken on a local SQLite stack.
 - Related: REQ-0097, REQ-0099, DES-0007, ARCH-0003, DEC-0097, DEC-0098, DEC-0099, DEC-0100, PLAN-0016, PLAN-0017, PLAN-0018, TASK-0332 to TASK-0344
 

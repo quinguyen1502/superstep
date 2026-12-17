@@ -4,7 +4,7 @@
 
 - Project: superstep
 - Plan ID: PLAN-0023
-- Status: Accepted
+- Status: Completed — Accepted REQ-0106; Milestones 1A–1D (TASK-0402 to TASK-0405) done (released in 0.17.0).
 - Owner: Thái Quí Nguyễn
 - Baseline: origin/develop at 1f1dafaf
 - Related Requirements: REQ-0106

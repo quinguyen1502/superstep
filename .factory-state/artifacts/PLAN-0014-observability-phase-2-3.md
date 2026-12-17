@@ -4,7 +4,7 @@
 
 - Project: superstep
 - Plan ID: PLAN-0014
-- Status: Accepted 2026-11-10 (Asia/Saigon) by the owner (pt280u, "go ahead with phase 2"); REQ-0095 accepted. Phase 2 (TASK-0294 to TASK-0305) merged through PRs #354 to #360. The owner approved starting Phase 3 (TASK-0306 to TASK-0308) on 2026-11-11.
+- Status: Completed — Accepted 2026-11-10 (Asia/Saigon) by the owner; REQ-0095 Phase 2 (TASK-0294 to TASK-0305) and Phase 3 (TASK-0306 to TASK-0308) tasks done (released in 0.13.0).
 - Owner: Thái Quí Nguyễn
 - Created/Updated: 2026-11-10
 - Related Requirements: REQ-0095 (continues REQ-0094)

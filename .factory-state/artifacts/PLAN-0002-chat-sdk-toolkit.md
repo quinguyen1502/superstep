@@ -3,9 +3,10 @@
 ## Metadata
 
 - Plan ID: PLAN-0002
+- Status: Completed — TASK-0215 to TASK-0230 done; web packages released in 0.11.0, `@superstep/react-native` 0.1.0 published via TASK-0401 (`sdk-rn-v0.1.0`) with owner waiver for manual simulator screenshots; deferred items remain below.
 - Requirement: REQ-0082 (chat SDK and toolkit for third-party web and mobile apps)
 - Decisions: DEC-0077 (third-party auth), DEC-0078 (API versioning, schema, transport), DEC-0079 (package layout and UI reuse), DEC-0080 (React Native approach). All Accepted on 2026-10-31.
-- Tasks: TASK-0215 to TASK-0230 (plan accepted 2026-10-31; phases 1–3 merged through #291; TASK-0229 merged (#292, 42333ffc); TASK-0230 merged (#293, d2119965); TASK-0238 done for owner-authorised 0.11.0 release; TASK-0230 follows its merged foundation; native tasks deferred)
+- Tasks: TASK-0215 to TASK-0230 (plan accepted 2026-10-31; phases 1–3 merged through #291; TASK-0229 merged (#292, 42333ffc); TASK-0230 merged (#293, d2119965); TASK-0238 done for owner-authorised 0.11.0 release; TASK-0227, TASK-0228, and TASK-0401 done)
 - Date: 2026-10-31
 - Delivery: one PR per task into `develop`, branch `factory/task-NNNN-<slug>`; a task starts only when its dependencies are merged.
 
@@ -43,8 +44,8 @@ Owner amendment on 2026-11-02: Python now shares version 0.10.2 with CLI/server,
 | TASK-0224 `useChat`, components, theming | 3 | M | 0220, 0223 | public components, scoped CSS, `sdk-react-v*` publish |
 | TASK-0225 widget JS API | 3 | M | 0218, 0223 | `window.Superstep`, events, theming, `identify` |
 | TASK-0226 web docs and examples | 3 | S | 0224, 0225 | handbook pages, e2e pages |
-| TASK-0227 `@superstep/react-native` | done 2026-11-08; screenshots still open | L | 0220 | RN components, Expo example, `sdk-rn-v*` publish |
-| TASK-0228 native WebView guide and bridge | resumed 2026-11-07 | M | 0225 | bridge protocol, Swift and Kotlin guide, browser e2e; done on its task PR (REV/QA-0245) |
+| TASK-0227 `@superstep/react-native` | done (`TASK-0401` published `0.1.0` with owner screenshot waiver) | L | 0220 | RN components, Expo example, `sdk-rn-v*` publish |
+| TASK-0228 native WebView guide and bridge | done | M | 0225 | bridge protocol, Swift and Kotlin guide, browser e2e |
 | TASK-0229 edit message | 0.11.0 priority | L | 0216 | DEC-0084 Accepted; shared branch foundation + edit merged (#292, 42333ffc) |
 | TASK-0230 regenerate answer | 0.11.0 priority | M | 0229 | DEC-0084 Accepted; regeneration merged (#293, d2119965) |
 

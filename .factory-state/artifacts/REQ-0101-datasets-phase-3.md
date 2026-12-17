@@ -4,10 +4,10 @@
 
 - Project: superstep
 - Requirement ID: REQ-0101
-- Status: Accepted 2026-11-13 (Asia/Saigon) by the owner (owner chat, "accept"), together with PLAN-0019. DEC-0101 accepted the same day (pt287u).
+- Status: Implemented — Accepted 2026-11-13 (Asia/Saigon) by the owner together with PLAN-0019 and DEC-0101; PLAN-0019 tasks (TASK-0345 to TASK-0358) done (released in 0.13.0).
 - Owner: Thái Quí Nguyễn
 - Created: 2026-11-13
-- Updated: 2026-11-13
+- Updated: 2026-12-17
 - Source: Owner chat 2026-11-13 (pt286u, asking for a Datasets phase 3 plan based on the ideas worth borrowing from PolarBase, https://github.com/polarbase-team/polarbase, the owner's own project; reference clone at commit `5a717f4`).
 - Related: REQ-0097, REQ-0099, REQ-0100, DES-0007, ARCH-0003, DEC-0097, DEC-0098, DEC-0101, PLAN-0019, TASK-0345 to TASK-0358
 

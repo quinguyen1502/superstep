@@ -4,7 +4,7 @@
 
 - Project: superstep
 - Requirement ID: REQ-0094
-- Status: Accepted 2026-11-09 (Asia/Saigon) by the owner (pt275u, accepting the plan). Implementation in progress per PLAN-0013.
+- Status: Implemented — Accepted 2026-11-09 (Asia/Saigon) by the owner; PLAN-0013 tasks (TASK-0284 to TASK-0293) done (released in 0.13.0).
 - Owner: Thái Quí Nguyễn
 - Created/Updated: 2026-11-09
 - Source: Owner chat 2026-11-09: observability research (pt271u), placement and preview (pt272u), Grafana versus in-app split (pt273u), plan request (pt274u)

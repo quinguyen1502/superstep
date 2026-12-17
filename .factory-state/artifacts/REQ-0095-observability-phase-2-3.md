@@ -4,7 +4,7 @@
 
 - Project: superstep
 - Requirement ID: REQ-0095
-- Status: Accepted 2026-11-10 (Asia/Saigon) by the owner (pt280u, "go ahead with phase 2"), together with PLAN-0014. Phase 2 (TASK-0294 to TASK-0305) merged through PRs #354 to #360. The owner approved starting Phase 3 (TASK-0306 to TASK-0308) on 2026-11-11.
+- Status: Implemented — Accepted 2026-11-10 (Asia/Saigon) by the owner; PLAN-0014 Phase 2 (TASK-0294 to TASK-0305) and Phase 3 (TASK-0306 to TASK-0308) tasks done (released in 0.13.0).
 - Owner: Thái Quí Nguyễn
 - Created/Updated: 2026-11-10
 - Source: Owner chat 2026-11-10 (pt279u, asking to file tasks for the remaining work after the observability MVP)

@@ -4,7 +4,7 @@
 
 - Project: superstep
 - Requirement ID: REQ-0092
-- Status: Owner-authorised 2026-11-09 (pt253u: enable browser feature gate only; keep connection-level defaults; translate remaining Vietnamese in `dev.sh`)
+- Status: Implemented — Owner-authorised 2026-11-09; TASK-0280 done (`STUDIO_ENABLE_BROWSER` enabled by default, connection-level defaults preserved, `dev.sh` comments translated).
 - Owner: Thái Quí Nguyễn
 - Created/Updated: 2026-11-09
 - Related: DEC-0091, PLAN-0012, DEC-0085 (connection-level defaults unchanged)

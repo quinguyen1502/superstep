@@ -4,7 +4,7 @@
 
 - Project: superstep
 - Plan ID: PLAN-0022
-- Status: Proposed task breakdown for accepted MVP scope
+- Status: Completed — TASK-0382 to TASK-0385 done (released in 0.15.0).
 - Owner: project owner
 - Baseline: develop at 3b60b92b
 - Related Requirements: REQ-0105
